@@ -1181,7 +1181,7 @@ T20 & M15 & Customer unsubscribes & No further notifications \\ \hline
 }
 
 \clearpage
-\section{11. Integration, Responsibilities and Remaining Tasks}\label{integration-responsibilities-and-remaining-tasks}
+\section{11. Integration}\label{integration}
 
 \subsection{11.1 Dependency-based implementation sequence}\label{dependency-based-implementation-sequence}
 
@@ -1208,62 +1208,6 @@ C & Expiry blocking + safe customer search & B \\ \hline
 D & POS adapter + dashboard + basic reorder draft & C \\ \hline
 E & Forecast baseline and human recommendation review & D \\ \hline
 F & Supplier dispatch, mapping, notifications, reports, chatbot & Only if stages A--E stable \\ \hline
-\end{longtable}
-}
-
-\subsection{11.2 Coding responsibility matrix}\label{coding-responsibility-matrix}
-
-The SRS names four contributors but does not assign individual modules. The team will enter the actual implementation owner for every workstream before submission; no ownership will be inferred from document editing.
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.38}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.29}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.29}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Workstream}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Implementation owner}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Status}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Platform, identity and schema (M01--M02) & Unassigned & Design defined \\ \hline
-Inventory, receiving, corrections and expiration (M03--M06) & Unassigned & Design defined \\ \hline
-Ordering, recommendations and forecasting (M07--M09) & Unassigned & Design defined \\ \hline
-Public portal, dashboard and reporting (M10--M13) & Unassigned & Design defined \\ \hline
-POS synchronization, customer notices and assistant (M14--M16) & Unassigned & Design defined \\ \hline
-\end{longtable}
-}
-
-\subsection{11.3 Remaining dated milestones}\label{remaining-dated-milestones}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3019}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3292}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3212}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Date}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Course requirement}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Design dependency}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Oct 29, 2026 & Detailed design specification and separate compiled kernel-driver deliverable & Finalize module contracts and assign owners \\ \hline
-Nov 12, 2026 & Initial draft test plan & Build from section 10 and the integration sequence \\ \hline
-Nov 19, 2026 & Top-level main-module code and final test plan & Integrate kernel and specify realistic test responsibility \\ \hline
-Dec 3, 2026 & User manual draft & Use workflows and error cases \\ \hline
-Dec 10, 2026 & Demo/presentation + final project & Demonstrate working core features with documentation \\ \hline
 \end{longtable}
 }
 
