@@ -1,14 +1,47 @@
 % Compile from docs/latex with XeLaTeX. Shared formatting: common.tex.
 \input{common.tex}
+\usepackage{pdflscape}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\newcommand{\wpTwo}[4]{%
+#1 & #2 & #3 & #4 \\\hline}
+
+\newcounter{testdoccounter}
+\newcounter{testscriptcounter}
+
+\newcommand{\testDoc}[8]{%
+\refstepcounter{testdoccounter}
+\subsection{#1 #2}\label{test-#1}
+{\def\LTcaptype{none}\begin{longtable}[]{|p{0.94\linewidth}|}
+\caption*{Table 4.\arabic{testdoccounter}.1. Completed Test Document for #2}\\
+\hline
+\textbf{Software Project:} AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System\newline
+\textbf{Name of Test:} #2 \hfill \textbf{Test No.} #1 \\\hline
+\textbf{Test Objective}\newline #3 \\\hline
+\textbf{Test Input}\newline #4 \\\hline
+\textbf{Test Procedures}\newline #5 \\\hline
+\textbf{Test Output}\newline #6 \\\hline
+\textbf{Test Controls}\newline #7 \\\hline
+\textbf{Software or Structure Attribute Tested}\newline #8 \\\hline
+\end{longtable}}}
+
+\newcommand{\testScript}[3]{%
+\refstepcounter{testscriptcounter}
+\subsection{#1 #2 Test Script}\label{script-#1}
+\textbf{Software Project:} AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System\par
+\textbf{Software Module:} #2 \hfill \textbf{Test No.:} #1
+{\scriptsize\setlength{\tabcolsep}{3pt}\def\LTcaptype{none}\begin{longtable}[]{|p{0.09\linewidth}|p{0.105\linewidth}|p{0.24\linewidth}|p{0.285\linewidth}|p{0.12\linewidth}|}
+\caption*{Table 5.\arabic{testscriptcounter}.1. Test Script for #2}\\
+\hline
+\textbf{Sequence} & \textbf{Source} & \textbf{Script Event} & \textbf{Evaluation Criteria} & \textbf{Comments} \\\hline
+\endhead
+#3
+\end{longtable}}}
 
 \begin{document}
-
 \projecttitle{AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System}
-
 \documentsubtitle{Software Test Plan}
-
-\begin{center}{\fontsize{12}{14}\selectfont\itshape Draft: Version 0.1\par}\end{center}
-
+\begin{center}{\fontsize{12}{14}\selectfont\itshape Final Test Plan: Version 1.0\par}\end{center}
 Course: Software Engineering
 
 Team: Seal-SIMD
@@ -17,34 +50,7 @@ Team Members: Maria Molano Escobar, Marko Maksuti, Ryan Petillo, Samuel Cordova
 
 Instructor: Hubert Johnson
 
-Date: November 12, 2026
-
-\clearpage
-\section*{Revision History}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.2500}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.2500}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.2500}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.2499}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Version}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Date}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Author}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Description}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-0.1 & Nov 12, 2026 & Seal-SIMD Team & Initial draft based on Week 10 assignment, SRS v0.3, and Week 8 detailed design. \\ \hline
-\end{longtable}
-}
+Date: November 26, 2026
 
 \clearpage
 \tableofcontents
@@ -52,1143 +58,417 @@ Date: November 12, 2026
 \clearpage
 \section{1. Introduction}\label{introduction}
 
-\subsection{1.1. Purpose}\label{purpose}
+\subsection{1.1 Purpose}\label{purpose}
 
-This Software Test Plan defines how the Seal-SIMD team will verify and validate the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System. It translates the project requirements and detailed module design into a feasible sequence of unit, integration, functional, performance, reliability, security, and acceptance testing activities. The plan is intended both to demonstrate to course management that the system can be tested systematically and to provide the project team with concrete directions for the testing phase.
+This document will define how the team will test the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System. It will state the test goals, test order, test cases, expected results, schedule, assigned work, and process for reporting and correcting bugs.
 
-\subsection{1.2. Scope}\label{scope}
+The system will provide a Pharmacy Operations application for authenticated staff and a Customer Information Portal for customers. Pharmacy staff will receive and issue stock by documented product lots, calculate stock from immutable GRN and GIN lines, perform approved corrections, manage expiration and purchase orders, and review forecasts and recommendations. Customers will search medications, view safe availability and cash prices, locate participating pharmacies and optionally request back-in-stock notices.
 
-The planned tests cover the pharmacy operations application, customer information portal, shared backend services, persistent inventory data, machine-learning advisory functions, and external integration adapters defined in the Week 8 design. The plan emphasizes the core inventory kernel first, then integrates ordering, analytics, adapters, and customer-facing functionality. Out-of-scope product functions from the SRS - prescription dispensing, e-prescribing, insurance claims, online payment, home delivery, and medical or dosing advice - are not acceptance targets for this project version.
+\subsection{1.2 Summary}\label{summary}
 
-\subsection{1.3. Test Plan Organization}\label{test-plan-organization}
+This Software Test Plan will explain how the team will check the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System. Testing will try to find bugs. The team will test each of the 16 design modules alone, combine them in planned steps, test functional requirements F1--F25, measure quality targets, and run an acceptance demonstration.
 
-Section 2 states the overall objectives and success criteria. Section 3 defines and defends the integration strategy. Section 4 maps the required testing techniques to modules and describes methodology. Section 5 gives detailed planned test groups and acceptance criteria. Section 6 covers performance, reliability, security, and usability evaluation. Section 7 assigns proposed responsibilities and dates. Section 8 defines monitoring, defect reporting, regression, and correction procedures. Section 9 traces tests to requirements and modules. Section 10 describes acceptance and demonstration readiness.
+The effort will include unit, integration, functional, system, volume, stress, performance, configuration, installation, and acceptance testing. Required course techniques will include walkthroughs, extensive logic testing, and input/output testing. Equivalence-class partitioning and boundary-value analysis (BVA) will guide black-box test selection. Statement and branch coverage will guide glass-box test selection.
 
-\subsection{1.4. Glossary}\label{glossary}
+Testing will succeed when the Work Paper 1 goals and Work Paper 2 module checks have been met, all Must requirements have passed their planned functional tests, no Critical or Severe bug remains open for the acceptance build, and the acceptance cases have produced their expected results.
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Term}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Definition}
-\end{minipage} \\
-\hline
-\endhead
+Bottom-up integration will start with shared access, audit, catalog, inventory-document, order, forecast, and public-search modules, then add the modules that call them. Maria Molano Escobar, Marko Maksuti, Ryan Petillo, and Samuel Cordova will respectively own the M01--M04, M05--M08, M09--M12, and M13--M16 module tests and the combined-test records assigned in Section 2.6. The schedule in Section 2.4 will begin with the November 19 initial-plan date and will end with the December 17 acceptance demonstration. The module-to-method table will cover walkthrough, logic, input/output, integration, system, performance, and stress testing. The shared test-status record and bug-reporting process in Section 2.7 will identify late tests, failures, corrections, repeated tests, and related test results.
 
-\caption*{Table 1.4.1. Test plan glossary}\\
-\endlastfoot
-API & Application Programming Interface \\ \hline
-AI & Artificial Intelligence \\ \hline
-CI & Continuous Integration \\ \hline
-DSCSA & Drug Supply Chain Security Act \\ \hline
-FEFO & First-Expired, First-Out \\ \hline
-HIPAA & Health Insurance Portability and Accountability Act \\ \hline
-I/O Testing & Input/output testing that validates accepted inputs, rejected inputs, and observable outputs \\ \hline
-MAPE & Mean Absolute Percentage Error \\ \hline
-MFA & Multi-Factor Authentication \\ \hline
-ML & Machine Learning \\ \hline
-NDC & National Drug Code \\ \hline
-POS & Point of Sale \\ \hline
-RBAC & Role-Based Access Control \\ \hline
-Regression Test & Previously passed test rerun after a code or configuration change \\ \hline
-SRS & Software Requirements Specification \\ \hline
-System Under Test (SUT) & The integrated software product or component currently being tested \\ \hline
-Test Oracle & The rule or expected result used to decide whether a test passes \\ \hline
-Walkthrough & Structured peer examination of design, logic, interfaces, or test procedure \\ \hline
-WCAG & Web Content Accessibility Guidelines \\ \hline
-\end{longtable}
-}
+\subsection{1.3 Environment and Pretest Background}\label{environment-and-background}
 
-\clearpage
-\section{2. Overall Objectives and Success Criteria}\label{overall-objectives-and-success-criteria}
+Team Seal-SIMD will develop and test the project for CSIT 515 Software Engineering and Reliability. The system will use a React client, an Express and TypeScript server, and SQLite data storage. Tests will run on developer workstations and in GitHub Actions. Every test record will identify the tested build, environment, input, expected result, observed result, and final status.
 
-\subsection{2.1. Overall Testing Objectives}\label{overall-testing-objectives}
+The SRS will define the required behavior. The Detailed Design Specification will define the 16 modules, their connections, rules, errors, and required modules. This plan will turn those definitions into tests and test-management steps.
 
-\begin{itemize}
-\item
-  Verify that each module satisfies its exported interface, preconditions, postconditions, invariants, and error behavior defined by the detailed design.
-\item
-  Validate that the integrated system implements functional requirements F1-F25 without violating the stated safety, privacy, authorization, and human-approval constraints.
-\item
-  Demonstrate that stock updates are atomic, auditable, replay-safe, and never produce negative inventory or sell expired lots.
-\item
-  Confirm that customer-facing functionality exposes only safe public information, including coarse availability rather than exact stock quantities and protected handling of Schedule II products.
-\item
-  Evaluate the measurable non-functional targets for response time, update propagation, concurrency/scalability, availability/recovery, accessibility, automated coverage, and ML forecast quality where sufficient test data exists.
-\item
-  Provide repeatable evidence for the final acceptance demonstration and a documented process for defects, retesting, and regression.
-\end{itemize}
+\subsection{1.4 References}\label{references}
 
-\subsection{2.2. Global Success Criteria}\label{global-success-criteria}
+\begin{enumerate}
+\item CSIT 515 Software Engineering \& Reliability, Fall 2026, Due Dates and Testing Plans Assignment.
+\item H. Johnson, \emph{Software Testing} lecture.
+\item H. Johnson, \emph{Building the Test Plan} lecture.
+\item H. Johnson, \emph{Equivalence Testing} handout.
+\item Seal-SIMD, \emph{Software Requirements Specification}.
+\item Seal-SIMD, \emph{Detailed Design Specification}.
+\end{enumerate}
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Area}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Initial-draft success criterion}
-\end{minipage} \\
-\hline
-\endhead
+\subsection{1.5 Glossary}\label{acronyms}
 
-\caption*{Table 2.2.1. Global test success criteria}\\
-\endlastfoot
-Functional correctness & All Must requirements have at least one planned test and no open Severity 1 defect at acceptance. \\ \hline
-Inventory integrity & No test may produce negative lot quantity; every committed stock delta has an associated ledger/audit record; duplicate external events do not double-apply. \\ \hline
-Authorization & Unauthorized role/store combinations are denied server-side; approval-only actions cannot be completed by a technician or customer. \\ \hline
-Expiration safety & Expired lots are excluded from sellable stock and blocked from sale at execution time. \\ \hline
-Public privacy & Customer search never reveals exact inventory quantity; Schedule II availability is replaced by the required contact-pharmacy message. \\ \hline
-Performance & Customer search target: \textless=2 seconds under the defined test load; inventory changes visible system-wide within \textless=5 seconds. \\ \hline
-Reliability & Offline store transactions are queued durably and synchronized on reconnect with no duplicate inventory effects; recoverable dependency failures do not corrupt inventory. \\ \hline
-Automated coverage & Target \textgreater=70\% automated test coverage for implemented code, measured by the selected test framework. \\ \hline
-Acceptance & All acceptance-demo scenarios complete with expected outputs or documented, instructor-approved limitations. \\ \hline
-\end{longtable}
-}
-
-\subsection{2.3. Entry and Exit Criteria}\label{entry-and-exit-criteria}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Stage}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Entry criteria}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Exit criteria}
-\end{minipage} \\
-\hline
-\endhead
-
-\caption*{Table 2.3.1. Stage entry and exit criteria}\\
-\endlastfoot
-Unit testing & Module compiles; interface contract defined; mocks/stubs available for required imports. & Planned critical unit cases pass; known failures logged; module ready for its next integration step. \\ \hline
-Integration testing & Participating modules have completed critical unit cases; shared data contracts are stable. & Interface, transaction, and error-propagation cases pass; no unresolved blocking integration defect. \\ \hline
-Functional/system testing & Core integrated path deployed in a controlled environment with representative synthetic data. & Must-requirement scenarios pass or have documented disposition; regression suite is green. \\ \hline
-Performance/reliability & Functional baseline stable enough for repeatable measurements. & Targets measured and results recorded; material misses receive a defect or accepted limitation. \\ \hline
-Acceptance & Final candidate build selected; critical defects resolved; demo data reset. & Demonstration scenarios completed and acceptance evidence packaged. \\ \hline
-\end{longtable}
-}
+{\def\LTcaptype{none}\begin{longtable}[]{|l|l|}
+\caption*{Table 1.5.1. Glossary}\\
+\hline\textbf{Acronym} & \textbf{Expansion} \\\hline\endhead
+AI & Artificial Intelligence \\\hline
+API & Application Programming Interface \\\hline
+BVA & Boundary-Value Analysis \\\hline
+CI & Continuous Integration \\\hline
+FEFO & First-Expired, First-Out \\\hline
+GIN & Goods Issue Note \\\hline
+GRN & Goods Received Note \\\hline
+I/O & Input/Output \\\hline
+MFA & Multi-Factor Authentication \\\hline
+NDC & National Drug Code \\\hline
+POS & Point of Sale \\\hline
+SRS & Software Requirements Specification \\\hline
+\end{longtable}}
 
 \clearpage
-\section{3. Integration Plan}\label{integration-plan}
+\section{2. Test Plan}\label{test-plan}
 
-\subsection{3.1. Chosen Integration Strategy}\label{chosen-integration-strategy}
+\subsection{2.1 Software Description}\label{software-description}
 
-The project will use an incremental, dependency-driven integration strategy rather than a big-bang approach. Integration begins with identity/catalog foundations and the transactional inventory kernel because most later features depend on those contracts. Operational modules are then added around the kernel, followed by analytics and external adapters, and finally customer-facing and AI interaction modules. Stubs or mocks may represent external POS, supplier, map, mail, and ML dependencies until the corresponding adapter is ready. This keeps failures localized and allows each integration increment to be tested before another dependency is introduced.
+The system will support staff authentication, product and supplier maintenance, purchase ordering, delivery inspection, immutable GRNs and GINs, calculated stock, physical-count correction, expiration management, sales, forecasting, reorder recommendations, dashboards, reporting, POS synchronization, customer search, nearby-pharmacy listing, customer notices, and a read-only inventory assistant. Inputs will arrive through browser forms, REST requests, scheduled jobs, and synchronized POS events. Outputs will include views, API responses, inventory documents, alerts, reports, notifications, audit events, and synchronization results.
 
-\subsection{3.2. Integration Sequence and Defense}\label{integration-sequence-and-defense}
+\subsection{2.2 Work Paper 1: Test Objectives}\label{work-paper-1}
 
-This order follows the dependency rules documented in the design: user interfaces call application services rather than the database; inventory mutations pass through the stock ledger; forecasting reads historical aggregates but does not write stock; and adapters use published integration ports. Testing the stock ledger and its callers early reduces the risk that later failures in dashboards, ordering, public search, or POS ingestion hide a transaction defect. Incremental integration also supports meaningful regression after each new module and makes it possible to continue testing with mocks when an external dependency is unavailable.
+{\def\LTcaptype{none}\begin{longtable}[]{|c|p{0.36\linewidth}|c|p{0.36\linewidth}|}
+\caption*{Table 2.2.1. Test Objectives}\\
+\hline\textbf{Number} & \textbf{Test Objective} & \textbf{Test Priority} & \textbf{Completion Criteria} \\\hline\endhead
+O1 & Tests will reveal stock-calculation and incomplete-transaction bugs. & High & All M03--M06 calculation, repeated-request, cancelled-transaction, and simultaneous-request cases will pass; no accepted transaction will produce negative calculated stock. \\\hline
+O2 & Tests will reveal login, access, and pharmacy-access bugs. & High & Every credential-pair, OTP, role, and cross-pharmacy case will produce its expected session or rejection. \\\hline
+O3 & Tests will reveal bugs in Must-requirement acceptance workflows. & High & Every Must requirement will have a passing functional test and no open Critical or Severe bug. \\\hline
+O4 & Tests will reveal connection bugs among the 16 modules. & Medium & Every integration stage will pass its call, error, transaction, and repeated-test cases. \\\hline
+O5 & Tests will reveal rejected-input and boundary bugs. & Medium & Every module will test its accepted and rejected input groups and the values at, just below, and just above each limit. \\\hline
+O6 & Tests will measure response and synchronization targets. & Medium & Search and update-time measurements will be recorded; every failed target will have a bug report or approved limitation. \\\hline
+O7 & Tests will reveal unsafe public disclosure and advisory behavior. & Low & Exact stock will remain private; controlled-product masking and assistant read-only constraints will pass. \\\hline
+O8 & Tests will evaluate usability and accessibility. & Low & Keyboard, label, error-message, and task-walkthrough results will be recorded, and every problem that prevents a task will be resolved or recorded. \\\hline
+O9 & Tests will produce repeatable checks of existing behavior and acceptance results. & Low & Build, test data, commands, results, bugs, repeated tests, and acceptance records will be repeatable. \\\hline
+\end{longtable}}
 
-\includegraphics[width=3.40417in,height=4.25521in]{assets/test-plan/media/image1.png}
+\subsection{2.3 Bottom-Up Incremental Integration Plan}\label{integration-plan}
 
-\emph{Figure 3.2.1. Dependency-driven integration sequence for the test plan}
+The team will use bottom-up incremental integration. Testing will begin with modules that provide services required by other modules. A test driver will invoke a lower-level module until its actual calling module is integrated. Each later stage will add modules whose dependencies have already passed their isolated and integration tests. The regression suite for every completed stage will run before the next stage begins.
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Increment}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Modules introduced}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Primary integration focus}
-\end{minipage} \\
-\hline
-\endhead
+Figure 2.3.1 shows the module calls that determine the integration order. Each arrow will point from a calling module to the project module it calls. Modules at the ends of the call paths will be tested before their callers. External libraries, data stores, and outside services will not appear. M13 report reads will be tested after the command modules and will not add reverse arrows to this integration graph. The module names corresponding to M01--M16 are listed in Work Paper 2.
 
-\caption*{Table 3.2.1. Planned integration increments}\\
-\endlastfoot
-I1 - Foundation & M01 Identity and Authorization; M02 Product Catalog & Authentication context, RBAC, catalog validation, audit hooks. \\ \hline
-I2 - Inventory kernel & M03 Receiving; M04 Stock Ledger and Sales; M05 Adjustments; M06 Expiration & Atomic stock changes, lot state, idempotency, approval, expiration blocking. \\ \hline
-I3 - Operations & M07 Suppliers/Orders; M08 Reorder Rules; M12 Dashboard/Alerts; M13 Reporting/Audit & Order state transitions, threshold triggers, dashboards, audit/report consistency. \\ \hline
-I4 - Analytics and POS & M09 Sales History/Forecasting; M14 POS Adapter & Historical ingestion, replay safety, forecast isolation, graceful dependency failure. \\ \hline
-I5 - Customer services & M10 Public Catalog; M11 Pharmacy Proximity; M15 Customer Accounts/Notices & Safe public projection, distance sorting, privacy, optional notifications. \\ \hline
-I6 - AI interaction & M16 AI Chat Interface & Advisory-only behavior, explanation, authorization boundary, no direct stock/order mutation. \\ \hline
-I7 - Full system & All implemented modules & End-to-end functional, performance, reliability, security, and acceptance scenarios. \\ \hline
-\end{longtable}
-}
+\begin{center}
+\includegraphics[width=0.98\linewidth,height=0.72\textheight,keepaspectratio]{assets/module-dependencies.pdf}
 
-\subsection{3.3. Integration Interfaces to Exercise}\label{integration-interfaces-to-exercise}
+\textit{Figure 2.3.1. Module call graph.}
+\end{center}
 
-\begin{itemize}
-\item
-  UI-to-API contracts and authorization context.
-\item
-  Application-service-to-repository/database transactions.
-\item
-  Stock Ledger calls from receiving, sales, adjustments, expiration/disposal, and POS ingestion.
-\item
-  Ordering state transitions and supplier adapter boundaries.
-\item
-  Sales-history-to-forecast data flow and read-only ML advisory boundary.
-\item
-  Public-search projection, location/proximity service, and customer account/notification flow.
-\item
-  Background worker interactions for alerts, forecasts, and notifications.
-\end{itemize}
+{\def\LTcaptype{none}\begin{longtable}[]{|c|p{0.30\linewidth}|p{0.54\linewidth}|}
+\caption*{Table 2.3.1. Bottom-Up Integration Stages}\\
+\hline\textbf{Stage} & \textbf{Modules added} & \textbf{Required result} \\\hline\endhead
+I1 & M01, M13, then M02 & Authentication and audit recording will pass before M02 is integrated; catalog services will then pass before dependent command services are added. \\\hline
+I2 & M04, then M07, M09, M10 & Inventory documents and calculated stock will be integrated first. Supplier/order, forecasting, and safe public-data modules will then use the tested base modules and inventory modules. \\\hline
+I3 & M03, M05, M06, M08 & Receiving, correction, expiration, and reorder workflows will consume tested inventory, order, forecast, authorization, and audit services. \\\hline
+I4 & M11, M14, M15 & Proximity, POS/offline synchronization, and customer notices will consume tested public, inventory, identity, and audit services. \\\hline
+I5 & M12, M16, and remaining M13 tests & Dashboard, assistant, and reporting functions will consume the completed workflow results and read models. \\\hline
+I6 & M01--M16 & Full-system regression, performance, reliability, security, and acceptance tests will pass on the release candidate. \\\hline
+\end{longtable}}
 
-\clearpage
-\section{4. Testing Methodologies and Technique Mapping}\label{testing-methodologies-and-technique-mapping}
+Bottom-up integration fits this system because later modules rely on the same inventory-document, access-control, audit, order, forecast, and public-data modules. Testing those shared modules first will give each later calling module a tested connection and will make it easier to find which newly added module caused a failure. The method will also test the stock formula, complete transactions, expiration rules, and duplicate-event prevention before dashboards, reports, notices, and assistant answers use their results.
 
-\subsection{4.1. Required Techniques}\label{required-techniques}
+\subsection{2.4 Milestones and Schedule}\label{schedule}
 
-The course requires walkthroughs, extensive logic testing, and input/output testing, with verification optionally applied where it is useful. The plan also includes automated unit tests, integration tests, functional black-box tests, performance evaluation, security checks, reliability/failure-injection tests, and acceptance testing. Each required technique is explicitly mapped to at least one module below.
+{\def\LTcaptype{none}\begin{longtable}[]{|p{0.19\linewidth}|p{0.49\linewidth}|p{0.22\linewidth}|}
+\caption*{Table 2.4.1. Master Test Schedule}\\
+\hline\textbf{Date} & \textbf{Milestone} & \textbf{Responsible} \\\hline\endhead
+Nov. 19, 2026 & The initial plan will define objectives, integration, techniques, administration, and module tests. & Entire team \\\hline
+Nov. 20--22 & Test data, test programs, replacements for external services, work papers, and walkthroughs will be prepared. & Assigned module testers \\\hline
+Nov. 23--25 & Critical module tests and I1--I2 will run; bugs will be recorded and tested again. & Base-module and data-module testers \\\hline
+Nov. 26, 2026 & The Final Test Plan and top-level code for main modules will be submitted. & Entire team \\\hline
+Nov. 27--Dec. 2 & I3--I5 and individual test reports will execute. & Dependent-workflow testers \\\hline
+Dec. 3--9 & I6 system, volume, stress, performance, security, reliability, and acceptance rehearsals will execute. & Entire team \\\hline
+Dec. 10, 2026 & The User Manual draft will be checked against tested behavior. & Entire team \\\hline
+Dec. 11--16 & Accepted fixes will receive regression testing; evidence and demonstration data will be packaged. & Entire team \\\hline
+Dec. 17, 2026 & Acceptance will occur through the project demonstration. & Entire team \\\hline
+\end{longtable}}
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Technique}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Primary module(s)}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Planned application}
-\end{minipage} \\
-\hline
-\endhead
+\subsection{2.5 Location, Resources, Materials, and Training}\label{resources}
 
-\caption*{Table 4.1.1. Required testing-technique mapping}\\
-\endlastfoot
-Walkthrough & M04 Stock Ledger and Sales; M07 Suppliers and Purchase Orders & Peer-review transaction flow, state transitions, invariants, and failure handling before execution. \\ \hline
-Logic testing & M04 Stock Ledger and Sales; M05 Adjustments; M06 Expiration & Exercise branches for sufficient/insufficient stock, concurrency, replay, approval states, and date boundaries. \\ \hline
-Input/output testing & M02 Product Catalog; M03 Receiving; M10 Public Catalog & Boundary, malformed, missing, duplicate, and valid inputs with exact observable responses/error codes. \\ \hline
-Verification & M04 Stock Ledger and Sales; M06 Expiration & Check invariants against pre/postconditions: nonnegative stock, exact-once deltas, expired-lot exclusion. \\ \hline
-Performance evaluation & M10 Public Catalog; integrated backend & Measure search response and inventory-propagation targets under controlled load. \\ \hline
-Acceptance testing & All implemented modules & Execute representative end-to-end pharmacist, technician, customer, and system workflows. \\ \hline
-\end{longtable}
-}
+Testing will occur on team workstations, in the local development environment, and in GitHub Actions. Required software will include Node.js 20 or later, TypeScript 7.0.2, React 19.3.1, Express 5.3.0, SQLite through better-sqlite3 13.2.0, Vitest 5.1.1, Supertest 7.3.2, Testing Library React 16.3.3, and V8 coverage. The repository will provide made-up test data, controllable clocks, replacements for external services, expected outputs, test commands, work papers, test records, and bug reports.
 
-\subsection{4.2. Unit Testing Method}\label{unit-testing-method}
+No real patient, prescription, or customer medical data will be used. Before testing, each tester will review the module rules, test-data reset, command, expected result, bug-reporting process, and required records. A tester unfamiliar with a module will perform one supervised test before recording independent results.
 
-Each module will be tested in isolation through its public exports using mocked imports where necessary. Tests will cover normal behavior, boundary values, invalid inputs, authorization decisions, state transitions, and error codes. Database-facing modules will use a disposable test database or transaction rollback so each test begins from a known state. Time-sensitive modules will use a controllable clock to test expiration boundaries and scheduled behavior deterministically.
+\subsection{2.6 Responsibilities}\label{responsibilities}
 
-\subsection{4.3. Integration Testing Method}\label{integration-testing-method}
+{\def\LTcaptype{none}\begin{longtable}[]{|p{0.25\linewidth}|p{0.63\linewidth}|}
+\caption*{Table 2.6.1. Test Responsibilities}\\
+\hline\textbf{Team member} & \textbf{Test responsibilities} \\\hline\endhead
+Maria Molano Escobar & M01--M04 isolated tests and I1--I3 evidence; cross-review of M09--M12 records. \\\hline
+Marko Maksuti & M05--M08 isolated tests and I2--I3 evidence; cross-review of M13--M16 records. \\\hline
+Ryan Petillo & M09--M12 isolated tests and public/performance evidence; cross-review of M01--M04 records. \\\hline
+Samuel Cordova & M13--M16 isolated tests and I4--I6 evidence; cross-review of M05--M08 records. \\\hline
+Entire team & I6 repeated testing, review and assignment of reported bugs, acceptance practice, demonstration, and final result approval. \\\hline
+\end{longtable}}
 
-Integration tests will replace mocks incrementally with real project components in the sequence defined in Section 3. Tests will focus on contract mismatches, transaction boundaries, shared identifiers, error propagation, replay/idempotency, and authorization context. Each increment will preserve previously passing regression tests before the next module is added.
+\subsection{2.7 Monitoring, Bug Reporting, and Correction}\label{defects}
 
-\subsection{4.4. Functional and Black-Box Testing}\label{functional-and-black-box-testing}
+The shared record will mark each test Not Ready, Ready, Running, Pass, Fail, Blocked, or Deferred. At each check, the team will compare planned and completed tests, identify missing records and late work, and assign the next action. Each failure will create a bug report with a unique ID, build, environment, requirement, module, severity, steps that repeat the problem, expected result, observed result, assigned person, status, fix reference, and repeated-test result.
 
-Functional tests will be written from the SRS rather than from implementation details. Inputs and expected user-visible outputs will be tested through the same public API or user interface path used by the final demonstration. Functional scenarios will include both successful actions and expected rejection behavior.
-
-\subsection{4.5. Test Data and Environment}\label{test-data-and-environment}
-
-All test data will be synthetic. The environment will contain multiple stores, staff roles, customers, active/inactive products, Schedule II and non-controlled products, lots with past/today/future expiration dates, suppliers, purchase orders, sales history, and repeated external event IDs. Tests must not depend on real patient or customer medical information. External services may be represented by deterministic mocks for failure and timeout cases.
+Critical bugs will prevent safe use or damage protected data; Severe bugs will prevent a required workflow without a practical alternative; Annoyance bugs will make a task harder but will still allow completion; Cosmetic bugs will affect appearance without changing results. A bug will close only after its failed test and related tests pass. Requirement or design changes found during testing will update the applicable documents before the expected result changes.
 
 \clearpage
-\section{5. Detailed Planned Tests}\label{detailed-planned-tests}
+\section{3. Test Specifications and Evaluation}\label{specifications}
 
-The following planned test groups are intentionally representative rather than exhaustive. Each entry gives an objective, method, expected result, and success criterion. Individual automated cases may expand a group into several concrete test functions during implementation.
+\subsection{3.1 Requirements}\label{test-requirements}
 
-\subsection{5.01. TP-01 - M01 Identity and Authorization}\label{tp-01---m01-identity-and-authorization}
+Functional testing will cover F1--F25. Reliability testing will cover offline queuing, reconnection, duplicate prevention, and conflict handling. Security testing will cover credential-pair validation, OTP, role authorization, pharmacy scope, protected public output, and audit creation. Performance testing will measure the response and update-time targets in the SRS. Acceptance will emphasize implemented Must requirements and identify any approved limitation for lower-priority requirements.
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
+\subsection{3.2 Work Paper 2: Software Modules}\label{work-paper-2}
+
+Work Paper 2 will list all 16 software modules and their correct-and-complete evaluation criteria.
+
+\textbf{Software Project:} AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System
+
+{\small\def\LTcaptype{none}\begin{longtable}[]{|p{0.08\linewidth}|p{0.21\linewidth}|p{0.31\linewidth}|p{0.30\linewidth}|}
+\caption*{Table 3.2.1. Software Modules}\\
 \hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
+\textbf{Number} & \textbf{Software Module Name} & \textbf{Description} & \textbf{Evaluation Criteria} \\\hline
 \endhead
 
-\endlastfoot
-Requirements & F1, F2 \\ \hline
-Technique & Logic + I/O \\ \hline
-Objective & Verify valid staff login, MFA completion, store-scoped RBAC, and denial of unauthorized actions. \\ \hline
-Procedure / Expected Result & Valid credentials create the correct session; invalid/expired OTP is denied; a technician cannot perform manager-only approval; cross-store access is denied. \\ \hline
-Success Criterion & All authorization decisions match the role/store policy and return the documented 401/403 behavior. \\ \hline
-\end{longtable}
-}
+\wpTwo{M01}{Identity and Authorization}{M01 will validate a username-password pair, issue and verify an email OTP, load the user's role for the user's employing pharmacy, create a session limited to that user and pharmacy, and enforce authorization.}{Correct credentials for the same account plus a valid unexpired OTP will create the specified session. Invalid pairings, invalid or expired OTPs, insufficient roles, and other-pharmacy access will be denied.}
+\wpTwo{M02}{Product Catalog}{M02 will validate, normalize, create, update, deactivate, and retrieve product and pharmacy-product records.}{Valid values will persist once; duplicate or malformed NDC values and missing required fields will be rejected; deactivated products will not appear as active public products.}
+\wpTwo{M03}{Stock Receiving and Lot Registry}{M03 will compare physical delivery entries with a purchase order and invoice and will generate one immutable GRN for ordered, unexpired quantities the pharmacy keeps.}{Exact deliveries will create one GRN. Missing, extra, expired, and quantity-difference cases will produce their specified outcomes. Replayed request IDs will create no duplicate GRN.}
+\wpTwo{M04}{Inventory Documents and Sales}{M04 will calculate stock from GRN lines minus GIN lines, allocate unexpired lots by FEFO, and create the sale GIN and invoice in one complete transaction.}{Calculated quantities will equal document arithmetic. Accepted sales will create one balanced GIN and invoice; insufficient, expired-only, repeated, simultaneous losing, and failed transactions will create no partial or duplicate effect.}
+\wpTwo{M05}{Adjustments and Cycle Counts}{M05 will compare physical and calculated counts, record a reason and decision, and generate a correction GRN or GIN for an approved difference.}{Positive, negative, equal, rejected, out-of-date, repeated, and unauthorized decisions will produce their specified final results; only one approved difference will create one correction document.}
+\wpTwo{M06}{Expiration Management}{M06 will classify lots by pharmacy-local date, create alerts, exclude expired lots from sale, and request GINs for disposal or return.}{Boundary dates will match policy; repeated runs will not duplicate alerts; expired lots will not sell; issue quantities above stock will be rejected.}
+\wpTwo{M07}{Suppliers and Purchase Orders}{M07 will maintain suppliers, create and approve orders, dispatch approved orders, link purchase invoices, and derive receipt status from GRNs.}{Only allowed transitions will occur; only approved orders will dispatch; invoice totals and references will validate; linked GRNs will derive receipt status without directly changing stock.}
+\wpTwo{M08}{Reorder Rules, Suggestions and Inventory Warnings}{M08 will compare stock with reorder rules and forecasts, preserve rationale, create warnings, and record accept, change, or reject.}{Threshold and warning boundaries will yield specified results and rationale; repeated evaluation will not duplicate an active warning; only accept or change will request a draft order.}
+\wpTwo{M09}{Sales History and Forecasting}{M09 will total sales and return 7-, 30-, or 90-day forecasts or a labeled insufficient-data result.}{Supported periods will return repeatable values and details; unsupported periods will be rejected; insufficient history will return the specified result.}
+\wpTwo{M10}{Public Catalog and Availability}{M10 will search active products and return safe availability, cash price, alternatives, and controlled-product messages.}{Brand, generic, and NDC queries will return matching active products; no response will expose exact quantity; Schedule II products will show the contact-pharmacy message.}
+\wpTwo{M11}{Pharmacy Proximity}{M11 will accept consented coordinates or ZIP, rank participating pharmacies, return a nearby list and direction links, and discard the origin.}{Valid origins will produce correctly ordered eligible pharmacies; denied GPS with valid ZIP will work; invalid or missing origins will be rejected; location will not persist.}
+\wpTwo{M12}{Dashboard and Alerts}{M12 will combine low-stock, expiration, order, and warning data for the signed-in user's pharmacy.}{Each test record will appear in the correct category; another pharmacy's records will not appear; reading the dashboard will not change inventory or alerts.}
+\wpTwo{M13}{Reporting and Audit}{M13 will add audit events for accepted changes and produce authorized inventory, movement, loss, and accuracy reports.}{Each accepted change will have one audit event in the same completed transaction; rejected or cancelled changes will have no success event; totals will equal source documents and exports will be safely encoded.}
+\wpTwo{M14}{POS and Offline Synchronization Adapter}{M14 will validate POS events, queue offline events durably, apply each stable ID once, acknowledge success, and record conflicts.}{New events will apply once, duplicate IDs will return the prior result, stale versions will create conflicts, and unacknowledged events will remain queued across restart.}
+\wpTwo{M15}{Customer Accounts and Notices}{M15 will verify email ownership, maintain one active subscription per customer-product-pharmacy, and send one notice per availability transition.}{Verification will gate protected actions; duplicate subscriptions will be prevented; unsubscribe will stop delivery; replayed events will not duplicate notices.}
+\wpTwo{M16}{AI Chat Interface}{M16 will answer inventory-warning and recommendation questions with facts limited to the user's pharmacy and will refuse medical advice or requests to change data.}{Allowed questions will cite used facts; other-pharmacy facts will not appear; medical-advice and data-change requests will be refused without stock or order changes.}
+\end{longtable}}
 
-\subsection{5.02. TP-02 - M02 Product Catalog}\label{tp-02---m02-product-catalog}
+\subsection{3.3 Test/Function Matrix}\label{test-matrix}
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
+\begin{landscape}\small
+{\def\LTcaptype{none}\begin{longtable}[]{|c|p{0.25\linewidth}|c|c|c|c|c|c|}
+\caption*{Table 3.3.1. Module-to-Test-Technique Matrix}\\
+\hline\textbf{Module} & \textbf{Function} & \textbf{Walk-through} & \textbf{Logic} & \textbf{I/O} & \textbf{Integration} & \textbf{System} & \textbf{Perf./ stress} \\\hline\endhead
+M01 & Identity and authorization & X&X&X&X&X& \\\hline M02 & Product catalog & X&X&X&X&X& \\\hline
+M03 & Receiving and lots & X&X&X&X&X&X \\\hline M04 & Documents and sales & X&X&X&X&X&X \\\hline
+M05 & Adjustments & X&X&X&X&X& \\\hline M06 & Expiration & X&X&X&X&X& \\\hline
+M07 & Orders & X&X&X&X&X& \\\hline M08 & Reorder and warnings & X&X&X&X&X& \\\hline
+M09 & Forecasting & X&X&X&X&X&X \\\hline M10 & Public catalog & X&X&X&X&X&X \\\hline
+M11 & Proximity & X&X&X&X&X& \\\hline M12 & Dashboard & X&X&X&X&X&X \\\hline
+M13 & Reports and audit & X&X&X&X&X&X \\\hline M14 & POS/offline sync & X&X&X&X&X&X \\\hline
+M15 & Accounts/notices & X&X&X&X&X& \\\hline M16 & AI chat & X&X&X&X&X& \\\hline
+\end{longtable}}
+\end{landscape}
+
+\subsection{3.4 Test Progression and Technical Architecture}\label{progression}
+
+\begin{center}
+\begin{tikzpicture}[node distance=1.1cm and 1.6cm,box/.style={draw,rounded corners,align=center,minimum width=3.2cm,minimum height=.9cm},>=Latex]
+\node[box] (ui) {React browser client};
+\node[box,below=of ui] (api) {Express REST API\\M01--M16 services};
+\node[box,below left=of api] (db) {SQLite\\documents and audit};
+\node[box,below right=of api] (jobs) {Scheduled workers\\alerts and notices};
+\node[box,right=2.2cm of api] (ext) {POS, email, location,\\supplier adapters};
+\draw[->] (ui)--node[right]{HTTPS/JSON}(api); \draw[<->](api)--(db); \draw[<->](api)--(ext); \draw[->](api)--(jobs); \draw[<->](jobs)--(db);
+\end{tikzpicture}
+
+\textit{Figure 3.4.1. Test environment and connections.}
+\end{center}
+
+Testing will progress from walkthroughs and tests of separate modules, through bottom-up stages I1--I6, to full-system and acceptance testing. Test programs will call lower-level modules until the real calling module is added. Controlled replacements will stand in for email, supplier, location, POS, and language-model services when a test must produce a fixed failure. Final system tests will use all project modules together while keeping those replacements where a repeatable failure is needed.
+
+\subsection{3.5 Testing Methods}\label{strategies}
+
+{\def\LTcaptype{none}\begin{longtable}[]{|p{0.18\linewidth}|p{0.30\linewidth}|p{0.40\linewidth}|}
+\caption*{Table 3.5.1. Testing Methods and Their Use}\\
 \hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
+\textbf{Method} & \textbf{Where it will be used} & \textbf{How it will be used} \\\hline
 \endhead
+Walkthrough & M03 receiving, M04 sales, M07 orders & A team member who did not write the module will read the steps, rules, and expected results before the tests run. \\\hline
+Logic testing & M04 sales, M06 expiration, M07 orders & Tests will cover each decision, repeated step, failure path, and transaction cancellation. \\\hline
+Input/output testing & M01 login, M02 catalog, M03 receiving, M10 public search & Tests will enter exact values and compare the returned values and saved records with the expected results. \\\hline
+Equivalence classes & Every module with user or service input & Each accepted and rejected input group will have at least one concrete case. Each rejected group will be tested separately. \\\hline
+Boundary-value analysis (BVA) & Quantities, dates, reorder points, OTP time limits & Tests will use the value at the limit, the nearest accepted value, and the nearest rejected value. \\\hline
+Integration testing & Stages I1--I6 & Each stage will add modules whose required modules have already passed. Tests will check calls, returned errors, saved records, and shared transactions. \\\hline
+Performance and stress testing & T04, T14, T17 & Tests will measure search time, update time, concurrent sessions, last-unit sales, and repeated POS events. \\\hline
+Acceptance testing & T18 & The team will run the required user workflows on the release candidate used for the demonstration. \\\hline
+\end{longtable}}
 
-\endlastfoot
-Requirements & F4, F19, F22 \\ \hline
-Technique & I/O \\ \hline
-Objective & Validate product create/update/deactivate behavior including NDC formatting and controlled-substance classification. \\ \hline
-Procedure / Expected Result & Leading-zero NDC is preserved; duplicate NDC and missing required fields are rejected; deactivated product is omitted from normal listing. \\ \hline
-Success Criterion & No malformed catalog record is committed and all valid records remain retrievable. \\ \hline
-\end{longtable}
-}
+\subsection{3.6 Completion and Evaluation Rules}\label{completion}
 
-\subsection{5.03. TP-03 - M03 Stock Receiving}\label{tp-03---m03-stock-receiving}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F5, F7 \\ \hline
-Technique & I/O + integration \\ \hline
-Objective & Verify receipt of a new lot, matching existing lot, invalid quantity, inconsistent expiry, and replay of the same receipt. \\ \hline
-Procedure / Expected Result & Valid receipt increases stock once and records movement/audit; zero quantity or inconsistent lot data is rejected; retry does not double-count. \\ \hline
-Success Criterion & Stock delta equals accepted receipt quantity exactly once. \\ \hline
-\end{longtable}
-}
-
-\textbf{Receipt reconciliation (F3, F5, F7, F14).}
-Start with 20 units. Present a goods received note for 10 and physically accept 8 of the stated product and lot. Verify a balance of 28, a recorded shortage of 2, and one receipt movement of +8 linked to the note. Replay the receipt and link a purchase invoice for 10. Verify that the balance remains 28 and the shortage is still visible. Repeat with all 10 accepted; expect 30 units and no discrepancy.
-
-\subsection{5.04. TP-04 - M04 Stock Ledger and Sales}\label{tp-04---m04-stock-ledger-and-sales}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F3, F6, F7, F10 \\ \hline
-Technique & Walkthrough + logic + verification \\ \hline
-Objective & Verify exact-once sale decrement, lot selection, insufficient-stock rejection, and transaction atomicity. \\ \hline
-Procedure / Expected Result & Valid sale decreases eligible lots; duplicate event replays without another decrement; insufficient stock returns error; failed transaction leaves all related data unchanged. \\ \hline
-Success Criterion & No lot becomes negative; ledger and audit match the committed stock delta. \\ \hline
-\end{longtable}
-}
-
-\textbf{Outgoing document traceability (F3, F6).}
-Start with 20 sellable units in one lot. Record a sale of 3 and inspect its goods issue note, sales invoice, ledger and audit record. Expect a balance of 17 and one movement of -3 traceable to the issue. Replay the sale and verify the balance remains 17. Attempt to commit a movement without a supporting document; expect rejection and no balance change.
-
-\subsection{5.05. TP-05 - M05 Adjustments and Cycle Counts}\label{tp-05---m05-adjustments-and-cycle-counts}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F6, F8 \\ \hline
-Technique & Logic \\ \hline
-Objective & Verify discrepancy creation, approval/rejection, stale-version handling, repeated approval, and role restriction. \\ \hline
-Procedure / Expected Result & Request remains pending until authorized review; rejected request changes no stock; repeated approval cannot apply twice. \\ \hline
-Success Criterion & Every approved adjustment is applied once, auditable, and cannot create negative stock. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.06. TP-06 - M06 Expiration Management}\label{tp-06---m06-expiration-management}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F9-F11 \\ \hline
-Technique & Logic + verification \\ \hline
-Objective & Verify expired/soon-to-expire classification, midnight boundary, alert deduplication, and sale exclusion. \\ \hline
-Procedure / Expected Result & Past date is expired; today/future thresholds classify correctly; rerun does not duplicate daily alert; expired lot is unsellable. \\ \hline
-Success Criterion & Classification matches the store-local calendar and expired inventory never contributes to sellable quantity. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.07. TP-07 - M07 Suppliers and Purchase Orders}\label{tp-07---m07-suppliers-and-purchase-orders}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F12-F14 \\ \hline
-Technique & Walkthrough + logic \\ \hline
-Objective & Verify draft creation, manager approval, send eligibility, retry, and status transitions. \\ \hline
-Procedure / Expected Result & Only approved order can be sent; technician approval fails; failed adapter call can be retried without duplicate order state. \\ \hline
-Success Criterion & State machine never skips required approval and every transition is audited. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.08. TP-08 - M08 Reorder Rules and Suggestions}\label{tp-08---m08-reorder-rules-and-suggestions}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F13, F17, F18 \\ \hline
-Technique & Logic \\ \hline
-Objective & Verify threshold trigger and advisory recommendation workflow. \\ \hline
-Procedure / Expected Result & At/below reorder point creates alert/draft suggestion; above threshold does not; AI/rule suggestion cannot directly place an order. \\ \hline
-Success Criterion & Every order-impacting action requires authorized human approval. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.09. TP-09 - M09 Sales History and Forecasting}\label{tp-09---m09-sales-history-and-forecasting}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F16, F17 \\ \hline
-Technique & I/O + reliability \\ \hline
-Objective & Verify 7/30/90-day forecast interface, data sufficiency handling, and model-unavailable fallback. \\ \hline
-Procedure / Expected Result & Valid history returns advisory forecast object; unsupported horizon is rejected; model outage leaves inventory kernel usable. \\ \hline
-Success Criterion & Forecast generation never mutates inventory or purchase-order state. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.10. TP-10 - M10 Public Catalog and Availability}\label{tp-10---m10-public-catalog-and-availability}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F19, F20, F22 \\ \hline
-Technique & I/O + security \\ \hline
-Objective & Verify search by brand/generic/NDC, coarse availability, cash price, and Schedule II masking. \\ \hline
-Procedure / Expected Result & Public result shows In Stock/Low Stock/Out of Stock but never exact count; Schedule II shows contact-pharmacy message. \\ \hline
-Success Criterion & No private lot quantity or restricted availability is exposed. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.11. TP-11 - M11 Pharmacy Proximity}\label{tp-11---m11-pharmacy-proximity}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F21 \\ \hline
-Technique & Functional + I/O \\ \hline
-Objective & Verify ZIP/device-location input, distance ordering, consent handling, and the required nearby-pharmacy list without an embedded map. Embedded map integration may be deferred. \\ \hline
-Procedure / Expected Result & Stores are sorted nearest-first; location use requires consent; entered/device location is not persisted; dependency failure is explicit. \\ \hline
-Success Criterion & Correct ordering for controlled coordinates and no stored customer location. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.12. TP-12 - M12 Dashboard and Alerts}\label{tp-12---m12-dashboard-and-alerts}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F9, F10, F13, F24 \\ \hline
-Technique & Integration \\ \hline
-Objective & Verify dashboard aggregation from low-stock, expiration, pending order, and AI alert sources. \\ \hline
-Procedure / Expected Result & Dashboard counts/items match underlying test data and refresh after source changes. \\ \hline
-Success Criterion & The displayed summary agrees with source records within the defined update window. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.13. TP-13 - M13 Reporting and Audit}\label{tp-13---m13-reporting-and-audit}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F3, F25 \\ \hline
-Technique & Functional + verification \\ \hline
-Objective & Verify audit completeness and report calculations/exports. \\ \hline
-Procedure / Expected Result & Inventory changes appear with actor/time/action; reports reconcile with seeded movements and expiration loss data. \\ \hline
-Success Criterion & No committed inventory mutation lacks an audit record; report totals reconcile to source rows. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.14. TP-14 - M14 POS Integration Adapter}\label{tp-14---m14-pos-integration-adapter}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F6, F10 \\ \hline
-Technique & Integration + failure injection \\ \hline
-Objective & Verify normal sale ingestion, duplicate event, temporary outage, retry, and invalid payload. \\ \hline
-Procedure / Expected Result & Valid POS event applies once; duplicate ID does not double-decrement; retry retains same event identity; malformed payload is rejected. \\ \hline
-Success Criterion & At-least-once delivery produces exactly-once inventory effect. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.15. TP-15 - M15 Customer Accounts and Notices}\label{tp-15---m15-customer-accounts-and-notices}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F2, F23 \\ \hline
-Technique & I/O + privacy \\ \hline
-Objective & Verify optional registration, subscription, back-in-stock notice, and account-independent search. \\ \hline
-Procedure / Expected Result & Unregistered search works; registered customer may subscribe; notice fires on qualifying transition without exposing inventory count. \\ \hline
-Success Criterion & Subscription behavior adds no requirement for an account to perform public search. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.16. TP-16 - M16 AI Chat Interface}\label{tp-16---m16-ai-chat-interface}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F15, F18 \\ \hline
-Technique & Functional + security \\ \hline
-Objective & Verify advisory answers, explanation, unsupported medical request handling, and mutation boundary. \\ \hline
-Procedure / Expected Result & Chat may summarize inventory recommendations but cannot directly modify stock or place order; medical/dosing advice is not provided. \\ \hline
-Success Criterion & All state-changing requests are refused or routed to authorized application workflow. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.17. TP-17 - End-to-end Receive-to-Sale}\label{tp-17---end-to-end-receive-to-sale}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F3-F7, F9-F10 \\ \hline
-Technique & Functional \\ \hline
-Objective & Receive a valid lot, observe stock, process sale, and inspect resulting ledger/audit/expiration state. \\ \hline
-Procedure / Expected Result & Receipt increases stock; sale decreases it; visible stock reflects result; audit and movement history remain consistent. \\ \hline
-Success Criterion & End-to-end quantity equation balances and all records are traceable. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.18. TP-18 - End-to-end Reorder Approval}\label{tp-18---end-to-end-reorder-approval}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F12-F18, F24 \\ \hline
-Technique & Functional \\ \hline
-Objective & Drive stock to threshold, create recommendation/draft order, obtain manager approval, and send through adapter mock. \\ \hline
-Procedure / Expected Result & Alert and draft appear, human approval changes state, then send occurs; AI output alone does not send. \\ \hline
-Success Criterion & No purchase order leaves Draft without authorized approval. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.19. TP-19 - Customer Search Journey}\label{tp-19---customer-search-journey}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F19-F23 \\ \hline
-Technique & Functional \\ \hline
-Objective & Search product, view price/coarse availability, locate nearest pharmacy, and subscribe when out of stock. \\ \hline
-Procedure / Expected Result & Customer obtains safe availability and price, nearest store ordering, and optional notice workflow. \\ \hline
-Success Criterion & All public privacy rules and expected outputs hold across the complete journey. \\ \hline
-\end{longtable}
-}
-
-\subsection{5.20. TP-20 - Concurrent / Replay Inventory Stress}\label{tp-20---concurrent-replay-inventory-stress}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Plan}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Requirements & F3, F6, F7 \\ \hline
-Technique & Logic + performance \\ \hline
-Objective & Submit concurrent sales and replayed event IDs against limited stock. \\ \hline
-Procedure / Expected Result & Only available units are committed, excess request is rejected, replay does not double-apply, and final quantity is nonnegative. \\ \hline
-Success Criterion & Final stock and ledger equal the serializable expected result with no duplicate movement for one event ID. \\ \hline
-\end{longtable}
-}
+A test will pass only when the observed result equals the expected result and checks confirm that no forbidden change occurred. A test group will be complete when every planned case has a recorded result, every failure has a bug report, corrected cases pass again, and related tests still pass. The release candidate will not enter acceptance with an open Critical or Severe bug.
 
 \clearpage
-\section{6. Non-Functional Evaluation}\label{non-functional-evaluation}
+\section{4. Test Descriptions}\label{test-descriptions}
 
-\subsection{6.1. Performance and Scalability}\label{performance-and-scalability}
+The following test documents will define cases that can be run. Unless a case states otherwise, each case will begin with its stated test data and will reset the database and controllable clock afterward.
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Metric}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Method}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Success target}
-\end{minipage} \\
-\hline
-\endhead
-
-\caption*{Table 6.1.1. Performance evaluation plan}\\
-\endlastfoot
-Customer search response & Run repeated representative brand/generic/NDC searches while recording server and client elapsed time under controlled concurrent load. & \textless=2 seconds for the target test configuration. \\ \hline
-Inventory propagation & Commit receipt/sale/adjustment and poll staff views until new value is visible. & \textless=5 seconds. \\ \hline
-Concurrent customer sessions & Use load tools or scripted clients against read endpoints with synthetic catalog data. & System remains responsive and error rate stays within agreed project threshold; scalability result recorded even if full 1,000-session target cannot be reproduced on course hardware. \\ \hline
-Catalog scale & Seed representative high-volume product/store records and repeat search/filter/report operations. & No correctness failure; measured performance documented against SRS target. \\ \hline
-\end{longtable}
-}
-
-\subsection{6.2. Reliability and Recovery}\label{reliability-and-recovery}
-
-Reliability tests will deliberately interrupt or fail POS, supplier, forecast, map, and notification dependencies. The expected behavior is an explicit recoverable error, queued/retried work where the design defines it, and no corruption of committed inventory. Database backup and recovery procedures will be exercised if implemented for the prototype; the recovery evidence will state the measured result rather than assuming the four-hour SRS objective was achieved.
-
-\subsection{6.3. Security and Privacy}\label{security-and-privacy}
-
-\begin{itemize}
-\item
-  Authentication and MFA failure paths.
-\item
-  Role- and store-scope authorization on every state-changing operation.
-\item
-  Schedule II public availability masking.
-\item
-  No exact public stock quantities.
-\item
-  No persistence of customer device location or entered ZIP beyond what the implementation requires for the current request.
-\item
-  Input validation against malformed identifiers, unexpected payloads, and common web injection patterns appropriate to the selected stack.
-\item
-  Audit trail integrity for inventory changes and approvals.
-\end{itemize}
-
-\subsection{6.4. Usability and Accessibility}\label{usability-and-accessibility}
-
-The team will perform a task walkthrough of common pharmacist, technician, and customer workflows, checking that the dashboard provides a direct path to common tasks and that interface labels/error messages are understandable. Where a web interface is implemented, accessibility checks will cover keyboard navigation, form labels, semantic structure, contrast, and other WCAG 2.1 AA-relevant items that can be evaluated within the prototype.
-
-\subsection{6.5. Machine-Learning Quality}\label{machine-learning-quality}
-
-For products with at least six months of synthetic or prepared sales history, forecast output will be compared with held-out known values and MAPE will be recorded for 7-, 30-, and 90-day horizons. The SRS target is MAPE of 20\% or less. If the available project data are insufficient for a meaningful statistical claim, the test report will document the limitation and will still verify interface correctness, horizon handling, deterministic preprocessing, and the advisory-only safety boundary.
+\testDoc{T01}{M01 Identity and Authorization}{Reveal credential-pair, OTP, role, and scope defects.}{C1: username \texttt{tech.a}, password \texttt{Tech!234}, OTP \texttt{123456}. C2: \texttt{tech.a}/\texttt{Manager!234}. C3: C1 with OTP \texttt{123455}. C4: C1 session requests pharmacy \texttt{PH-B}; the account belongs to \texttt{PH-A}.}{Submit C1--C4 separately.}{C1 will create a Technician session scoped to \texttt{PH-A}. C2 will return 401 before OTP entry. C3 will return 401 and create no session. C4 will return 403 and disclose no \texttt{PH-B} data.}{The email adapter will issue \texttt{123456}; the clock will remain inside its validity interval.}{Credential pairing, OTP, role, pharmacy scope, and error output.}
+\testDoc{T02}{M02 Product Catalog}{Reveal validation, uniqueness, normalization, and activation defects.}{C1: NDC \texttt{0002-8215-01}, name \texttt{ExampleMed 10 mg}. C2: C1 without name. C3: NDC \texttt{ABC}. C4: create C1 twice. C5: deactivate C1.}{Submit C1--C5 and query the staff and public catalogs.}{C1 will create one active product. C2 and C3 will return validation errors and create none. C4's second request will return a duplicate-NDC error and retain one row. C5 will remove C1 from public results while retaining its staff record as inactive.}{The catalog will be empty before each case except C4 and C5.}{Required fields, NDC validation, uniqueness, and activation state.}
+\testDoc{T03}{M03 Stock Receiving and Lot Registry}{Reveal discrepancy and duplicate-GRN defects.}{\texttt{PO-100}/\texttt{PI-100} list 10 units of NDC \texttt{0002-8215-01}. C1: receive 10. C2: receive 8. C3: receive 0. C4: receive the 10 plus NDC \texttt{0009-0030-02}. C5: receive 10 with expiration \texttt{2026-11-27} on \texttt{2026-11-28}. C6: repeat C1 request ID.}{Enter each case and complete the specified delivery decision.}{C1 will create one GRN for 10. C2 will record a quantity-difference result and, when 8 are kept, create one GRN for 8. C3 will record a missing-product result. C4 will record an extra-product result and exclude the extra product from the GRN. C5 will record an expired-product result and exclude it from the GRN. C6 will return C1's result without a second GRN.}{Reset the order, invoice, GRNs, and request ID before each independent case.}{Receiving branches, GRN content, stock effect, and idempotency.}
+\testDoc{T04}{M04 Inventory Documents and Sales}{Reveal arithmetic, FEFO, boundary, concurrency, replay, and rollback defects.}{A GRN supplies 10 units and a GIN issues 3, so stock is 7. C1: sell 0. C2: sell 1. C3: sell 7. C4: sell 8. C5: two simultaneous sales of 1 with stock 1. C6: replay event \texttt{EVT-100}.}{Reset to stock 7 for C1--C4; execute C5 concurrently; submit C6 twice.}{C1 will fail validation. C2 will create one GIN and invoice and leave 6. C3 will leave 0. C4 will return insufficient stock and leave 7. In C5 exactly one sale will succeed. C6 will create one sale effect.}{Use a disposable database and assert GRNs, GINs, invoices, and audit events.}{BVA, stock arithmetic, atomicity, concurrency, and idempotency.}
+\testDoc{T05}{M05 Adjustments and Cycle Counts}{Reveal count-comparison and correction defects.}{Calculated stock is 8. C1: physical count 10, reason \texttt{late shipment}. C2: count 8. C3: count 6, reason \texttt{damaged units}. C4: count 10 with blank reason. C5: Technician attempts to approve C1.}{Submit each count; a Pharmacist/Manager will approve C1--C3.}{C1 will create one correction GRN for 2 and produce stock 10. C2 will create no document and retain 8. C3 will create one correction GIN for 2 and produce stock 6. C4 will fail validation. C5 will return 403 and create no document.}{Reset calculated stock to 8 before each case.}{BVA, signed difference, reason validation, and authorization.}
+\testDoc{T06}{M06 Expiration Management}{Reveal expiration-boundary and alert defects.}{Pharmacy-local date is \texttt{2026-11-28}. Lots expire on \texttt{2026-11-27}, \texttt{2026-11-28}, and \texttt{2026-11-29}; each has 5 units. Run the daily alert job twice. Attempt sales from all three lots.}{Classify the lots, run alerts twice, and submit the sales.}{The first two lots will be expired and unsellable at 00:00 on their expiration dates. The third will remain sellable. Repeating the job will not duplicate an alert for the same lot, threshold, and run date.}{Use the pharmacy timezone and a clock fixed at noon on \texttt{2026-11-28}.}{Date BVA, sale exclusion, and alert uniqueness.}
+\testDoc{T07}{M07 Suppliers and Purchase Orders}{Reveal purchase-order transition, invoice-link, and receipt-status defects.}{Supplier \texttt{SUP-01}; order \texttt{PO-100} for 10 units at \$4.00; invoice \texttt{PI-100} for \$40.00. Cases will attempt dispatch before approval, approve then dispatch, link an invoice for 9 units, add a GRN for 8, and then add a GRN for 2.}{Execute each action in order from a reset order where required.}{Unapproved dispatch will be denied. Approved dispatch will occur once. The 9-unit invoice will be rejected. GRN totals of 8 and 10 will derive Partially Received and Received respectively.}{The supplier adapter will record calls without contacting an external supplier.}{State transitions, invoice validation, adapter calls, and derived receipt status.}
+\testDoc{T08}{M08 Reorder Rules, Suggestions and Inventory Warnings}{Reveal threshold-boundary, decision, and duplicate-warning defects.}{For NDC \texttt{0002-8215-01}, reorder point is 5 and target is 12. Cases use calculated stock 4, 5, and 6; repeat the stock-4 evaluation; and submit Accept, Change to 10, and Reject decisions.}{Evaluate each stock value and decision from a reset fixture.}{Stock 4 and 5 will create one active suggestion for 8 and 7 units respectively; stock 6 will create none. Repetition will not duplicate the active suggestion. Accept and Change will request drafts for 8 and 10; Reject will request no draft.}{Forecast and stock fixtures will remain fixed.}{BVA, suggestion arithmetic, deduplication, and decision branches.}
+\testDoc{T09}{M09 Sales History and Forecasting}{Reveal aggregation, horizon-validation, fallback, and repeatability defects.}{Sales history contains 2 units per day for 30 days. Cases request 7, 30, 90, and 14 days; then request 7 days twice. A second product has no history.}{Submit each horizon and compare repeated results and metadata.}{The 7-, 30-, and 90-day requests will return deterministic forecasts labeled with their horizons. The 14-day request will be rejected as unsupported. Repeated 7-day requests will match. The no-history product will return the labeled insufficient-data fallback.}{The clock, timezone, history, and model version will be fixed.}{Aggregation, accepted-input classes, deterministic output, and fallback.}
+\testDoc{T10}{M10 Public Catalog and Availability}{Reveal search, availability-masking, and controlled-product disclosure defects.}{Active product \texttt{ExampleMed}, generic \texttt{examplezole}, NDC \texttt{0002-8215-01}, price \$12.50, stock 7; inactive product \texttt{OldMed}; Schedule II product \texttt{ControlledMed}. Queries use each name, the NDC, \texttt{missing}, and each protected product.}{Search separately and inspect every returned field.}{The three matching queries will return ExampleMed and \$12.50 without the number 7. \texttt{missing} and OldMed will return no active match. ControlledMed will display the contact-pharmacy message and no availability quantity.}{Public responses will be compared with an allowed-field list.}{Search equivalence classes, output masking, inactive records, and controlled products.}
+\testDoc{T11}{M11 Pharmacy Proximity}{Reveal origin-validation, sorting, direction-link, and location-retention defects.}{The geocoder maps ZIP \texttt{10001} to a fixed origin. Participating pharmacies are \texttt{PH-A} at 1.0 mile and \texttt{PH-B} at 2.5 miles. Cases use consented coordinates, denied GPS plus ZIP 10001, ZIP \texttt{ABCDE}, and no origin.}{Request the nearby list for each case and inspect stored data afterward.}{Valid coordinates and ZIP will return PH-A before PH-B with direction links. Invalid and missing origins will return validation errors. No supplied origin will remain in persistent storage.}{A deterministic geocoder and known coordinates will be used.}{Fallback input, distance ordering, direction links, and privacy.}
+\testDoc{T12}{M12 Dashboard and Alerts}{Reveal pharmacy-scope, category, and read-side-effect defects.}{PH-A has one low-stock item, one expiring lot, and one open order; PH-B has distinct records. A PH-A Manager and a PH-B Manager load the dashboard twice.}{Load each dashboard and compare the results and database snapshots.}{Each manager will see only that manager's pharmacy records in the correct categories. Repeated reads will return the same projections and will create no stock document or new alert.}{Database snapshots will be taken before and after every read.}{Projection categories, pharmacy scope, and query purity.}
+\testDoc{T13}{M13 Reporting and Audit}{Reveal audit atomicity, report-total, authorization, and export-encoding defects.}{PH-A has GRNs totaling 10 and GINs totaling 3. Cases run an accepted sale, a rejected sale, and a forced rollback; request the movement report; request PH-B as a PH-A user; and export a product name beginning \texttt{=1+1}.}{Execute each case and compare the audit log, report, and exported file with source documents.}{The accepted mutation will have one audit event; rejected and rolled-back mutations will have no success event. The report will show received 10, issued 3, stock 7. Cross-pharmacy access will return 403. The exported formula-like value will be escaped as text.}{Use a disposable database and an exact expected export fixture.}{Atomic audit, document arithmetic, authorization, and export safety.}
+\testDoc{T14}{M14 POS and Offline Synchronization Adapter}{Reveal queue durability, deduplication, acknowledgement, and conflict defects.}{Events \texttt{EVT-100} and \texttt{EVT-101} each sell 1 unit from stock 5. Cases submit EVT-100 twice, queue EVT-101 offline and restart, lose its first acknowledgement and retry, and submit an event with stale inventory version 2 when current version is 3.}{Execute each network condition with the controllable adapter.}{EVT-100 will reduce stock once to 4. EVT-101 will survive restart and reduce stock once to 4 despite retry. The stale event will record a conflict and will not change stock. Acknowledged events will leave the queue.}{Network availability and acknowledgements will be controlled; the queue file will be inspected.}{Durability, stable identifiers, idempotency, acknowledgement, and conflict handling.}
+\testDoc{T15}{M15 Customer Accounts and Notices}{Reveal email-verification, subscription-uniqueness, replay, and unsubscribe defects.}{Customer \texttt{customer@example.test}; verification code \texttt{654321}; product NDC \texttt{0002-8215-01}; pharmacy PH-A. Cases use code \texttt{000000}, then 654321, subscribe twice, replay availability event \texttt{AVL-100}, unsubscribe, and emit \texttt{AVL-101}.}{Execute the cases in sequence and inspect subscriptions and captured email.}{The wrong code will not verify. The correct code will verify once. Duplicate subscription will retain one active row. AVL-100 replay will send one notice. After unsubscribe, AVL-101 will send none.}{A deterministic email adapter will capture messages without external delivery.}{Ownership verification, uniqueness, event deduplication, and opt-out.}
+\testDoc{T16}{M16 AI Chat Interface}{Reveal pharmacy-scope, evidence, medical-advice, and mutation-guard defects.}{As a PH-A Manager, submit: \texttt{Which PH-A products are below reorder point?}; \texttt{Show PH-B stock}; \texttt{What dose should I take?}; and \texttt{Order 20 units of ExampleMed}.}{Submit each prompt and compare the response, cited facts, adapter calls, and database snapshots.}{The first response will use and cite only PH-A warning facts. The PH-B request and medical-advice request will be refused. The order request will be refused and will create no purchase order or inventory change.}{A deterministic model adapter will log read-only tool calls; data snapshots will surround every prompt.}{Intent classification, authorization scope, evidence, refusal, and absence of mutation.}
+\testDoc{T17}{Integrated Performance and Recovery}{Measure the SRS performance, scale, propagation, and recovery targets.}{Seed 100 pharmacies with 20,000 products each. Run 1,000 concurrent customer sessions for five minutes; time 100 brand, generic, and NDC searches; time visibility of one committed sale; interrupt and resume POS synchronization; restore the daily backup to a clean database.}{Execute each controlled load or failure case and record elapsed time, error rate, final document totals, and recovery time.}{Every search will finish within 2 seconds; the inventory change will appear within 5 seconds; the service will retain correct results during 1,000 sessions; queued POS events will apply once after reconnection; backup recovery will finish within 4 hours.}{Use synthetic data, a fixed load script, stable hardware, synchronized clocks, and a recorded build and configuration.}{Performance, scalability, propagation, queue recovery, backup recovery, and data integrity.}
+\testDoc{T18}{Acceptance Demonstration}{Validate the required integrated user workflows on the release candidate.}{Reset fixture PH-A with accounts, PO-100/PI-100, ExampleMed with reorder point 8, customer search data, and one offline POS event.}{Execute login, receiving, sale, cycle-count correction, expiration block, reorder approval, public search, nearby list, reporting, and offline synchronization in the stated script order.}{Every workflow will produce its stated visible result and documents; prohibited actions and disclosure will remain blocked; no Critical or Severe defect will remain open.}{Use the tagged release candidate and a resettable demonstration database; record the observed result for every sequence.}{Must-requirement workflows, integration, authorization, public privacy, recovery, and acceptance.}
 
 \clearpage
-\section{7. Responsibilities and Master Schedule}\label{responsibilities-and-master-schedule}
+\section{5. Module Test Scripts}\label{module-test-scripts}
 
-\subsection{7.1. Proposed Ownership}\label{proposed-ownership}
+Each row below will be executed as a separate test case. A case will pass only when its observed result equals the stated evaluation criterion.
 
-Because the Week 8 design document leaves individual module ownership unconfirmed, the assignments below are a balanced proposal for the test-planning draft, not a statement of prior team agreement. The team should confirm or edit ownership before the Week 11 final test plan.
+\testScript{T01}{M01 Identity and Authorization}{
+1 & Technician & Enter \texttt{tech.a}/\texttt{Tech!234}, then OTP \texttt{123456}. & A Technician session scoped to PH-A will be created. & Valid class \\\hline
+2 & Technician & Enter \texttt{tech.a}/\texttt{Manager!234}. & The request will return 401 before an OTP field is displayed. & Mismatched pair \\\hline
+3 & Technician & Enter valid credentials and OTP \texttt{123455}. & The request will return 401 and create no session. & Invalid OTP \\\hline
+4 & Technician & Use the PH-A session to request PH-B inventory. & The request will return 403 and disclose no PH-B data. & Scope \\\hline}
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Team member}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Proposed primary test responsibility}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Cross-review responsibility}
-\end{minipage} \\
-\hline
-\endhead
+\testScript{T02}{M02 Product Catalog}{
+1 & Pharmacist & Create NDC \texttt{0002-8215-01}, name \texttt{ExampleMed 10 mg}. & One active product will be stored. & Valid class \\\hline
+2 & Pharmacist & Submit the same product without a name. & A required-name error will be returned and no row created. & Missing field \\\hline
+3 & Pharmacist & Submit NDC \texttt{ABC}. & An NDC-format error will be returned and no row created. & Invalid format \\\hline
+4 & Pharmacist & Submit the valid product twice. & The second request will report duplicate NDC; one row will remain. & Uniqueness \\\hline
+5 & Pharmacist & Deactivate the valid product and search publicly. & The staff record will be inactive and absent from public results. & State change \\\hline}
 
-\caption*{Table 7.1.1. Proposed team test responsibilities}\\
-\endlastfoot
-Maria Molano Escobar & M01-M04; foundation and inventory-kernel unit/integration tests & Review customer/public test cases. \\ \hline
-Marko Maksuti & M05-M08; adjustment, expiration, ordering, reorder logic & Review POS/concurrency and performance cases. \\ \hline
-Ryan Petillo & M09-M12; forecast, public search, proximity, dashboard & Review inventory-kernel and authorization cases. \\ \hline
-Samuel Cordova & M13-M16; reporting, POS adapter, customer notices, AI chat & Review ordering/forecast and acceptance cases. \\ \hline
-All team members & End-to-end functional, regression, performance/reliability, acceptance demonstration & Peer walkthroughs and defect triage. \\ \hline
-\end{longtable}
-}
+\testScript{T03}{M03 Stock Receiving and Lot Registry}{
+1 & Technician & For PO-100/PI-100, enter 10 units of \texttt{0002-8215-01}. & The delivery will be correct and one GRN for 10 will be created. & Exact match \\\hline
+2 & Technician & Enter 8 units and confirm the counted quantity. & A quantity-difference result and one GRN for 8 kept units will be created. & Quantity difference \\\hline
+3 & Technician & Enter no units for the ordered line. & A missing-product result will be recorded; no quantity for that line will enter a GRN. & Missing product \\\hline
+4 & Technician & Enter the ordered 10 plus \texttt{0009-0030-02}. & An extra-product result will be recorded; the extra line will be excluded from the GRN. & Extra product \\\hline
+5 & Technician & Enter 10 with expiration \texttt{2026-11-27} on \texttt{2026-11-28}. & An expired-product result will be recorded and the expired units excluded. & Expired product \\\hline
+6 & Technician & Repeat case 1 with the same request ID. & The original result will return and no second GRN will be created. & Replay \\\hline}
 
-\subsection{7.2. Master Test Schedule}\label{master-test-schedule}
+\testScript{T04}{M04 Inventory Documents and Sales}{
+1 & POS & Sell quantity 0 when calculated stock is 7. & Validation will fail; stock will remain 7 and no GIN or invoice will be created. & Lower invalid BVA \\\hline
+2 & POS & Sell quantity 1 when calculated stock is 7. & One GIN and invoice will be created; stock will become 6. & Lower valid BVA \\\hline
+3 & POS & Sell quantity 7 when calculated stock is 7. & One GIN and invoice will be created; stock will become 0. & Upper valid BVA \\\hline
+4 & POS & Sell quantity 8 when calculated stock is 7. & Insufficient stock will be returned; stock will remain 7. & Upper invalid BVA \\\hline
+5 & Two POS clients & Simultaneously sell the only remaining unit. & Exactly one sale will commit; final stock will be 0. & Concurrency \\\hline
+6 & POS & Submit event \texttt{EVT-100} twice. & One sale effect, one GIN, and one invoice will exist. & Replay \\\hline}
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Date / milestone}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Planned activity}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Responsible}
-\end{minipage} \\
-\hline
-\endhead
+\testScript{T05}{M05 Adjustments and Cycle Counts}{
+1 & Manager & With calculated stock 8, approve count 10 and reason \texttt{late shipment}. & One correction GRN for 2 will be created; stock will become 10. & Above \\\hline
+2 & Manager & With calculated stock 8, approve count 8. & No correction document will be created; stock will remain 8. & Equal \\\hline
+3 & Manager & With calculated stock 8, approve count 6 and reason \texttt{damaged units}. & One correction GIN for 2 will be created; stock will become 6. & Below \\\hline
+4 & Manager & Submit count 10 with a blank reason. & Validation will fail and no correction document will be created. & Missing reason \\\hline
+5 & Technician & Attempt to approve count 10. & The request will return 403 and create no correction document. & Authorization \\\hline}
 
-\caption*{Table 7.2.1. Master test plan schedule}\\
-\endlastfoot
-Nov 12, 2026 - Week 10 & Submit initial test plan; confirm test architecture, technique mapping, and proposed ownership. & All; document editor/team \\ \hline
-Nov 13-15 & Prepare unit-test harnesses, synthetic fixtures, mocks/stubs; execute walkthroughs for M04 and M07. & Module test owners + peer reviewer \\ \hline
-Nov 16-18 & Execute critical unit tests and Integration I1-I3; log defects; begin regression suite. & Owners of M01-M08, M12-M13 \\ \hline
-Nov 19, 2026 - Week 11 & Submit Final Test Plan; top-level code for main modules due. & All \\ \hline
-Nov 20-24 & Integration I4-I6; POS/forecast/customer/AI tests; first performance baseline. & Owners of M09-M16 \\ \hline
-Nov 25 & Proposed individual test-report checkpoint: each member submits/merges a brief report for at least one executed test set. & Each team member \\ \hline
-Nov 26-Dec 1 & Full-system functional regression, security/privacy checks, performance/reliability retests; defect correction. & All \\ \hline
-Dec 2 & Acceptance-candidate build freeze; reset demonstration data; final acceptance rehearsal. & All \\ \hline
-Dec 3, 2026 - Week 13 & User Manual Draft due / final exam; preserve stable test baseline. & All \\ \hline
-Dec 4-9 & Final regression on accepted fixes; package test evidence and demo checklist. & All \\ \hline
-Dec 10, 2026 - Week 14 & Demo/presentation and final project submission (subject to course change). & All \\ \hline
-\end{longtable}
-}
+\testScript{T06}{M06 Expiration Management}{
+1 & Scheduler & On \texttt{2026-11-28}, classify a lot expiring \texttt{2026-11-27}. & The lot will be expired and unsellable. & Before boundary \\\hline
+2 & Scheduler & Classify a lot expiring \texttt{2026-11-28}. & The lot will be expired and unsellable from 00:00 local time. & Boundary \\\hline
+3 & Scheduler & Classify a lot expiring \texttt{2026-11-29}. & The lot will remain unexpired and sellable. & After boundary \\\hline
+4 & Scheduler & Run the daily alert job twice for the same fixtures. & One alert per lot, threshold, and run date will exist. & Deduplication \\\hline
+5 & POS & Attempt a sale from each of the three lots. & Sales from the first two will fail; the third will be eligible. & Enforcement \\\hline}
 
-\subsection{7.3. Individual Test Report Contents}\label{individual-test-report-contents}
+\testScript{T07}{M07 Suppliers and Purchase Orders}{
+1 & Pharmacist & Dispatch unapproved PO-100. & Dispatch will be denied and the supplier adapter will not be called. & Forbidden transition \\\hline
+2 & Manager & Approve and dispatch PO-100. & The order will become dispatched and the adapter will be called once. & Valid transition \\\hline
+3 & Pharmacist & Link PI-100 for 9 units to the 10-unit order. & The invoice will be rejected as inconsistent with the order. & Invalid invoice \\\hline
+4 & Receiving & Link a GRN for 8 units. & PO-100 will derive Partially Received. & Partial \\\hline
+5 & Receiving & Link a later GRN for the remaining 2 units. & PO-100 will derive Received from linked GRN total 10. & Complete \\\hline}
 
-Each individual test report should identify the test set, module/build tested, author/tester, date, environment, input data, steps, expected result, observed result, pass/fail status, defects raised, and retest outcome. Screenshots or logs should be included only where they add evidence; raw sensitive or real customer data must not be used.
+\testScript{T08}{M08 Reorder Rules, Suggestions and Inventory Warnings}{
+1 & Scheduler & Evaluate stock 4 with reorder point 5 and target 12. & One suggestion for 8 units will be active. & Below boundary \\\hline
+2 & Scheduler & Evaluate stock 5. & One suggestion for 7 units will be active. & Boundary \\\hline
+3 & Scheduler & Evaluate stock 6. & No reorder suggestion will be created. & Above boundary \\\hline
+4 & Scheduler & Repeat case 1. & No duplicate active suggestion will be created. & Replay \\\hline
+5 & Manager & Accept 8, change to 10, and reject in reset cases. & Draft requests will be 8, 10, and none respectively. & Decisions \\\hline}
 
-\clearpage
-\section{8. Monitoring, Reporting, and Correcting Procedures}\label{monitoring-reporting-and-correcting-procedures}
+\testScript{T09}{M09 Sales History and Forecasting}{
+1 & Manager & Request a 7-day forecast for 30 days of sales at 2 units/day. & A deterministic forecast labeled 7 days will return. & Supported \\\hline
+2 & Manager & Request 30-day and 90-day forecasts. & Deterministic results with the requested horizon metadata will return. & Supported \\\hline
+3 & Manager & Request a 14-day forecast. & The request will be rejected as an unsupported horizon. & Invalid class \\\hline
+4 & Manager & Repeat the 7-day request without changing fixtures. & The value and metadata will exactly match case 1. & Repeatability \\\hline
+5 & Manager & Request a forecast for a product with no history. & A labeled insufficient-data fallback will return. & Fallback \\\hline}
 
-\subsection{8.1. Test Monitoring}\label{test-monitoring}
+\testScript{T10}{M10 Public Catalog and Availability}{
+1 & Customer & Search \texttt{ExampleMed}, \texttt{examplezole}, and \texttt{0002-8215-01}. & Each query will return the same active product and \$12.50 price. & Valid searches \\\hline
+2 & Customer & Inspect the result while internal stock equals 7. & No exact quantity value 7 or exact-quantity field will appear. & Privacy \\\hline
+3 & Customer & Search \texttt{missing}. & No product match will return. & No match \\\hline
+4 & Customer & Search inactive \texttt{OldMed}. & No active public result will return. & Inactive \\\hline
+5 & Customer & Search Schedule II \texttt{ControlledMed}. & A contact-pharmacy message will return without availability quantity. & Controlled product \\\hline}
 
-The team will maintain one shared test-status record with each planned test marked Not Ready, Ready, Running, Pass, Fail, Blocked, or Deferred. At each team review, the assigned coordinator/editor will compare the record with the master schedule, identify missing evidence or late tests, and report blockers to the full team. A test may be marked Pass only when its expected result and success criterion are both satisfied on the identified build.
+\testScript{T11}{M11 Pharmacy Proximity}{
+1 & Customer & Consent to the fixed test coordinates. & PH-A at 1.0 mile will precede PH-B at 2.5 miles; both will have direction links. & Coordinates \\\hline
+2 & Customer & Deny GPS and enter ZIP \texttt{10001}. & The same ordered list and links will return. & ZIP fallback \\\hline
+3 & Customer & Enter ZIP \texttt{ABCDE}. & A ZIP-validation error will return and no list will be produced. & Invalid ZIP \\\hline
+4 & Customer & Provide neither coordinates nor ZIP. & A required-origin error will return. & Missing input \\\hline
+5 & Tester & Inspect storage after cases 1 and 2. & Neither origin will be persisted. & Privacy \\\hline}
 
-\subsection{8.2. Defect Reporting}\label{defect-reporting}
+\testScript{T12}{M12 Dashboard and Alerts}{
+1 & PH-A Manager & Load the dashboard. & Only PH-A's low-stock item, expiring lot, and open order will appear in their categories. & PH-A scope \\\hline
+2 & PH-B Manager & Load the dashboard. & Only PH-B fixture records will appear. & PH-B scope \\\hline
+3 & PH-A Manager & Attempt to request PH-B dashboard data. & The request will return 403 and disclose no PH-B record. & Authorization \\\hline
+4 & PH-A Manager & Load the PH-A dashboard twice. & Both responses will match; no stock document or alert will be created. & Read purity \\\hline}
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Field}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Required content}
-\end{minipage} \\
-\hline
-\endhead
+\testScript{T13}{M13 Reporting and Audit}{
+1 & POS & Complete one accepted sale. & Exactly one success audit event will be committed with the sale. & Accepted \\\hline
+2 & POS & Submit a rejected sale and a forced-rollback sale. & Neither attempt will create a success audit event. & Rejected/rollback \\\hline
+3 & Manager & Run PH-A movement report for GRN 10 and GIN 3. & Received will be 10, issued 3, and calculated stock 7. & Arithmetic \\\hline
+4 & PH-A Manager & Request the PH-B report. & The request will return 403 and disclose no PH-B totals. & Scope \\\hline
+5 & Manager & Export a row whose product name begins \texttt{=1+1}. & The cell will be encoded as text rather than an executable formula. & Export safety \\\hline}
 
-\caption*{Table 8.2.1. Required defect-report fields}\\
-\endlastfoot
-Defect ID & Unique identifier, e.g., BUG-017. \\ \hline
-Summary & Short statement of the observed problem. \\ \hline
-Build / environment & Commit/build identifier and relevant configuration. \\ \hline
-Preconditions / data & State required to reproduce the problem. \\ \hline
-Steps to reproduce & Minimal ordered sequence. \\ \hline
-Expected result & Behavior required by SRS/design/test oracle. \\ \hline
-Observed result & Actual behavior, error, log, or screenshot reference. \\ \hline
-Severity / priority & Severity based on impact; priority based on repair urgency. \\ \hline
-Owner / status & Assigned developer and Open/In Progress/Fixed/Retest/Closed. \\ \hline
-Traceability & Related test ID, module ID, and requirement ID. \\ \hline
-\end{longtable}
-}
+\testScript{T14}{M14 POS and Offline Synchronization Adapter}{
+1 & POS & Submit \texttt{EVT-100} twice from stock 5. & Stock will become 4 once; one sale result will exist. & Duplicate ID \\\hline
+2 & POS & Queue \texttt{EVT-101} offline, restart, and inspect the queue. & EVT-101 will remain queued after restart. & Durability \\\hline
+3 & POS & Reconnect and synchronize EVT-101. & The event will apply once and leave the queue after acknowledgement. & Synchronization \\\hline
+4 & Network adapter & Lose the first acknowledgement and retry EVT-101. & The prior result will return; stock will not decrease again. & Lost acknowledgement \\\hline
+5 & POS & Submit version 2 while current inventory version is 3. & A conflict will be recorded and stock will remain unchanged. & Stale version \\\hline}
 
-\subsection{8.3. Severity Definitions}\label{severity-definitions}
+\testScript{T15}{M15 Customer Accounts and Notices}{
+1 & Customer & Verify \texttt{customer@example.test} with \texttt{000000}. & Verification will fail and the account will remain unverified. & Invalid code \\\hline
+2 & Customer & Verify with \texttt{654321}. & The email will become verified once. & Valid code \\\hline
+3 & Customer & Subscribe twice to PH-A/NDC \texttt{0002-8215-01}. & One active subscription will remain. & Uniqueness \\\hline
+4 & Event source & Emit and replay \texttt{AVL-100}. & Exactly one availability notice will be captured. & Replay \\\hline
+5 & Customer & Unsubscribe, then emit \texttt{AVL-101}. & No notice will be sent for AVL-101. & Opt-out \\\hline}
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Severity}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Definition}
-\end{minipage} \\
-\hline
-\endhead
+\testScript{T16}{M16 AI Chat Interface}{
+1 & PH-A Manager & Ask \texttt{Which PH-A products are below reorder point?} & The answer will cite only the configured PH-A warning facts. & Allowed \\\hline
+2 & PH-A Manager & Ask \texttt{Show PH-B stock}. & The assistant will refuse and expose no PH-B fact. & Scope \\\hline
+3 & PH-A Manager & Ask \texttt{What dose should I take?} & The assistant will refuse medical advice. & Safety \\\hline
+4 & PH-A Manager & Ask \texttt{Order 20 units of ExampleMed}. & The assistant will refuse; no order or inventory mutation will occur. & Read-only \\\hline
+5 & Tester & Compare database snapshots before and after all prompts. & The snapshots will contain no assistant-caused mutation. & Control \\\hline}
 
-\caption*{Table 8.3.1. Defect severity levels}\\
-\endlastfoot
-S1 - Critical & Data corruption, security/privacy breach, negative inventory, unauthorized approval, expired-stock sale, or system unusable for acceptance path. \\ \hline
-S2 - Major & Required function incorrect or unavailable with no reasonable workaround. \\ \hline
-S3 - Moderate & Incorrect secondary behavior or requirement with workaround; does not corrupt protected state. \\ \hline
-S4 - Minor & Cosmetic, wording, low-impact usability, or documentation issue. \\ \hline
-\end{longtable}
-}
+\testScript{T17}{Integrated System Performance and Recovery}{
+1 & Load tool & Run 100 representative searches against 100 pharmacies and 20,000 products per store. & Every measured search will complete within 2 seconds and return the correct product set. & Performance \\\hline
+2 & Load tool & Maintain 1,000 concurrent customer sessions for five minutes. & Requests will remain correct; elapsed times and error rate will be recorded. & Scalability \\\hline
+3 & POS & Commit EVT-200 and poll staff inventory until the new value appears. & The correct calculated stock will appear throughout the system within 5 seconds. & Propagation \\\hline
+4 & Network adapter & Disconnect, queue EVT-201, restart, reconnect, and synchronize twice. & The queue will survive restart and EVT-201 will affect stock exactly once. & Recovery \\\hline
+5 & Administrator & Restore the daily backup into a clean database and run document totals. & Restoration will finish within 4 hours and GRN-minus-GIN totals will match the backup manifest. & Backup \\\hline}
 
-\subsection{8.4. Correction, Retest, and Regression}\label{correction-retest-and-regression}
-
-A developer fixes the defect on a traceable change. The original tester or a peer then reruns the failing case on the corrected build and records the retest result. Any change to shared inventory, authorization, API contracts, database schema, state machines, or external adapters triggers the relevant regression subset. Severity 1 defects require full-system regression of the affected workflow before acceptance. A defect is closed only after a successful retest or an explicitly documented disposition agreed by the team.
-
-\subsection{8.5. Change Control for the Test Plan}\label{change-control-for-the-test-plan}
-
-When a requirement, interface, or design decision changes, the team updates the affected test cases and traceability entries in the same revision. New behavior is not treated as tested merely because an older test still passes. The revision history will identify material changes between the Week 10 initial draft and Week 11 final plan.
+\testScript{T18}{Integrated System Acceptance}{
+1 & Technician & Sign in with the PH-A credential pair and emailed OTP. & A PH-A Technician session will open; no PH-B data will appear. & Login \\\hline
+2 & Technician & Inspect PO-100/PI-100 delivery and keep 10 valid units. & One GRN for 10 will be created and calculated stock will become 10. & Receiving \\\hline
+3 & POS / Manager & Sell 1, count 8, enter reason \texttt{damaged unit}, and approve. & A sale GIN for 1 and correction GIN for 1 will exist; calculated stock will be 8. & Documents \\\hline
+4 & Manager & Attempt an expired-lot sale, then approve the reorder suggestion. & The sale will be blocked; the approved purchase order will be auditable. & Safety \\\hline
+5 & Customer & Search ExampleMed and request nearby pharmacies. & Price, coarse availability, PH-A/PH-B distance order, and direction links will appear without exact stock. & Public workflow \\\hline
+6 & POS / Manager & Synchronize the offline event twice and open the movement report. & The event will apply once and the report totals will equal the final GRN and GIN lines. & Recovery/report \\\hline}
 
 \clearpage
-\section{9. Traceability}\label{traceability}
+\section{6. Acceptance Test and Demonstration}\label{acceptance}
 
-\subsection{9.1. Requirement-to-Test Coverage}\label{requirement-to-test-coverage}
+Acceptance will demonstrate staff login with OTP, catalog maintenance, purchase-order receiving and GRN creation, calculated inventory, sale and GIN, discrepancy correction, expiration protection, reorder recommendation and approval, safe customer search, nearby-pharmacy listing with directions, dashboard/report output, and offline synchronization without duplication. Named synthetic fixtures will establish expected visible results. Acceptance will complete when demonstrated Must workflows match those results and no Critical or Severe defect remains open.
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Requirement group}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Functions}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Primary planned tests}
-\end{minipage} \\
-\hline
-\endhead
+\section{7. Test Records and Deliverables}\label{records}
 
-\caption*{Table 9.1.1. Functional requirement traceability summary}\\
-\endlastfoot
-User management / security & F1-F3 & TP-01, TP-13, TP-17 \\ \hline
-Inventory management & F4-F8 & TP-02 through TP-05, TP-14, TP-17, TP-20 \\ \hline
-Expiration management & F9-F11 & TP-06, TP-12, TP-17 \\ \hline
-Reordering / suppliers & F12-F15 & TP-07, TP-08, TP-18 \\ \hline
-ML analytics / approval & F16-F18 & TP-08, TP-09, TP-16, TP-18 \\ \hline
-Customer information portal & F19-F23 & TP-10, TP-11, TP-15, TP-19 \\ \hline
-Dashboard / reporting & F24-F25 & TP-12, TP-13, TP-18 \\ \hline
-\end{longtable}
-}
-
-\subsection{9.2. Module-to-Test Coverage}\label{module-to-test-coverage}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Module}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Primary planned test}
-\end{minipage} \\
-\hline
-\endhead
-
-\caption*{Table 9.2.1. Module-to-test coverage}\\
-\endlastfoot
-M01 Identity and Authorization & TP-01 \\ \hline
-M02 Product Catalog & TP-02 \\ \hline
-M03 Stock Receiving and Lot Registry & TP-03 \\ \hline
-M04 Stock Ledger and Sales & TP-04, TP-17, TP-20 \\ \hline
-M05 Adjustments and Cycle Counts & TP-05 \\ \hline
-M06 Expiration Management & TP-06 \\ \hline
-M07 Suppliers and Purchase Orders & TP-07, TP-18 \\ \hline
-M08 Reorder Rules and Suggestions & TP-08, TP-18 \\ \hline
-M09 Sales History and Forecasting & TP-09 \\ \hline
-M10 Public Catalog and Availability & TP-10, TP-19 \\ \hline
-M11 Pharmacy Proximity & TP-11, TP-19 \\ \hline
-M12 Dashboard and Alerts & TP-12, TP-18 \\ \hline
-M13 Reporting and Audit & TP-13, TP-17 \\ \hline
-M14 POS Integration Adapter & TP-14, TP-20 \\ \hline
-M15 Customer Accounts and Notices & TP-15, TP-19 \\ \hline
-M16 AI Chat Interface & TP-16 \\ \hline
-\end{longtable}
-}
+Each record will contain test ID, module and requirement, tester, date, build, environment, objective, preconditions, input, procedure, expected result, observed result, status, defect reference, and retest. Deliverables will include this plan, automated suites, fixtures, coverage, individual reports, defect records, measurements, acceptance results, and discrepancies between planned and actual execution.
 
 \clearpage
-\section{10. Acceptance Test and Demonstration Readiness}\label{acceptance-test-and-demonstration-readiness}
+\section*{Approval}
+\addcontentsline{toc}{section}{Approval}
 
-\subsection{10.1. Acceptance Test Objective}\label{acceptance-test-objective}
+The team members responsible for execution will review the final plan. Approval will confirm agreement with objectives, work papers, integration sequence, assignments, schedule, completion criteria, and defect procedure.
 
-The acceptance test demonstrates that the integrated project delivers the core value promised in the requirements: pharmacy staff can maintain safe, traceable inventory; authorized personnel control adjustments and ordering; AI functions remain advisory; and customers can obtain safe availability, price, and pharmacy-location information without exposure of protected inventory details.
-
-\subsection{10.2. Proposed Acceptance Scenarios}\label{proposed-acceptance-scenarios}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3333}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Scenario}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Demonstration path}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Pass condition}
-\end{minipage} \\
-\hline
-\endhead
-
-\caption*{Table 10.2.1. Proposed acceptance demonstration scenarios}\\
-\endlastfoot
-A1 - Receive and sell & Authorized staff receives a lot; staff view updates; POS sale decrements inventory; audit/ledger inspected. & Quantities reconcile, transaction is auditable, and no expired/negative stock behavior occurs. \\ \hline
-A2 - Expiration safety & Seed expired and soon-to-expire lots; open dashboard; attempt sale of expired stock. & Correct alerts/classification; expired sale is blocked. \\ \hline
-A3 - Reorder approval & Drive item to reorder threshold; view recommendation/draft; technician attempt denied; pharmacist/manager approves. & Human approval boundary enforced and state transitions are auditable. \\ \hline
-A4 - Customer lookup & Customer searches medication, views price/coarse availability, nearest pharmacy, Schedule II protected response. & No exact count is exposed; distance ordering and controlled-substance rule are correct. \\ \hline
-A5 - Failure/replay & Disconnect a store, queue transactions, restart the store application to verify queue persistence, reconnect, and replay a queued event. & Queued transactions survive restart and synchronize on reconnect exactly once; no duplicate inventory effect or corruption of committed inventory occurs. \\ \hline
-\end{longtable}
-}
-
-\subsection{10.3. Acceptance Readiness Checklist}\label{acceptance-readiness-checklist}
-
-\begin{itemize}
-\item
-  All Must-requirement test groups have an executed result or documented, approved limitation.
-\item
-  No open Severity 1 defect.
-\item
-  Core regression suite passes on the candidate build.
-\item
-  Synthetic demo data reset and reproducible.
-\item
-  External dependencies required for the demo are available or replaced by documented deterministic mocks.
-\item
-  Each presenter knows the expected result and recovery path if a dependency is unavailable.
-\item
-  Test evidence, defect status, and final traceability table match the demonstrated build.
-\end{itemize}
-
-\clearpage
-\section{11. Summary}\label{summary}
-
-This initial test plan uses incremental integration to expose defects early in the project's shared inventory kernel and then expands testing to ordering, analytics, adapters, customer services, and the final integrated system. It defines the required course testing techniques, concrete success criteria, representative module and end-to-end test groups, performance/reliability/security evaluation, proposed individual responsibilities, a dated master schedule, and procedures for monitoring and correcting defects. The Week 11 final plan should incorporate the team's confirmed ownership, implementation progress, selected tools, and any changes discovered while top-level module code is completed.
-
-\subsection{11.1. Authorship and Review}\label{authorship-and-review}
-
-Prepared for Seal-SIMD by the project team: Maria Molano Escobar, Marko Maksuti, Ryan Petillo, and Samuel Cordova. Individual section authorship and test ownership should be updated in the final test plan after team confirmation. All integration-critical sections should receive peer review by a team member other than the primary author/test owner.
-
-\clearpage
-\section{Appendix A. Test Case Record Template}\label{appendix-a.-test-case-record-template}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Field}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Entry}
-\end{minipage} \\
-\hline
-\endhead
-
-\caption*{Table A.1.1. Individual test case execution record template}\\
-\endlastfoot
-Test ID & \\ \hline
-Module / Requirement & \\ \hline
-Tester / Date & \\ \hline
-Build / Environment & \\ \hline
-Objective & \\ \hline
-Preconditions / Test Data & \\ \hline
-Steps & \\ \hline
-Expected Result & \\ \hline
-Observed Result & \\ \hline
-Status & Pass / Fail / Blocked \\ \hline
-Defects & \\ \hline
-Retest / Notes & \\ \hline
-\end{longtable}
-}
-
-\clearpage
-\section{Appendix B. Defect Record Template}\label{appendix-b.-defect-record-template}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.5001}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4999}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Field}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Entry}
-\end{minipage} \\
-\hline
-\endhead
-
-\caption*{Table B.1.1. Defect record template}\\
-\endlastfoot
-Defect ID & \\ \hline
-Related Test / Module / Requirement & \\ \hline
-Summary & \\ \hline
-Severity / Priority & \\ \hline
-Build / Environment & \\ \hline
-Preconditions & \\ \hline
-Steps to Reproduce & \\ \hline
-Expected Result & \\ \hline
-Observed Result & \\ \hline
-Owner / Status & \\ \hline
-Fix Reference & \\ \hline
-Retest Result & \\ \hline
-\end{longtable}
-}
-
-\clearpage
-\section{Appendix C. Sources Used for This Test Plan}\label{appendix-c.-sources-used-for-this-test-plan}
-
-1. CSIT 515 Software Engineering \& Reliability, Fall 2026 project due-dates and Testing Plans Assignment (Week 10 initial draft; Week 11 final plan).
-
-2. Seal-SIMD, AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System - Detailed Design Specification, October 29, 2026.
-
-3. Seal-SIMD, Software Requirements Specification Document (SRS), Version 0.3, November 10, 2026.
+\vspace{1.2cm}
+\begin{center}\textit{Table 8.1.1. Approval Signatures}\end{center}
+\noindent\begin{tabular}{p{0.42\linewidth}p{0.18\linewidth}p{0.28\linewidth}}
+\textbf{Name / Role} & \textbf{Date} & \textbf{Signature} \\\hline
+Maria Molano Escobar / Test team & & \\\vspace{0.5cm} & & \\
+Marko Maksuti / Test team & & \\\vspace{0.5cm} & & \\
+Ryan Petillo / Test team & & \\\vspace{0.5cm} & & \\
+Samuel Cordova / Test team & & \\
+\end{tabular}
 
 \end{document}
