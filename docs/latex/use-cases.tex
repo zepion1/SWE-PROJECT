@@ -1,5 +1,8 @@
 % Additional use cases and compact activity diagrams for requirements.tex.
+\newcounter{activitydiagramcounter}
+\setcounter{activitydiagramcounter}{3}
 \newcommand{\compactactivity}[6]{%
+\stepcounter{activitydiagramcounter}
 \medskip
 \subsubsection*{#1 activity diagram}
 \begin{center}
@@ -25,6 +28,8 @@
 \draw[->] (no) -- (noend);
 \draw[->] (yes) -- (yesend);
 \end{tikzpicture}
+
+\textit{Figure 4.1.\arabic{activitydiagramcounter}. #1 activity diagram.}
 \end{center}
 }
 
@@ -77,9 +82,9 @@
 \item The system will validate and save the record and write the change to the audit log.
 \end{enumerate}
 
-\textbf{Invalid record.} The system will identify each invalid or duplicate value and save no change.
+\textbf{Entry rejected.} The system will identify each missing required field, malformed NDC, used NDC, unrecognized supplier, negative price, negative reorder point or non-integer reorder point and save no change.
 
-\compactactivity{UC-04}{Pharmacist / Manager enters product, supplier or reorder-setting values.}{System will validate required values, identifiers and numeric ranges.}{Are all values valid?}{System will save the record and audit entry.}{System will identify the invalid values and save no change.}
+\compactactivity{UC-04}{Pharmacist / Manager enters product, supplier or reorder-setting values.}{System will check required fields, NDC format and uniqueness, supplier existence, and price and reorder-point ranges.}{Are required fields present, is the NDC well formed and unused by another product, does the supplier exist, is the price nonnegative, and is the reorder point a nonnegative integer?}{System will save the record and audit entry.}{System will identify every failed check and save no change.}
 
 \clearpage
 \subsubsection*{UC-05. Record a point-of-sale sale}
@@ -172,7 +177,7 @@
 
 \textbf{Insufficient sales history.} The system will identify the missing history and label the result as a rule-based estimate rather than a model forecast.
 
-\compactactivity{UC-09}{Manager requests a forecast and submits a recommendation decision.}{System will calculate or retrieves the result and display its explanation.}{Is sufficient sales history available?}{System will display the model forecast and record the manager's decision.}{System will display a labeled rule-based estimate and record the decision.}
+\compactactivity{UC-09}{Manager requests a forecast and submits a recommendation decision.}{System will calculate or retrieve the result and display its explanation.}{Is sufficient sales history available?}{System will display the model forecast and record the manager's decision.}{System will display a labeled rule-based estimate and record the decision.}
 
 \clearpage
 \subsubsection*{UC-10. Search for a medication}
@@ -227,7 +232,7 @@
 
 \textbf{Existing subscription.} The system will report that the notice is already active and create no duplicate.
 
-\compactactivity{UC-12}{Registered customer requests a notice for a product and pharmacy.}{System will check the account and search for an active matching subscription.}{Is this a new valid subscription?}{System will record it and send one notice when stock becomes available.}{System will report the existing or invalid subscription and create no duplicate.}
+\compactactivity{UC-12}{Registered customer requests a notice for a product and pharmacy.}{System will check the email verification and search for an active subscription for the same customer, product and pharmacy.}{Is the email verified, and is there no active subscription for the same customer, product and pharmacy?}{System will record it and send one notice when stock becomes available.}{System will identify the failed check and create no subscription.}
 
 \clearpage
 \subsubsection*{UC-13. View the dashboard and produce a report}
@@ -245,7 +250,7 @@
 
 \textbf{Invalid report request.} The system will identify an unsupported report type, date range or format and generate no export.
 
-\compactactivity{UC-13}{Staff open the dashboard and submit a report request.}{System will load pharmacy-scoped data and validate the report parameters.}{Are the report parameters valid?}{System will display the dashboard and produce the export.}{System will identify the invalid parameter and produce no export.}
+\compactactivity{UC-13}{Staff open the dashboard and submit a report request.}{System will load data for the staff member's pharmacy and check the report type, start date, end date and export format.}{Is the report type supported, is the start date on or before the end date, and is the export format supported?}{System will display the dashboard and produce the export.}{System will identify the failed check and produce no export.}
 
 \clearpage
 \subsubsection*{UC-14. Synchronize transactions after an outage}
@@ -261,7 +266,7 @@
 \item The store application will mark every acknowledged transaction as synchronized and refresh the displayed data.
 \end{enumerate}
 
-\textbf{Previously processed event.} The server will return the existing result and does not apply the transaction again.
+\textbf{Previously processed event.} The server will return the existing result and will not apply the transaction again.
 
 \textbf{Conflicting event.} The server will reject the event with the current record version and the store application will display the transaction requiring staff action.
 

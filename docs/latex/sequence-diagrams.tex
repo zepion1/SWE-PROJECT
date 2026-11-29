@@ -1,5 +1,7 @@
 % Sequence-diagram realizations for UC-01 through UC-15.
+\newcounter{sequencediagramcounter}
 \newcommand{\sdparticipants}[5]{%
+\stepcounter{sequencediagramcounter}\gdef\sdcaption{#1}%
 \begin{center}
 \begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,>=stealth]
   \draw (-.55,.55) rectangle (13.80,-9.65);
@@ -25,6 +27,8 @@
   \draw[->,dashed] (8.2,-8.25) -- node[above,align=center,text width=3.7cm] {#8} (4.1,-8.25);
   \draw[->,dashed] (4.1,-8.90) -- node[above,align=center,text width=3.7cm] {identified error} (0,-8.90);
 \end{tikzpicture}
+
+\textit{Figure 7.1.\arabic{sequencediagramcounter}. Sequence diagram for \sdcaption.}
 \end{center}
 }
 

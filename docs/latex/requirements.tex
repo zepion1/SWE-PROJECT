@@ -22,35 +22,6 @@ Instructor: Hubert Johnson
 Date: November 10, 2026
 
 \clearpage
-\section*{Revision History}\label{revision-history}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.1282}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.1923}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.2564}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.4231}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Version}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Date}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Author}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Description}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-0.1 & Sep 10, 2026 & Seal-SIMD Team & Initial draft of requirements and specifications \\ \hline
-0.2 & Oct 1, 2026 & Seal-SIMD Team & Enhanced version from feedback provided by Prof. Johnson \\ \hline
-0.3 & Nov 10, 2026 & Seal-SIMD Team & Enhanced version from feedback provided by Prof. Johnson \\ \hline
-\end{longtable}
-}
-
-\clearpage
 \tableofcontents
 
 \clearpage
@@ -58,7 +29,9 @@ Date: November 10, 2026
 
 \subsection{1.1. Purpose}\label{purpose}
 
-This document defines the functional and non-functional requirements of the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System, along with high-level specifications describing its expected behavior. It serves as a reference for the development team and stakeholders throughout system design, implementation, and testing, ensuring a shared understanding of the system\textquotesingle s intended functionality and constraints.
+This document will define the functional and non-functional requirements of the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System and the system's required behavior. It will provide one reference for design, implementation, and testing.
+
+The system will provide a Pharmacy Operations application for authenticated staff and a Customer Information Portal for customers. Pharmacy staff will receive and issue stock by documented product lots, calculate stock from immutable GRN and GIN lines, perform approved corrections, manage expiration and purchase orders, and review forecasts and recommendations. Customers will search medications, view safe availability and cash prices, locate participating pharmacies and optionally request back-in-stock notices.
 
 \subsection{1.2. Scope}\label{scope}
 
@@ -76,6 +49,7 @@ Also out of scope for this version are prescription dispensing and e-prescribing
 \begin{longtable}[]{|
   >{\centering\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.3205}}|
   >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.6795}}|}
+\caption*{Table 1.3.1. Glossary}\\
 \hline
 \begin{minipage}[c]{\linewidth}\centering
 \textbf{Term}
@@ -266,7 +240,7 @@ F10 & Expiration alerts and sale block & Once a day, the system will alert the P
 F11 & Use-first advice and disposal records & When a product has more than one lot on hand, the system will recommend using the lot that expires first. When expired items are disposed of, or when products are returned to the supplier, staff members will record it and the system will calculate the lost value in dollars. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Reordering and Suppliers}} \\ \hline
-F12 & Supplier records and reorder points & Staff members will keep a record for each supplier (contact details, delivery lead time, minimum order, prices) and set a reorder point for each product: the stock level at which more should be ordered. \\ \hline
+F12 & Supplier records and reorder points & Staff members will keep a record for each supplier (contact details, delivery lead time, minimum order, prices) and set a reorder point for each product: the stock level at which the system will recommend ordering more. \\ \hline
 F13 & Reorder alerts and draft orders & When a product's stock falls to its reorder point, the system will alert staff members and prepare a draft purchase order. A draft will go no further until a Pharmacist/Manager approves it. \\ \hline
 F14 & Sending and tracking orders & An approved purchase order will be sent to the supplier. Staff members will be able to follow its status from Draft through Approved, Sent, Partially Received and Received. The system will derive the received quantity from GRNs linked to the purchase order and flag each difference between the order, purchase invoice and physical delivery. \\ \hline
 F15 & Expiration-risk and unusual-activity warnings & The system will point out lots that are likely to expire before they are sold and inventory activity that looks unusual. Each warning or recommendation will come with an explanation of why it was raised. \\ \hline
@@ -329,6 +303,8 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \foreach \target/\yy in {uc04/2.45,uc08/1.45,uc09/.45,uc01/-.55,uc06/-1.55,uc07/-2.55,uc13/-3.55,uc15/-4.55} \draw (-5.5,-.4) -- (-3.75,\yy) -- (\target.west);
 \foreach \target/\yy in {uc02/3.45,uc01/-.55,uc06/-1.55,uc07/-2.55,uc13/-3.55,uc15/-4.55} \draw (5.5,-1.7) -- (3.75,\yy) -- (\target.east);
 \end{tikzpicture}
+
+\textit{Figure 4.1.1. Staff use-case diagram.}
 \end{center}
 
 \clearpage
@@ -361,6 +337,8 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \draw (4.6,-4.1) -- (uc07.east);
 \draw (4.6,-6.0) -- (uc14.east);
 \end{tikzpicture}
+
+\textit{Figure 4.1.2. Customer and external-system use-case diagram.}
 \end{center}
 
 \clearpage
@@ -457,6 +435,8 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \draw[->] (0,-10.98) -- node[left]{yes} (verify);
 \draw[->] (verify) -- (correctend);
 \end{tikzpicture}
+
+\textit{Figure 4.1.3. Receive-stock activity diagram.}
 \end{center}
 
 \input{use-cases.tex}

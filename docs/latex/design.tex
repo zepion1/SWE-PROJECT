@@ -1,6 +1,7 @@
 % Compile from docs/latex with XeLaTeX. Shared formatting: common.tex.
 \input{common.tex}
 \usepackage{tikz}
+\newcommand{\designtabletitle}[1]{\begin{center}\scriptsize\itshape #1\end{center}\vspace{-4pt}}
 
 \begin{document}
 
@@ -21,6 +22,7 @@ Instructor: Hubert Johnson
 Date: November 28, 2026
 
 \clearpage
+\designtabletitle{Table 0.1. Document Control}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4749}}|
@@ -41,7 +43,6 @@ Course/instructor & CSIT 515 Software Engineering \& Reliability / Dr. Hubert Jo
 Due date & October 29, 2026 (Week 8) \\ \hline
 Version & 0.2 --- revised detailed design draft \\ \hline
 Baseline & Software Requirements Specification v0.3, November 10, 2026 \\ \hline
-Section authors/module owners & To be assigned and confirmed by team; do not infer individual contributions \\ \hline
 \end{longtable}
 }
 
@@ -51,23 +52,38 @@ Section authors/module owners & To be assigned and confirmed by team; do not inf
 \clearpage
 \section{1. Introduction}\label{introduction}
 
-\subsection{1.1 Purpose of this document}\label{purpose-of-this-document}
+\subsection{1.1 Purpose}\label{purpose-of-this-document}
 
 This document will define the detailed software design for the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System. It will translate the approved requirements into architecture, domain classes, persistent entities, module responsibilities, interfaces, algorithms, error handling, security controls and use-case realizations. A developer will be able to use these contracts together with the requirements specification to implement the system without inventing additional business rules.
 
-\subsection{1.2 Purpose of the system}\label{purpose-of-the-system}
-
 The system will provide a Pharmacy Operations application for authenticated staff and a Customer Information Portal for customers. Pharmacy staff will receive and issue stock by documented product lots, calculate stock from immutable GRN and GIN lines, perform approved corrections, manage expiration and purchase orders, and review forecasts and recommendations. Customers will search medications, view safe availability and cash prices, locate participating pharmacies and optionally request back-in-stock notices.
 
-\subsection{1.3 Scope and design basis}\label{scope-and-design-basis}
+\subsection{1.2 Scope and Design Basis}\label{scope-and-design-basis}
 
 The first implementation will prioritize the working, auditable inventory kernel and the required demonstration paths. This design will use the Software Requirements Specification v0.3 as its behavioral baseline. Design decisions will not weaken or silently replace a requirement; any later scope or behavior change will require corresponding updates to both documents.
+
+\subsection{1.3 Glossary}\label{design-acronyms}
+
+{\def\LTcaptype{none}\begin{longtable}[]{|l|l|}
+\caption*{Table 1.3.1. Glossary}\\
+\hline\textbf{Acronym} & \textbf{Expansion} \\\hline\endhead
+AI & Artificial Intelligence \\\hline
+API & Application Programming Interface \\\hline
+FEFO & First-Expired, First-Out \\\hline
+GIN & Goods Issue Note \\\hline
+GRN & Goods Received Note \\\hline
+MFA & Multi-Factor Authentication \\\hline
+NDC & National Drug Code \\\hline
+POS & Point of Sale \\\hline
+SRS & Software Requirements Specification \\\hline
+\end{longtable}}
 
 \clearpage
 \section{2. Detailed Design Scope, Assumptions and Decisions}\label{system-scope-assumptions-and-decisions}
 
 \subsection{2.1 Core deliverable and extensions}\label{core-deliverable-and-extensions}
 
+\designtabletitle{Table 2.1.1. Core Deliverable and Extensions}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3116}}|
@@ -122,9 +138,10 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \begin{tikzpicture}[font=\scriptsize,component/.style={draw,rounded corners,align=center,text width=3.1cm,minimum height=.85cm},link/.style={-stealth}]
 \node[component] (customer) at (-3.6,4.4) {Customer Web UI\\React / Vite};
 \node[component] (staff) at (3.6,4.4) {Staff Web UI\\React / Vite};
-\node[component] (api) at (0,2.7) {Express REST API\\Zod validation};
+\node[component] (api) at (0,2.9) {HTTP API\\request validation};
 \node[component] (queue) at (5.0,2.7) {Durable store queue\\pending offline events};
-\node[component] (services) at (0,1.0) {M01--M16 application services\\authorization and transactions};
+\node[component] (gate) at (0,1.7) {Access gate\\session, permission and pharmacy scope};
+\node[component] (services) at (0,.3) {M01--M16 application services\\business rules and transactions};
 \node[component] (db) at (-3.6,-.8) {Central SQLite database\\documents and audit};
 \node[component] (worker) at (3.6,-.8) {Background worker\\alerts, forecasts, notices};
 \node[component] (external) at (0,-2.6) {External adapters\\POS, supplier, mail, directions};
@@ -132,23 +149,29 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \draw[link] (staff) -- node[above right]{HTTPS / JSON} (api);
 \draw[link] (staff) -- node[right]{queue offline} (queue);
 \draw[link] (queue) -- node[above]{synchronize} (api);
-\draw[link] (api) -- (services);
+\draw[link] (api) -- (gate);
+\draw[link] (gate) -- node[right]{verified request context} (services);
 \draw[link] (services) -- node[above left]{transactions} (db);
 \draw[link] (worker) -- (services);
 \draw[link] (services) -- (external);
 \end{tikzpicture}
+
+\textit{Figure 3.1. Overall system architecture.}
 \end{center}
 
 \subsection{3.1 Implementation technology}\label{implementation-technology}
 
-The repository will use Node.js 20 or later and npm workspaces. The client will use React, React Router and Vite. The staff client will persist offline transactions in IndexedDB before displaying them as pending synchronization. The server will use Express and Zod. Shared request, response and domain types will be published by the shared workspace. The demonstration database will use SQLite through better-sqlite3; repository interfaces will isolate SQL from application services. Vitest and Testing Library will provide automated tests.
+The implementation will use a browser client, a server API, shared request and response contracts, relational storage and automated tests. The staff client will persist offline transactions before displaying them as pending synchronization. Repository interfaces will isolate storage operations from application services. The selected project stack will implement these boundaries without making the module contracts depend on a programming language or framework.
 
 \subsection{3.2 Separation and dependencies}\label{separation-and-dependencies}
 
-User interfaces will call API application services rather than the database. Application services will invoke repository abstractions and authorization checks; every inventory change will use M03, M04, M05 or M06 to create an immutable GRN or GIN. External systems will connect through adapters. Search will derive a safe public projection rather than query raw lots. The forecasting service will consume historical aggregates and return advisory objects only.
+User interfaces will call the API rather than the database. The API access gate will validate the session and route permission once and will create an immutable request context containing the actor ID, role and pharmacy ID. Application modules will receive that context; they will not call M01. A module will scope every pharmacy-owned repository query by the context pharmacy ID and will not trust a pharmacy ID supplied by the client. System-wide services will use an identified service context. Every inventory change will use M03, M04, M05 or M06 to create an immutable GRN or GIN. External systems will connect through narrow ports. Search will derive safe public data rather than query raw lots. Forecasting will consume historical totals and return advice only.
+
+Audit writing will use an injected Audit Port. Command modules will depend on that small interface rather than the concrete M13 module. M13 will implement the port, and the command's records and audit event will share one database transaction. Report queries will read repositories directly and will not call command modules. These boundaries will keep authentication, audit storage and business rules independently testable.
 
 \subsection{3.3 Component dependency rules}\label{component-dependency-rules}
 
+\designtabletitle{Table 3.3.1. Component Dependency Rules}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4733}}|
@@ -164,7 +187,10 @@ User interfaces will call API application services rather than the database. App
 
 \endlastfoot
 Staff UI / customer UI & HTTP API contracts only \\ \hline
-Inventory, Ordering, Expiration & Product, Store, Repository, Auth context, Audit \\ \hline
+API access gate & M01 session validation and role policy; route-permission configuration \\ \hline
+Application modules & Verified request context, own repositories, stated functional module dependencies and injected ports; no direct M01 dependency \\ \hline
+Pharmacy-owned repositories & Actor pharmacy ID from the request context; no client-selected pharmacy scope \\ \hline
+Command modules & Audit Port within the command transaction; no direct dependency on M13 \\ \hline
 Public Search & Product public projection, Availability classifier, Store lookup \\ \hline
 Forecast service & Read-only Sales History and Inventory snapshots \\ \hline
 Adapters & Will use only published integration ports and will not write stock directly \\ \hline
@@ -187,6 +213,7 @@ For a semester prototype, one backend instance, one relational database, and a w
 \clearpage
 \section{4. Design Conventions and Global Contracts}\label{design-conventions-and-global-contracts}
 
+\designtabletitle{Table 4.1. Design Conventions and Global Rules}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4765}}|
@@ -208,7 +235,7 @@ Money & Decimal cents or fixed decimal; never binary floating-point for money \\
 Quantities & Nonnegative integer on-hand; net receipt and issue quantities with atomic checks \\ \hline
 Public availability & Will be Out of Stock when calculated sellable stock is 0, Low Stock when it is positive and at or below the pharmacy's low-stock threshold, and In Stock when it is above that threshold \\ \hline
 API responses & JSON result \{data, requestId\} or \{error: \{code, message, details\}, requestId\} \\ \hline
-Authorization & Server enforces role and store scope on every operation \\ \hline
+Authorization & The API access gate will enforce session and route permission; each module will scope repository access with the verified request context \\ \hline
 Versioning & Proposed /api/v1/*; breaking changes require a new version \\ \hline
 Mutation retries & Idempotency key for POS, stock receipt, and approved external transmissions \\ \hline
 Concurrency & Atomic compare-and-update or row lock for lot decrement \\ \hline
@@ -236,6 +263,7 @@ Pagination & Cursor or bounded page limit; default 25, max 100 \\ \hline
 
 \subsection{4.2 Shared error catalog}\label{shared-error-catalog}
 
+\designtabletitle{Table 4.2.1. Shared Error Catalog}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4957}}|
@@ -272,6 +300,7 @@ INTERNAL\_ERROR & Unexpected failure; generic public response and internal corre
 \clearpage
 \section{5. Data Model and Invariants}\label{data-model-and-invariants}
 
+\designtabletitle{Table 5.1. Data Entities}
 Proposed normalized relational entities. Unique keys and constraints are design requirements; exact DDL depends on the team's database selection.
 
 {\def\LTcaptype{none} % do not increment counter
@@ -354,6 +383,8 @@ Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N 
 \draw[rel] (grnl) -- node[right]{N:1} (lot);
 \draw[rel,dashed] (grnl) -- node[above]{summed by} (stock);
 \end{tikzpicture}
+
+\textit{Figure 5.2.1. Core inventory class relationships.}
 \end{center}
 
 \begin{center}
@@ -372,6 +403,8 @@ Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N 
 \draw[rel] (adjust) -- node[above]{0..1} (correction);
 \draw[rel] (offline) -- node[above]{0..1} (conflict);
 \end{tikzpicture}
+
+\textit{Figure 5.2.2. Ordering, correction, and synchronization class relationships.}
 \end{center}
 
 \subsection{5.3 Constraints}\label{constraints}
@@ -402,6 +435,7 @@ The design defines 16 software modules, numbered M01 through M16 in the order li
 Each module lists its abstract, subparts, imports/exports, inputs and outputs, pre/postconditions, error handling, side effects, and prospective tests. Interfaces are design contracts, not claims of implemented code.
 
 \subsection{M01 Identity and Authorization (F1, F2)}\label{m01-identity-and-authorization-f1-f2}
+\designtabletitle{Table 6.1.1. M01 Identity and Authorization Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -432,6 +466,7 @@ Representative test cases & Expired OTP; technician tries to approve; user assig
 }
 
 \subsection{M02 Product Catalog (F4, F19, F22)}\label{m02-product-catalog-f4-f19-f22}
+\designtabletitle{Table 6.2.1. M02 Product Catalog Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -462,6 +497,7 @@ Representative test cases & Leading-zero NDC; inactive product; Schedule II publ
 }
 
 \subsection{M03 Stock Receiving and Lot Registry (F5, F7)}\label{m03-stock-receiving-and-lot-registry-f5-f7}
+\designtabletitle{Table 6.3.1. M03 Stock Receiving and Lot Registry Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -492,6 +528,7 @@ Representative test cases & Exact match; extra product; missing product; expired
 }
 
 \subsection{M04 Inventory Documents and Sales (F3, F6, F7, F10)}\label{m04-stock-ledger-and-sales-f3-f6-f7-f10}
+\designtabletitle{Table 6.4.1. M04 Inventory Documents and Sales Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -522,6 +559,7 @@ Representative test cases & Multi-line sale; last unit sold twice; expired-only 
 }
 
 \subsection{M05 Adjustments and Cycle Counts (F6, F8)}\label{m05-adjustments-and-cycle-counts-f6-f8}
+\designtabletitle{Table 6.5.1. M05 Adjustments and Cycle Counts Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -552,6 +590,7 @@ Representative test cases & Equal count; positive correction; negative correctio
 }
 
 \subsection{M06 Expiration Management (F9, F10, F11)}\label{m06-expiration-management-f9-f10-f11}
+\designtabletitle{Table 6.6.1. M06 Expiration Management Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -582,6 +621,7 @@ Representative test cases & Expires today; midnight boundary; same alert rerun. 
 }
 
 \subsection{M07 Suppliers and Purchase Orders (F12, F13, F14)}\label{m07-suppliers-and-purchase-orders-f12-f13-f14}
+\designtabletitle{Table 6.7.1. M07 Suppliers and Purchase Orders Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -612,6 +652,7 @@ Representative test cases & Technician attempts approval; repeated supplier invo
 }
 
 \subsection{M08 Reorder Rules, Suggestions and Inventory Warnings (F13, F15, F17, F18)}\label{m08-reorder-rules-and-suggestions-f13-f17-f18}
+\designtabletitle{Table 6.8.1. M08 Reorder Rules, Suggestions, and Inventory Warnings Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -642,6 +683,7 @@ Representative test cases & Zero history; sudden issue quantity above configured
 }
 
 \subsection{M09 Sales History and Forecasting (F16, F17)}\label{m09-sales-history-and-forecasting-f16-f17}
+\designtabletitle{Table 6.9.1. M09 Sales History and Forecasting Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -672,6 +714,7 @@ Representative test cases & Intermittent sales; 0-demand series; missing model. 
 }
 
 \subsection{M10 Public Catalog and Availability (F19, F20, F22)}\label{m10-public-catalog-and-availability-f19-f20-f22}
+\designtabletitle{Table 6.10.1. M10 Public Catalog and Availability Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -702,6 +745,7 @@ Representative test cases & Controlled drug; all lots expired; low-stock boundar
 }
 
 \subsection{M11 Pharmacy Proximity (F21)}\label{m11-pharmacy-proximity-f21}
+\designtabletitle{Table 6.11.1. M11 Pharmacy Proximity Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -732,6 +776,7 @@ Representative test cases & Equal distances; unavailable GPS; invalid ZIP. \\ \h
 }
 
 \subsection{M12 Dashboard and Alerts (F9, F10, F13, F24)}\label{m12-dashboard-and-alerts-f9-f10-f13-f24}
+\designtabletitle{Table 6.12.1. M12 Dashboard and Alerts Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -762,6 +807,7 @@ Representative test cases & No alerts; repeat daily job; stale forecast. \\ \hli
 }
 
 \subsection{M13 Reporting and Audit (F3, F25)}\label{m13-reporting-and-audit-f3-f25}
+\designtabletitle{Table 6.13.1. M13 Reporting and Audit Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -792,6 +838,7 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 }
 
 \subsection{M14 POS and Offline Synchronization Adapter (F6, F10, Reliability)}\label{m14-pos-integration-adapter-f6-f10}
+\designtabletitle{Table 6.14.1. M14 POS and Offline Synchronization Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -822,6 +869,7 @@ Representative test cases & Duplicate event; outage before send; timeout after c
 }
 
 \subsection{M15 Customer Accounts and Notices (F2, F23)}\label{m15-customer-accounts-and-notices-f2-f23}
+\designtabletitle{Table 6.15.1. M15 Customer Accounts and Notices Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -852,6 +900,7 @@ Representative test cases & Guest user subscribes; repeated notice; opt-out. \\ 
 }
 
 \subsection{M16 AI Chat Interface (F18)}\label{m16-ai-chat-interface-f15-f18}
+\designtabletitle{Table 6.16.1. M16 AI Chat Interface Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -882,6 +931,7 @@ Representative test cases & Prompt tries automatic purchase; asks dosing; missin
 }
 
 \subsection{Module algorithms and private representations}\label{module-algorithms-and-private-representations}
+\designtabletitle{Table 6.17.1. Module Algorithms and Private Data}
 
 The following internal designs will supplement the public contracts above. Repository classes and transaction objects will remain private to their owning modules; other modules will use only the listed exports.
 
@@ -983,6 +1033,7 @@ The following sequence diagrams will refine the use cases into ordered interacti
 
 \subsection{7.2 State-transition tables}\label{state-transition-tables}
 
+\designtabletitle{Table 7.2.1. State Transitions}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3132}}|
@@ -1012,6 +1063,7 @@ Lot & ACTIVE → QUARANTINED \textbar{} DEPLETED \textbar{} EXPIRED; QUARANTINED
 
 HTTP endpoints below are proposed external contracts. Internal module signatures appear in section 6. Status/error codes follow section 4.
 
+\designtabletitle{Table 8.1. Interface Inventory}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 10\tabcolsep - 6\arrayrulewidth) * \real{0.1481}}|
@@ -1065,6 +1117,7 @@ POST & /assistant/questions & staff session and inventory question & read-only a
 
 \subsection{9.1 Permission matrix}\label{permission-matrix}
 
+\designtabletitle{Table 9.1.1. Permission Matrix}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 10\tabcolsep - 6\arrayrulewidth) * \real{0.1947}}|
@@ -1101,6 +1154,7 @@ Review forecasts and recommendations & No & Yes, for the pharmacy in the authent
 
 \subsection{9.2 Threat and failure analysis}\label{threat-and-failure-analysis}
 
+\designtabletitle{Table 9.2.1. Threat and Failure Analysis}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4749}}|
@@ -1137,6 +1191,7 @@ Customer searches shall complete within 2 seconds, and a committed inventory not
 
 These cases will challenge the module contracts and error handling defined in this design. The Test Plan will define the complete objectives, techniques, responsibilities, schedules and execution evidence.
 
+\designtabletitle{Table 10.1. Prospective Test Cases}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 8\tabcolsep - 5\arrayrulewidth) * \real{0.2203}}|
@@ -1185,6 +1240,7 @@ T20 & M15 & Customer unsubscribes & No further notifications \\ \hline
 
 \subsection{11.1 Dependency-based implementation sequence}\label{dependency-based-implementation-sequence}
 
+\designtabletitle{Table 11.1.1. Dependency-Based Implementation Sequence}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3051}}|
@@ -1214,6 +1270,7 @@ F & Supplier dispatch, mapping, notifications, reports, chatbot & Only if stages
 \clearpage
 \section{12. Traceability and Acceptance}\label{traceability-and-acceptance}
 
+\designtabletitle{Table 12.1. Requirements Traceability and Acceptance Evidence}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 6\tabcolsep - 4\arrayrulewidth) * \real{0.3148}}|
@@ -1265,6 +1322,7 @@ Acceptance will require actual builds, test executions and demonstrations. The h
 \clearpage
 \section{13. Implementation Constraints and Change Control}\label{open-decisions-and-change-control}
 
+\designtabletitle{Table 13.1. Design Decisions and Remaining Actions}
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
   >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4749}}|
