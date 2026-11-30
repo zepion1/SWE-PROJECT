@@ -2,7 +2,7 @@
 
 This document turns the Detailed Design Specification (DDS v0.1) into diagrams, applied to the chosen stack: **TypeScript · React · Express · SQLite**. Every diagram is Mermaid, which GitHub renders inline.
 
-Module IDs (M01–M16), requirement IDs (F1–F25) and test IDs (T01–T66) match the SRS, DDS and Test Plan.
+M01–M16 identify application modules, F1–F25 identify functional requirements, D01–D20 identify design examples, and T01–T18 identify Test Plan records.
 
 **Contents**
 
@@ -24,7 +24,7 @@ Module IDs (M01–M16), requirement IDs (F1–F25) and test IDs (T01–T66) matc
 Who uses the system and which external systems it talks to. Every external system sits behind an adapter and can be replaced by a stub in tests.
 
 ```mermaid
-flowchart LR
+flowchart TB
     pharm["Pharmacist / Manager"]
     tech["Pharmacy Technician"]
     admin["System Administrator"]
@@ -36,7 +36,7 @@ flowchart LR
     sup["Supplier ordering<br/>(stub adapter)"]
     map["Map / geocoding<br/>(stub adapter)"]
     mail["Mail / notifications<br/>(stub adapter)"]
-    mfa["MFA one-time codes<br/>(TOTP)"]
+    mfa["MFA one-time codes<br/>email delivery"]
 
     pharm -- "approve adjustments, orders,<br/>AI recommendations" --> sys
     tech -- "receive stock, cycle counts" --> sys
@@ -45,7 +45,7 @@ flowchart LR
 
     pos -- "signed sale events" --> sys
     sys -- "approved purchase orders" --> sup
-    sys -- "ZIP to coordinates, directions" --> map
+    sys -- "ZIP to coordinates" --> map
     sys -- "back-in-stock notices, alerts" --> mail
     sys -- "verify one-time code" --> mfa
 ```
@@ -82,7 +82,7 @@ flowchart TB
     jobs -- "service identity" --> mods
 ```
 
-> **Why SQLite?** `better-sqlite3` gives synchronous, serializable transactions. That lets M04 check availability, post the issue and audit in one `db.transaction(...)` without any race, which covers T04 and T16. SQLite's single-writer model is fine at prototype scale. The repository layer keeps SQL in one place, so a later move to Postgres touches only that layer.
+> **Why SQLite?** `better-sqlite3` gives synchronous, serializable transactions. That lets M04 check availability, post the issue and audit in one `db.transaction(...)` without any race, which covers T04 and T13. SQLite's single-writer model is fine at prototype scale. The repository layer keeps SQL in one place, so a later move to Postgres touches only that layer.
 
 ## 3. Layered architecture and dependency rules
 
@@ -94,17 +94,18 @@ flowchart TB
     http["HTTP layer<br/>routes.ts per module, Zod request schemas"]
     guard["Cross-cutting middleware<br/>requestId, authenticate, requireRole and store scope, error envelope"]
     svc["Application services<br/>service.ts per module"]
-    ledger["M04 Stock Ledger<br/>sole writer of lot quantities"]
-    audit["M13 Audit writer<br/>same transaction as the change"]
+    ledger["M04 Stock Ledger<br/>stock calculated from GRNs and GINs"]
+    auditPort["Audit Port<br/>injected interface"]
+    audit["M13 Audit writer<br/>port implementation"]
     repo["Data access<br/>better-sqlite3 prepared statements"]
     db[("SQLite")]
     ports["Adapter ports<br/>POS, supplier, map, mail, MFA"]
 
     ui -->|"HTTP API contracts only"| http
     http --> guard --> svc
-    svc -->|"every stock delta"| ledger
+    svc -->|"sale, issue or approved correction"| ledger
     svc --> repo
-    ledger --> audit
+    svc --> auditPort --> audit
     ledger --> repo
     audit --> repo
     repo --> db
@@ -114,7 +115,7 @@ flowchart TB
 | Caller | May depend on | Must never |
 |---|---|---|
 | Staff UI / Customer UI | `/api/v1` HTTP contracts | Read the database or internal types beyond `shared/` |
-| Inventory, Ordering, Expiration (M03, M05, M06, M07) | Catalog, stores, repository, auth context, audit, **M04 for any stock change** | Bypass document posting and audit |
+| Inventory, Ordering, Expiration (M03, M05, M06, M07) | Verified request context, catalog, their repositories, injected ports, and **M04 for issues and count corrections; M03 for delivery GRNs** | Call M01 or concrete M13; bypass document posting or audit |
 | Public Search (M10, M11) | Public product projection, availability classifier, store lookup | Return quantities or Schedule II availability |
 | Forecasting (M09) | Read-only sales history and inventory snapshots | Write stock or purchase orders |
 | AI chat (M16) | Read-only forecast/recommendation queries | Mutate anything; proposals become review requests |
@@ -123,10 +124,11 @@ flowchart TB
 
 ## 4. Module map (M01–M16)
 
-Arrows read "depends on". Colors mark the DDS build packages: kernel K0, operational K1, analytics K2, extensions E1/E2.
+The module map shows the planned calls among M01–M16. Each arrow points from caller to callee. For example, M05 and M14 will both call M04.
 
 ```mermaid
 flowchart LR
+
     subgraph K0["Kernel K0"]
         M01["M01 Identity and<br/>Authorization"]
         M02["M02 Product Catalog"]
@@ -137,6 +139,7 @@ flowchart LR
         M10["M10 Public Catalog<br/>and Availability"]
         M13["M13 Audit and<br/>Reporting"]
     end
+
 
     subgraph K1["Operational K1"]
         M07["M07 Suppliers and<br/>Purchase Orders"]
@@ -155,30 +158,23 @@ flowchart LR
         M16["M16 AI Chat"]
     end
 
-    M02 --> M01
-    M02 --> M13
     M03 --> M02
-    M03 --> M04
-    M04 --> M13
+    M03 --> M07
+    M04 --> M02
     M05 --> M04
-    M05 --> M01
     M06 --> M04
-    M07 --> M01
     M07 --> M02
-    M07 --> M13
+    M08 --> M04
     M08 --> M07
     M08 --> M09
-    M09 -. "read-only" .-> M04
     M10 --> M02
     M10 -. "read-only" .-> M04
     M11 --> M10
-    M12 --> M06
-    M12 --> M07
-    M12 --> M08
     M14 --> M04
     M15 --> M10
     M16 -. "read-only" .-> M08
     M16 -. "read-only" .-> M09
+    M01 & M02 & M03 & M04 & M05 & M07 & M08 & M12 & M14 --> M13
 
     classDef kernel fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
     classDef ops fill:#dcfce7,stroke:#15803d,color:#0f172a
@@ -190,7 +186,7 @@ flowchart LR
     class M11,M15,M16 ext
 ```
 
-Each module lives in `server/src/modules/mNN-<name>/` and has the same shape:
+Each module lives in `server/src/modules/mNN-<name>/`. Route adapters will call the access gate before a protected service method. Service methods will receive the verified request context and will scope pharmacy-owned repository operations with its pharmacy ID. Cross-cutting behavior will enter modules through narrow injected ports rather than imports of concrete modules.
 
 | File | Contents |
 |---|---|
@@ -402,52 +398,34 @@ erDiagram
 **Constraints the database enforces** (DDS §5.2):
 - Check calculated lot availability before committing an issue, `CHECK (qty > 0)` on order lines and sales, `CHECK (cash_price_cents >= 0)`, `CHECK (horizon_days IN (7, 30, 90))`.
 - `UNIQUE (store_product_id, lot_number, supplier_id)` on `lot`. `UNIQUE (external_event_id)` on `sales_event`.
-- `UNIQUE (store_id, alert_type, resource_id, alert_date)` on `alert`, so the daily job is idempotent (T15).
+- `UNIQUE (store_id, alert_type, resource_id, alert_date)` on `alert`, so the daily job is idempotent (T12).
 - Audit entries are append-only. A manager corrects an erroneous GRN line with a reason and before/after audit in one transaction. The stock view sums GRN quantities minus GIN quantities per store, product and lot. A later delivery creates a second GRN linked to the same invoice.
 - `AUDIT_EVENT` points to its target by `(entity_type, entity_id)` rather than a foreign key, so it isn't coupled to every table.
-- `SESSION`, `SUPPLIER_PRODUCT` and `IDEMPOTENCY_KEY` aren't listed in DDS §5. They support M01 sessions, F12 supplier prices, and idempotent receipts (T02).
+- `SESSION`, `SUPPLIER_PRODUCT` and `IDEMPOTENCY_KEY` aren't listed in DDS §5. They support M01 sessions, F12 supplier prices, and idempotent receipts (T03).
 
 ## 6. Key workflows
 
-### UC-01 Receive stock (F5, T01, T02, T27, T28)
+### UC-01 Inspect a delivery (Test Plan T03)
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor Tech as Technician
-    participant API as Receipts API
-    participant M01 as M01 Auth
-    participant M03 as M03 Receiving
-    participant M04 as M04 Stock Ledger
-    participant M13 as M13 Audit
-    participant DB as SQLite
-
-    Tech->>API: lot, expiresOn, qty, supplier + Idempotency-Key
-    API->>M01: authorize(actor, RECEIVE_STOCK, storeId)
-    M01-->>API: allowed
-    API->>M03: receiveStock(...)
-    M03->>DB: lookup idempotency key
-    alt key already used with same payload
-        DB-->>M03: stored response
-        M03-->>API: original receipt, no second increase
-    else new key
-        M03->>M03: validate qty > 0, expiry, lot consistency
-        M03->>M04: applyReceipt(lot, +qty)
-        activate M04
-        Note over M04,DB: BEGIN TRANSACTION
-        M04->>DB: validate lot and identify receipt line
-        M04->>DB: record receipt once; verifying an existing GRN adds no units
-        M04->>M13: recordAudit(RECEIPT, before, after)
-        M13->>DB: insert audit_event
-        M04->>DB: store idempotency response
-        Note over M04,DB: COMMIT, or ROLLBACK on any failure
-        deactivate M04
-        M04-->>API: receipt summary
+    actor T as Technician
+    actor P as Pharmacist / Manager
+    participant R as M03 Receiving
+    participant O as M07 Orders
+    T->>R: Submit counted items for an order and invoice
+    R->>O: Read order and linked invoice for the technician's pharmacy
+    alt Delivery matches
+        R->>R: Generate GRN for the inspected quantities
+    else Discrepancy
+        R-->>P: Show discrepancy and physical entries
+        P->>R: Confirm quantities kept and give explanation
+        R->>R: Generate GRN for confirmed quantities kept
     end
-    API-->>Tech: 200 data + requestId
+    R-->>T: Return delivery result
 ```
 
-### UC-02 POS sale, the atomic first-expired-first-out allocation (F6, F10, T03, T04, T05, T63, T64)
+### UC-05 POS sale, the atomic first-expired-first-out allocation (F6, F10, T04)
 
 ```mermaid
 sequenceDiagram
@@ -455,40 +433,40 @@ sequenceDiagram
     participant POS as POS simulator
     participant M14 as M14 POS Adapter
     participant M04 as M04 Stock Ledger
-    participant M13 as M13 Audit
+    participant Audit as Audit Port
     participant DB as SQLite
 
     POS->>M14: sale event (externalId, lines, signature)
     M14->>M14: verify signature and schema
     alt bad signature or payload
-        M14-->>POS: rejected and logged (T17)
+        M14-->>POS: rejected and logged (T14)
     else valid
         M14->>M04: applySale(storeId, productId, qty, externalId)
         Note over M04,DB: BEGIN IMMEDIATE TRANSACTION
         M04->>DB: sales_event with externalId exists?
         alt replayed event
             DB-->>M04: previous result
-            M04-->>M14: original result, no second decrement (T05)
+            M04-->>M14: original result, no second decrement (T04)
         else new event
             M04->>DB: select ACTIVE lots with qty > 0 and expires_on after store-local today, ordered by expires_on then id
             alt sellable total below qty
                 M04->>DB: ROLLBACK
-                M04-->>M14: INSUFFICIENT_STOCK or EXPIRED_LOT (T03, T64)
+                M04-->>M14: INSUFFICIENT_STOCK or EXPIRED_LOT (T04)
             else enough stock
                 loop each lot until qty is covered
                     M04->>DB: insert GIN line for allocated lot
                 end
                 M04->>DB: insert sales_event
-                M04->>M13: recordAudit(SALE)
+                M04->>Audit: record(SALE)
                 M04->>DB: COMMIT
-                M04-->>M14: sale result (T63)
+                M04-->>M14: sale result (T04)
             end
         end
         M14-->>POS: acknowledgment
     end
 ```
 
-### UC-03 Manual correction with manager approval (F6, F8, T06, T07, T29, T31)
+### UC-06 Manual correction with manager approval (F6, F8, T05)
 
 ```mermaid
 sequenceDiagram
@@ -507,11 +485,11 @@ sequenceDiagram
     M05->>M05: require PHARMACIST_MANAGER for this store
     M05->>M05: reject self-approval (Q4 default)
     alt request not PENDING
-        M05-->>Mgr: CONFLICT, already reviewed (T29)
+        M05-->>Mgr: CONFLICT, already reviewed (T05)
     else lot.version changed since request
         M05-->>Mgr: CONFLICT, recount required
     else APPROVE
-        M05->>M04: applyAdjustment(lot, delta) in one transaction
+        M05->>M04: createCorrectionNote(requestId, lot, signed difference, reason) in approval transaction
         M04-->>M05: ok, or INSUFFICIENT_STOCK if the result would go negative
         M05->>DB: status APPROVED, reviewed_by
     else REJECT
@@ -520,7 +498,7 @@ sequenceDiagram
     M05-->>Mgr: final status
 ```
 
-### UC-05 and UC-08 Reorder suggestion and forecast review (F13, F16, F17, F18, T10, T37, T41)
+### UC-08 Reorder suggestion and forecast review (F13, F16, F17, F18, T08)
 
 ```mermaid
 sequenceDiagram
@@ -536,7 +514,7 @@ sequenceDiagram
     M08->>M09: forecast(storeProductId, 30)
     alt forecast service unavailable
         M09-->>M08: DEPENDENCY_UNAVAILABLE
-        M08->>M08: fall back to reorder_point threshold (T66)
+        M08->>M08: fall back to reorder_point threshold (T08)
     else forecast ok
         M09-->>M08: predicted units + model version
     end
@@ -550,13 +528,13 @@ sequenceDiagram
         M07-->>Mgr: purchase order DRAFT
         Mgr->>M07: approveOrder(id)
         M07->>Sup: sendOrder(id), only when APPROVED
-        Sup-->>M07: SENT, or retry on failure (T65)
+        Sup-->>M07: SENT, or retry on failure (T07)
     else REJECT
         M08-->>Mgr: recorded, nothing ordered
     end
 ```
 
-### UC-06 and UC-07 Public search and nearest pharmacy (F19 to F22, T12, T13, T43 to T46)
+### UC-10 and UC-11 Public search and nearest pharmacy (F19 to F22, T10, T11)
 
 ```mermaid
 sequenceDiagram
@@ -581,10 +559,10 @@ sequenceDiagram
     C->>M11: GET /public/nearby?productId and ZIP or consented lat/lng
     M11->>Map: resolve ZIP to coordinates (in memory only)
     M11->>M11: filter stores In Stock, sort by distance, stable tie order
-    M11-->>C: ranked stores + directions links. Origin is never stored or logged.
+    M11-->>C: Ranked pharmacies. The system will discard the origin.
 ```
 
-### Daily expiration job (F9, F10, T15, T32, T33)
+### Daily expiration job (F9, F10, T06, T12)
 
 ```mermaid
 flowchart LR
@@ -675,12 +653,13 @@ All paths are prefixed with `/api/v1` (DDS §8). Responses use the `{ data, requ
 | Method | Path | Owner | Auth | Notes |
 |---|---|---|---|---|
 | GET | `/health` | core | public | Liveness + DB check |
-| POST | `/auth/login` | M01 | public | ✅ email + password + one-time code in one request; 5 failures lock the account |
+| POST | `/auth/login` | M01 | public | Verify username and password and send an email code. Return the challenge ID. |
+| POST | `/auth/verify` | M01 | public | Verify the emailed code for the challenge and issue the staff session |
 | POST | `/auth/logout` | M01 | staff | ✅ Revokes the session |
 | GET | `/auth/me` | M01 | staff | ✅ Current actor + role assignments |
 | GET | `/stores` | M01 | staff | ✅ Caller's stores (all stores for admins) |
 | GET | `/admin/users` | M01 | admin | ✅ List staff accounts |
-| POST | `/admin/users` | M01 | admin | ✅ Create staff account, assign roles; returns TOTP setup once |
+| POST | `/admin/users` | M01 | admin | Create staff account and assign role and pharmacy |
 | POST | `/admin/users/:id/unlock` | M01 | admin | ✅ Unlock a locked account |
 | GET | `/products` | M02 | staff | ✅ Search brand/generic/NDC, `includeInactive`, cursor pagination |
 | GET | `/products/:id` | M02 | staff | ✅ One product, including inactive |
@@ -729,7 +708,8 @@ flowchart LR
     end
     subgraph core["Trusted core"]
         svc["Services"]
-        led["M04 Ledger + M13 Audit<br/>one transaction"]
+        led["M04 inventory command<br/>one transaction"]
+        audit["Audit Port<br/>M13 implementation"]
         db[("SQLite")]
     end
     pos["POS"] -- "HMAC-signed events" --> sr
@@ -738,6 +718,7 @@ flowchart LR
     s --> sr --> rbac -- "allowed" --> svc
     rbac -- "denied: 401 / 403" --> s
     svc --> led --> db
+    led --> audit --> db
 ```
 
 **Permission matrix** (DDS §9.1). The server enforces it on every request.
@@ -753,29 +734,27 @@ flowchart LR
 | Review forecasts | read | decide | as assigned | ❌ |
 
 **Implementation notes**
-- Passwords are hashed with `scrypt` (Node `crypto`) and a per-user salt. MFA uses TOTP one-time codes, with a stub provider in tests.
+- Passwords are hashed with `scrypt` (Node `crypto`) and a per-user salt. M01 will send a one-time code to the registered email address.
 - Session tokens are random. Only their hash is stored.
 - The DDS §4.2 error envelope returns no stack traces. `INTERNAL_ERROR` carries the correlation `requestId`.
-- Request logs drop `lat`, `lng` and `zip` query parameters (F21, T57).
-- CSV exports escape cells that start with `=`, `+`, `-` or `@` (T49).
+- Request logs drop `lat`, `lng` and `zip` query parameters (F21, T11).
+- CSV exports escape cells that start with `=`, `+`, `-` or `@` (T13).
 - Encryption at rest (N4) is out of scope for the SQLite prototype. It's documented as a gap with options: SQLCipher or an encrypted volume.
 
 ## 10. Integration increments
 
-Implementation and testing grow outward from the inventory kernel (Test Plan §3.2). The audit writer from M13 ships in I1, because the kernel commits every stock delta together with its audit event (proposed answer to Q12).
+Drivers will exercise M13 and M09 independently in I1. In I2–I5 the team will integrate one caller at a time in the order shown in Test Plan §2.3. I6 will exercise the complete system.
 
 ```mermaid
 flowchart TB
-    I0["Iteration 0: Skeleton<br/>schema, route stubs, drivers, CI"]
-    I1["I1 Foundation<br/>M01 Identity, M02 Catalog, M13 audit writer"]
-    I2["I2 Inventory kernel<br/>M03 Receiving, M04 Ledger, M05 Adjustments, M06 Expiration"]
-    I3["I3 Operations<br/>M07 Orders, M08 Reorder, M12 Dashboard, M13 Reports"]
-    I4["I4 Analytics and POS<br/>M09 Forecasting, M14 POS Adapter"]
-    I5["I5 Customer services<br/>M10 Public Catalog, M11 Proximity, M15 Customers"]
-    I6["I6 AI interaction<br/>M16 AI Chat"]
-    I7["I7 Full system<br/>end-to-end, NFR N1 to N9, acceptance A1 to A6"]
+    I1["I1<br/>M13, M09"]
+    I2["I2<br/>M01, M02, M12"]
+    I3["I3<br/>M04, M07"]
+    I4["I4<br/>M03, M05, M06, M08, M10, M14"]
+    I5["I5<br/>M11, M15, M16"]
+    I6["I6<br/>Full-system testing"]
 
-    I0 --> I1 --> I2 --> I3 --> I4 --> I5 --> I6 --> I7
+    I1 --> I2 --> I3 --> I4 --> I5 --> I6
 
     style I2 fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
 ```

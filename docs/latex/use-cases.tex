@@ -42,7 +42,7 @@
 \textbf{Basic course of events}
 \begin{enumerate}
 \item The staff member enters a username and the password belonging to that username.
-\item The system will verify the username-password pair and send a one-time code to the staff member's registered email address.
+\item The system will verify the username-password pair and send a one-time code to the staff member's registered email address. After the code is sent, the system will display the code entry field.
 \item The staff member enters the one-time code.
 \item The system will verify the code, sign in the staff member and display only actions permitted by that person's role and pharmacy.
 \end{enumerate}
@@ -208,13 +208,13 @@
 \begin{enumerate}
 \item The customer selects a product and either permits device-location use or enters a ZIP code.
 \item The system will temporarily determine the customer's origin and will find participating pharmacies where the product is in stock.
-\item The system will display the pharmacies in increasing distance order and provide an external directions link.
+\item The system will display the pharmacies in increasing distance order.
 \item The system will discard the customer's location after producing the result.
 \end{enumerate}
 
 \textbf{Location unavailable or ZIP invalid.} The system will identify the location error and display no distance-ranked list.
 
-\compactactivity{UC-11}{Customer consents to device location or enters a ZIP code.}{System will resolve the temporary origin and search participating pharmacies.}{Can the system resolve the origin?}{System will display the distance-sorted list and directions links, then discard the origin.}{System will identify the location error and display no ranked list.}
+\compactactivity{UC-11}{Customer consents to device location or enters a ZIP code.}{System will resolve the temporary origin and search participating pharmacies.}{Can the system resolve the origin?}{System will display the distance-sorted list, then discard the origin.}{System will identify the location error and display no ranked list.}
 
 \clearpage
 \subsubsection*{UC-12. Register and request a back-in-stock notice}

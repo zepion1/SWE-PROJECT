@@ -105,7 +105,7 @@ Kernel K0 & Products, stores, lots, atomic stock movements, authentication/roles
 Operational K1 & Supplier and reorder thresholds, draft orders and manager approval, dashboard, POS adapter & Next \\ \hline
 Analytics K2 & Sales history, forecast interface, 7/30/90 day baseline model, suggestions requiring approval & Next; degrade to rules when model unavailable \\ \hline
 Extensions E1 & Cycle counts, supplier transmission, disposal/FEFO, export reports, back-in-stock and generic alternatives & Only after kernel works \\ \hline
-Extensions E2 & Advanced chatbot and embedded map integration; the nearby-pharmacy list and offline transaction synchronization remain required & Scoped prototype or deferred \\ \hline
+Extensions E2 & Read-only chat and external directions links & Optional. Embedded map deferred. \\ \hline
 \end{longtable}
 }
 
@@ -136,13 +136,13 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 
 \begin{center}
 \begin{tikzpicture}[font=\scriptsize,component/.style={draw,rounded corners,align=center,text width=3.1cm,minimum height=.85cm},link/.style={-stealth}]
-\node[component] (customer) at (-3.6,4.4) {Customer Web UI\\React / Vite};
-\node[component] (staff) at (3.6,4.4) {Staff Web UI\\React / Vite};
+\node[component] (customer) at (-3.6,4.4) {Customer Web UI};
+\node[component] (staff) at (3.6,4.4) {Staff Web UI};
 \node[component] (api) at (0,2.9) {HTTP API\\request validation};
 \node[component] (queue) at (5.0,2.7) {Durable store queue\\pending offline events};
 \node[component] (gate) at (0,1.7) {Access gate\\session, permission and pharmacy scope};
 \node[component] (services) at (0,.3) {M01--M16 application services\\business rules and transactions};
-\node[component] (db) at (-3.6,-.8) {Central SQLite database\\documents and audit};
+\node[component] (db) at (-3.6,-.8) {Central relational database\\documents and audit};
 \node[component] (worker) at (3.6,-.8) {Background worker\\alerts, forecasts, notices};
 \node[component] (external) at (0,-2.6) {External adapters\\POS, supplier, mail, directions};
 \draw[link] (customer) -- node[above left]{HTTPS / JSON} (api);
@@ -150,7 +150,7 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \draw[link] (staff) -- node[right]{queue offline} (queue);
 \draw[link] (queue) -- node[above]{synchronize} (api);
 \draw[link] (api) -- (gate);
-\draw[link] (gate) -- node[right]{verified request context} (services);
+\draw[link] (gate) -- (services);
 \draw[link] (services) -- node[above left]{transactions} (db);
 \draw[link] (worker) -- (services);
 \draw[link] (services) -- (external);
@@ -246,6 +246,10 @@ Pagination & Cursor or bounded page limit; default 25, max 100 \\ \hline
 \subsection{4.1 Common state and invariant definitions}\label{common-state-and-invariant-definitions}
 
 \begin{quote}
+RequestContext will be immutable and will contain actor ID, actor type, role, pharmacy ID and correlation ID. Staff modules will receive it only from the API access gate. A pharmacy-owned query will include the context pharmacy ID in the repository condition.
+
+Public routes will use no staff context. Background jobs and authenticated external systems will use named service contexts with only their required permissions.
+
 · Available-to-sell = sum of active, unexpired, non-quarantined lot quantities in a store; do not promise availability from stale inventory.
 
 · A GRN is generated after delivery inspection and is immutable. A later delivery generates another GRN linked to the same purchase order and purchase invoice.
@@ -451,14 +455,14 @@ Each module lists its abstract, subparts, imports/exports, inputs and outputs, p
 \endhead
 
 \endlastfoot
-Abstract & Create authenticated staff context; enforce store-scoped RBAC and MFA. \\ \hline
+Abstract & Authenticate staff, manage sessions and provide the role policy used by the API access gate. \\ \hline
 Subparts & CredentialValidator, SessionService, RolePolicy \\ \hline
-Imports & UserRepository, RoleAssignmentRepository, MFA provider \\ \hline
-Exports/signatures & login(username,password,otp)-\textgreater Session; authorize(actor,action,store)-\textgreater Decision \\ \hline
-Inputs & username, password, OTP and requested action \\ \hline
-Outputs & staff session or access-denied message \\ \hline
+Imports & UserRepository, RoleAssignmentRepository, MFA provider, Audit Port \\ \hline
+Exports/signatures & beginSignIn(username,password)-\textgreater Challenge; verifyCode(challengeId,otp)-\textgreater Session; validateSession(token)-\textgreater RequestContext; authorize(context,permission,pharmacy)-\textgreater Decision \\ \hline
+Inputs & username, password and OTP for sign-in; session token, route permission and route pharmacy for protected requests \\ \hline
+Outputs & staff session, verified request context or access-denied decision \\ \hline
 Preconditions & User active; MFA challenge satisfied for staff. \\ \hline
-Postconditions and invariants & Every accepted command will be authorized for the named store. \\ \hline
+Postconditions and invariants & The access gate will pass only a verified context to a protected module; the context will contain the actor ID, role and permitted pharmacy. \\ \hline
 Error handling & Invalid credentials, expired OTP, locked user, missing role: deny access. \\ \hline
 Side effects & Session issuance, audit login activity. \\ \hline
 Representative test cases & Expired OTP; technician tries to approve; user assigned to another store. \\ \hline
@@ -484,7 +488,7 @@ Representative test cases & Expired OTP; technician tries to approve; user assig
 \endlastfoot
 Abstract & Maintain standardized product descriptors and controlled-substance category. \\ \hline
 Subparts & ProductValidator, ProductRepository \\ \hline
-Imports & Authorization, Audit \\ \hline
+Imports & ProductRepository, Audit Port \\ \hline
 Exports/signatures & createProduct(dto)-\textgreater Product; updateProduct(id,patch)-\textgreater Product; lookup(query)-\textgreater Products \\ \hline
 Inputs & NDC, brand/generic name, strength, form, schedule class \\ \hline
 Outputs & catalog record or validation error \\ \hline
@@ -515,7 +519,7 @@ Representative test cases & Leading-zero NDC; inactive product; Schedule II publ
 \endlastfoot
 Abstract & Compare a physical delivery with its purchase order and invoice, then generate its GRN. \\ \hline
 Subparts & DeliveryCheckValidator, PurchaseLineMatcher, GRNGenerator \\ \hline
-Imports & ProductRepository, PurchaseOrderRepository, PurchaseInvoiceRepository, GRNRepository, LotRepository, Authorization, Audit \\ \hline
+Imports & M02 Product Catalog, M07 Suppliers and Purchase Orders, GRNRepository, LotRepository, Audit Port \\ \hline
 Exports/signatures & inspectDelivery(purchaseOrderId,purchaseInvoiceId,\newline entries,technicianId,idempotencyKey)-\textgreater DeliveryCheckResult \\ \hline
 Inputs & Purchase order; linked purchase invoice; entered NDC, lot number, expiration date and nonnegative whole-number physical count \\ \hline
 Outputs & Correct or incorrect delivery result; named discrepancies; generated GRN after required confirmation \\ \hline
@@ -546,8 +550,8 @@ Representative test cases & Exact match; extra product; missing product; expired
 \endlastfoot
 Abstract & Create immutable inventory notes and sales invoices, and calculate lot stock without storing an on-hand balance. \\ \hline
 Subparts & FEFOLotSelector, GINService, SalesInvoiceService, LotStockQuery, IdempotencyGuard \\ \hline
-Imports & GRNRepository, GINRepository, SalesInvoiceRepository, SalesEventRepository, ProductRepository, LotRepository, Audit \\ \hline
-Exports/signatures & recordSale(storeId,eventId,lines)-\textgreater SaleResult; createGIN(source,lines,reason)-\textgreater GIN; getLotStock(storeId,filters)-\textgreater LotStockView \\ \hline
+Imports & M02 Product Catalog, GRNRepository, GINRepository, SalesInvoiceRepository, SalesEventRepository, LotRepository, Audit Port \\ \hline
+Exports/signatures & recordSale(storeId,eventId,lines)-\textgreater SaleResult; createCorrectionNote(requestId,lotId,signedDifference,reason)-\textgreater GRN or GIN; createGIN(source,lines,reason)-\textgreater GIN; getLotStock(storeId,filters)-\textgreater LotStockView \\ \hline
 Inputs & uniquely identified sale lines or an authorized issue request \\ \hline
 Outputs & GIN and sales invoice references, calculated stock view, or explicit rejection \\ \hline
 Preconditions & Every quantity will be positive; every sale product will be active; selected lots will be unexpired and have sufficient calculated stock. \\ \hline
@@ -577,7 +581,7 @@ Representative test cases & Multi-line sale; last unit sold twice; expired-only 
 \endlastfoot
 Abstract & Compare a physical count with calculated LotStock and require a manager decision before creating a correction inventory note. \\ \hline
 Subparts & CountComparison, AdjustmentStateMachine, CorrectionDocumentFactory \\ \hline
-Imports & LotStockQuery, GRNService, GINService, Authorization, Audit \\ \hline
+Imports & M04 Inventory Documents and Sales, AdjustmentRepository, Audit Port \\ \hline
 Exports/signatures & requestAdjustment(lotId,countedQuantity,reason)-\textgreater AdjustmentRequest; decideAdjustment(id,decision,managerId,expectedVersion)-\textgreater AdjustmentResult \\ \hline
 Inputs & lot, physical count, reason code, written explanation and manager decision \\ \hline
 Outputs & pending, approved or rejected adjustment and optional correction GRN or GIN reference \\ \hline
@@ -639,7 +643,7 @@ Representative test cases & Expires today; midnight boundary; same alert rerun. 
 \endlastfoot
 Abstract & Maintain suppliers, purchase orders and purchase invoices, and control purchase-order approval and dispatch. \\ \hline
 Subparts & SupplierRepository, OrderStateMachine, PurchaseInvoiceService, SupplierAdapter \\ \hline
-Imports & Authorization, Product, LotStockQuery, Audit \\ \hline
+Imports & M02 Product Catalog, OrderRepository, Supplier Port, Audit Port \\ \hline
 Exports/signatures & draftOrder(lines)-\textgreater PurchaseOrder; approveOrder(id,user)-\textgreater PurchaseOrder; sendOrder(id)-\textgreater DispatchResult; recordPurchaseInvoice(orderId,invoice)-\textgreater PurchaseInvoice \\ \hline
 Inputs & supplier, order lines, quantities and prices; purchase-invoice number, date, currency, totals and lines \\ \hline
 Outputs & purchase-order status, supplier dispatch result, or linked PurchaseInvoice \\ \hline
@@ -670,7 +674,7 @@ Representative test cases & Technician attempts approval; repeated supplier invo
 \endlastfoot
 Abstract & Recommend replenishment quantities from thresholds and forecasts; never auto-commit. \\ \hline
 Subparts & ThresholdEngine, SuggestionComposer, AnomalyRuleEngine \\ \hline
-Imports & LotStock, inventory-document history, Supplier, Forecast \\ \hline
+Imports & M04 calculated-stock and document-history queries, M07 purchase-order command, M09 forecast query, Audit Port \\ \hline
 Exports/signatures & evaluateReorder(storeProductId)-\textgreater Suggestion; evaluateInventoryActivity(storeProductId,window)-\textgreater Warnings; reviewSuggestion(id,decision,qty)-\textgreater Result \\ \hline
 Inputs & stock, document history, lead days, forecast and manager action \\ \hline
 Outputs & human-reviewable reorder suggestion or unusual-activity warning with its supporting values \\ \hline
@@ -701,7 +705,7 @@ Representative test cases & Zero history; sudden issue quantity above configured
 \endlastfoot
 Abstract & Estimate 7/30/90 day demand from sales without write access to inventory. \\ \hline
 Subparts & HistoryAggregator, ForecastAdapter, BaselineModel \\ \hline
-Imports & SalesEvent read-only, Product catalog \\ \hline
+Imports & SalesEvent and Product read repositories \\ \hline
 Exports/signatures & forecast(storeProductId,horizon)-\textgreater ForecastResult \\ \hline
 Inputs & time-series aggregates, horizon \\ \hline
 Outputs & predicted nonnegative units and model metadata \\ \hline
@@ -762,14 +766,14 @@ Representative test cases & Controlled drug; all lots expired; low-stock boundar
 
 \endlastfoot
 Abstract & Rank participating pharmacies with stock by distance from consented location or ZIP. \\ \hline
-Subparts & LocationResolver, DistanceSorter, optional MapAdapter \\ \hline
+Subparts & LocationResolver, DistanceSorter \\ \hline
 Imports & PublicAvailability, Store catalog \\ \hline
 Exports/signatures & nearby(productId,locationOrZip)-\textgreater PharmacyList \\ \hline
 Inputs & coarse ZIP or temporary latitude/longitude \\ \hline
-Outputs & required distance-sorted pharmacy list; directions link; optional embedded map \\ \hline
+Outputs & Distance-sorted pharmacy list \\ \hline
 Preconditions & Consent before precise location; no persistence of coordinates. \\ \hline
 Postconditions and invariants & Returned eligible stores sorted by ascending distance. \\ \hline
-Error handling & An unresolved ZIP code will return an explicit location-resolution error; the required pharmacy list will not depend on an embedded map. Embedded map integration may be deferred. \\ \hline
+Error handling & An unresolved ZIP code will return an explicit location-resolution error; the required pharmacy list will not depend on an embedded map. \\ \hline
 Side effects & None; access logs must omit precise coordinates. \\ \hline
 Representative test cases & Equal distances; unavailable GPS; invalid ZIP. \\ \hline
 \end{longtable}
@@ -794,7 +798,7 @@ Representative test cases & Equal distances; unavailable GPS; invalid ZIP. \\ \h
 \endlastfoot
 Abstract & Aggregate low-stock, expiring, orders, and analytics notices. \\ \hline
 Subparts & DashboardQuery, AlertPublisher \\ \hline
-Imports & Inventory, Expiration, Orders, Forecast \\ \hline
+Imports & Dashboard read repository, AlertRepository, Audit Port \\ \hline
 Exports/signatures & getDashboard(storeId)-\textgreater DashboardDTO; runDailyAlerts(storeId,date)-\textgreater Summary \\ \hline
 Inputs & store scope, reporting date \\ \hline
 Outputs & counts/categories and alert items \\ \hline
@@ -825,11 +829,11 @@ Representative test cases & No alerts; repeat daily job; stale forecast. \\ \hli
 \endlastfoot
 Abstract & Provide append-only accountability and optional aggregate exports. \\ \hline
 Subparts & AuditWriter, ReportQueries, ExportSerializer \\ \hline
-Imports & All command services, Authorization \\ \hline
-Exports/signatures & recordAudit(event)-\textgreater void; exportReport(type,period)-\textgreater File \\ \hline
+Imports & AuditEventRepository and read-only report repositories \\ \hline
+Exports/signatures & AuditPort.record(event)-\textgreater void; exportReport(context,type,period)-\textgreater File \\ \hline
 Inputs & actor, entity changes, filter range \\ \hline
 Outputs & audit trail or CSV \\ \hline
-Preconditions & The actor will have report permission; report type will be one of inventory value, stock movement, expiration loss or forecast accuracy; start date will not be after end date. \\ \hline
+Preconditions & The access gate will have granted report permission; the request context will identify the report pharmacy; report type will be one of inventory value, stock movement, expiration loss or forecast accuracy; start date will not be after end date. \\ \hline
 Postconditions and invariants & Every stock mutation has a linked audit; report aggregates reconciled. \\ \hline
 Error handling & A missing human actor will use an identified service account; unauthorized exports will be rejected. \\ \hline
 Side effects & Audit append, optional report file. \\ \hline
@@ -856,7 +860,7 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 \endlastfoot
 Abstract & Validate POS sales and synchronize durably queued store transactions after reconnection. \\ \hline
 Subparts & EventValidator, POSMapper, OfflineQueue, SynchronizationService, ConflictRecorder \\ \hline
-Imports & M04 Inventory Documents and Sales, central event repository, audit \\ \hline
+Imports & M04 Inventory Documents and Sales, central event repository, Audit Port \\ \hline
 Exports/signatures & ingestSale(externalId,lines)-\textgreater Acknowledgment; queueOffline(event)-\textgreater PendingEvent; synchronize(eventId,payload,expectedVersion)-\textgreater SyncResult \\ \hline
 Inputs & Authenticated sale event or queued store transaction with stable event ID and expected version \\ \hline
 Outputs & accepted, already processed, synchronized, conflicted or failed result \\ \hline
@@ -918,9 +922,9 @@ Representative test cases & Guest user subscribes; repeated notice; opt-out. \\ 
 \endlastfoot
 Abstract & Offer explanations of forecast/reorder data without privileged state mutation. \\ \hline
 Subparts & IntentRouter, ReadOnlyToolGateway, Guardrail \\ \hline
-Imports & Forecast, Recommendations, Auth \\ \hline
+Imports & M08 Reorder Rules and Suggestions, M09 Sales History and Forecasting \\ \hline
 Exports/signatures & answer(question,context)-\textgreater Answer \\ \hline
-Inputs & authorized user question \\ \hline
+Inputs & verified request context and inventory question \\ \hline
 Outputs & text answer with cited internal facts and warning \\ \hline
 Preconditions & User authenticated for staff-sensitive answers. \\ \hline
 Postconditions and invariants & Every assistant tool call will be read-only; a request to change stock or place an order will be refused and will create no review request or system change. \\ \hline
@@ -971,15 +975,15 @@ M03 will list receivable purchase orders for the signed-in technician's pharmacy
 
 \textbf{UC-02 Staff sign in}
 
-M01 will verify the username-password pair, send and verify the email one-time code, load role assignments and create a pharmacy-scoped session. A failed check will create no session.
+M01 will verify the username-password pair, send and verify the email one-time code, load role assignments and create a pharmacy-scoped session. For each later protected request, the API access gate will validate the session, apply the route permission and pass a verified RequestContext to the selected module. A failed check will create no session or module call.
 
 \textbf{UC-03 Manage staff accounts and roles}
 
-M01 will require every staff-account field, confirm that the username is unused, verify the email format, confirm that the referenced role and pharmacy exist, save the account and assignment in one transaction, and send the change to M13 for audit recording.
+The API access gate will permit only a System Administrator to call the account operation. M01 will require every staff-account field, confirm that the username is unused, verify the email format, confirm that the referenced role and pharmacy exist, and save the account, assignment and Audit Port event in one transaction.
 
 \textbf{UC-04 Maintain product, supplier and reorder settings}
 
-M02 will validate product values while M07 will validate supplier values and M08 will validate the pharmacy-specific reorder point. M13 will record each accepted change.
+M02 will validate product values while M07 will validate supplier values and M08 will validate the pharmacy-specific reorder point. Each accepted command will write its audit event through the injected Audit Port in the same transaction.
 
 \textbf{UC-05 Record a point-of-sale sale}
 
@@ -987,11 +991,11 @@ M14 will validate the unique external sale identifier and will pass the sale to 
 
 \textbf{UC-06 Perform a physical count and correct stock}
 
-M05 will compare the physical count with M04's calculated stock. A difference will create a pending correction with its reason. Manager approval of a positive difference will create a correction GRN; approval of a negative difference will create a correction GIN. An equal count or rejection will create no inventory note. The decision, optional inventory note and audit event will be recorded atomically.
+M05 will compare the physical count with M04's calculated stock. A difference will create a pending correction with its reason. On approval, M05 will call M04 within the approval transaction. M04 will create a GRN for a positive difference or a GIN for the absolute value of a negative difference and link it to the adjustment request. An equal count or rejection will create no inventory note. The decision, optional inventory note and audit event will be recorded atomically.
 
 \textbf{UC-07 Manage expiration and stock removal}
 
-M06 will classify lots by the pharmacy's local date and will create expiration alerts. Disposal or supplier return will pass a validated quantity to M04, which will create the GIN. M13 will record the lost value.
+M06 will classify lots by the pharmacy's local date and will create expiration alerts. Disposal or supplier return will pass a validated quantity to M04, which will create the GIN and write the lost value through the Audit Port in the same transaction.
 
 \textbf{UC-08 Reorder stock and track the purchase order}
 
@@ -1007,7 +1011,7 @@ M10 will normalize the brand, generic or NDC query, exclude inactive products, o
 
 \textbf{UC-11 Find a nearby pharmacy}
 
-M11 will resolve a consented device location or ZIP code, filter participating pharmacies using M10's safe availability, sort by distance, return the list and external directions links, and discard the origin.
+M11 will resolve a consented device location or ZIP code, filter participating pharmacies using M10's safe availability, sort by distance, return the list, and discard the origin.
 
 \textbf{UC-12 Register and request a back-in-stock notice}
 
@@ -1061,7 +1065,7 @@ Lot & ACTIVE → QUARANTINED \textbar{} DEPLETED \textbar{} EXPIRED; QUARANTINED
 \clearpage
 \section{8. Interface Inventory}\label{interface-inventory}
 
-HTTP endpoints below are proposed external contracts. Internal module signatures appear in section 6. Status/error codes follow section 4.
+HTTP endpoints below are proposed external contracts. Internal module signatures appear in section 6. Status/error codes follow section 4. Except for public, sign-in and externally authenticated integration routes, every endpoint will pass through the API access gate before its owner module is called. A route containing a pharmacy identifier will require it to equal the verified context pharmacy unless the permission matrix grants system-wide access.
 
 \designtabletitle{Table 8.1. Interface Inventory}
 {\def\LTcaptype{none} % do not increment counter
@@ -1087,7 +1091,8 @@ HTTP endpoints below are proposed external contracts. Internal module signatures
 \endhead
 
 \endlastfoot
-POST & /auth/login & staff credentials / OTP & staff session & M01 \\ \hline
+POST & /auth/login & username and password & email challenge ID & M01 \\ \hline
+POST & /auth/verify & challenge ID and emailed code & staff session & M01 \\ \hline
 GET & /products & query, pagination & catalog view & M02 \\ \hline
 POST & /stores/\{id\}/delivery-checks & purchase order, purchase invoice, physical entries, idempotency key & delivery result and GRN & M03 \\ \hline
 GET & /stores/\{id\}/inventory & filters & per-lot authorized stock view & M04 \\ \hline
@@ -1169,10 +1174,10 @@ Review forecasts and recommendations & No & Yes, for the pharmacy in the authent
 \endhead
 
 \endlastfoot
-Unauthorized stock adjustment & RBAC and distinct approval transition; negative test for technician \\ \hline
+Unauthorized stock adjustment & The API access gate will verify the route permission and pharmacy scope before M05 is called; M05 will enforce the distinct manager approval transition; a negative test will use a Technician context. \\ \hline
 Double-counted POS event & Unique external event ID + transactional idempotency \\ \hline
 Expired stock sold & Enforce lot date inside same sale transaction, not only UI \\ \hline
-Race on last item & Lock eligible lot rows, re-read calculated LotStock, and create the GIN only when the entire requested quantity remains available \\ \hline
+Race on last item & Serialize competing inventory writes, re-read calculated LotStock inside the transaction, and create the GIN only when the entire requested quantity remains available \\ \hline
 Controlled substance disclosure & Public response projection masks Schedule II before response \\ \hline
 Customer geolocation retention & Use in memory only; redact location from logs and analytics \\ \hline
 Forecast hallucination/drift & Label model version, missing data, accuracy; no autonomous writes \\ \hline
@@ -1212,26 +1217,26 @@ These cases will challenge the module contracts and error handling defined in th
 \endhead
 
 \endlastfoot
-T01 & M03 & Confirm 10 delivered units against purchase order & One immutable GRN for 10; stock increases by 10 \\ \hline
-T02 & M03 & Repeat delivery check with same request key & No second GRN or stock increase \\ \hline
-T03 & M04 & Sell 1 when only expired lot exists & EXPIRED\_LOT; stock unchanged \\ \hline
-T04 & M04 & Two simultaneous sales of last unit & One success, one conflict \\ \hline
-T05 & M04 & Replay same POS external ID & Exactly-once effect \\ \hline
-T06 & M05 & Technician approves own adjustment & FORBIDDEN \\ \hline
-T07 & M05 & Manager approves a count two units above calculated stock & One correction GRN for two units; LotStock increases by two \\ \hline
-T08 & M06 & Lot expires on store-local date & Classified and blocked per expiry policy \\ \hline
-T09 & M07 & Send unapproved draft order & CONFLICT / denied \\ \hline
-T10 & M08 & Forecast advises purchase & No order or stock mutation \\ \hline
-T11 & M09 & No sales history & Explicit fallback/insufficient-data outcome \\ \hline
-T12 & M10 & Search Schedule II medication & Contact pharmacy; no availability \\ \hline
-T13 & M10 & Public search standard product & No exact quantity field \\ \hline
-T14 & M11 & Decline GPS, enter ZIP & Location results without saving GPS \\ \hline
-T15 & M12 & Run daily alerts twice & No duplicated alert \\ \hline
-T16 & M13 & Mutation and audit DB failure & Full rollback \\ \hline
-T17 & M14 & Bad POS signature & Request rejected and logged \\ \hline
-T18 & M01 & Unauthorized store access & FORBIDDEN \\ \hline
-T19 & M07 & Partial delivery & Order remains partially received \\ \hline
-T20 & M15 & Customer unsubscribes & No further notifications \\ \hline
+D01 & M03 & Confirm 10 delivered units against purchase order & One immutable GRN for 10; stock increases by 10 \\ \hline
+D02 & M03 & Repeat delivery check with same request key & No second GRN or stock increase \\ \hline
+D03 & M04 & Sell 1 when only expired lot exists & EXPIRED\_LOT; stock unchanged \\ \hline
+D04 & M04 & Two simultaneous sales of last unit & One success, one conflict \\ \hline
+D05 & M04 & Replay same POS external ID & Exactly-once effect \\ \hline
+D06 & M05 & Technician approves own adjustment & FORBIDDEN \\ \hline
+D07 & M05 & Manager approves a count two units above calculated stock & One correction GRN for two units; LotStock increases by two \\ \hline
+D08 & M06 & Lot expires on store-local date & Classified and blocked per expiry policy \\ \hline
+D09 & M07 & Send unapproved draft order & CONFLICT / denied \\ \hline
+D10 & M08 & Forecast advises purchase & No order or stock mutation \\ \hline
+D11 & M09 & No sales history & Explicit fallback/insufficient-data outcome \\ \hline
+D12 & M10 & Search Schedule II medication & Contact pharmacy; no availability \\ \hline
+D13 & M10 & Public search standard product & No exact quantity field \\ \hline
+D14 & M11 & Decline GPS, enter ZIP & Location results without saving GPS \\ \hline
+D15 & M12 & Run daily alerts twice & No duplicated alert \\ \hline
+D16 & M13 & Mutation and audit DB failure & Full rollback \\ \hline
+D17 & M14 & Bad POS signature & Request rejected and logged \\ \hline
+D18 & API access gate & Unauthorized pharmacy access & FORBIDDEN before a business module is called \\ \hline
+D19 & M07 & Partial delivery & Order remains partially received \\ \hline
+D20 & M15 & Customer unsubscribes & No further notifications \\ \hline
 \end{longtable}
 }
 
@@ -1258,12 +1263,39 @@ T20 & M15 & Customer unsubscribes & No further notifications \\ \hline
 \endhead
 
 \endlastfoot
-A & Auth, products, stores, relational schema, audit & None \\ \hline
-B & Lot receiving, inventory documents, calculated stock and manager adjustment & A \\ \hline
-C & Expiry blocking + safe customer search & B \\ \hline
-D & POS adapter + dashboard + basic reorder draft & C \\ \hline
-E & Forecast baseline and human recommendation review & D \\ \hline
-F & Supplier dispatch, mapping, notifications, reports, chatbot & Only if stages A--E stable \\ \hline
+I1 & M13, M09 & Unit-test drivers and test data \\ \hline
+I2 & M01, M02, M12 & Tested M13 audit writer \\ \hline
+I3 & M04, M07 & Tested catalog and audit writer \\ \hline
+I4 & M03, M05, M06, M08, M10, M14 & Tested inventory, order, forecast, catalog and audit operations \\ \hline
+I5 & M11, M15, M16 & Tested availability, reorder and forecast operations \\ \hline
+I6 & Full-system testing & All 16 modules integrated \\ \hline
+\end{longtable}
+}
+
+\subsection{11.2 Coding responsibilities}\label{coding-responsibilities}
+
+\designtabletitle{Table 11.2.1. Coding Responsibilities}
+{\def\LTcaptype{none}
+\begin{longtable}{|c|p{0.50\linewidth}|p{0.30\linewidth}|}
+\hline
+\textbf{Module ID} & \textbf{Module name} & \textbf{Assigned to} \\ \hline
+\endhead
+M01 & Identity and Authorization & \\ \hline
+M02 & Product Catalog & \\ \hline
+M03 & Stock Receiving and Lot Registry & \\ \hline
+M04 & Inventory Documents and Sales & \\ \hline
+M05 & Adjustments and Cycle Counts & \\ \hline
+M06 & Expiration Management & \\ \hline
+M07 & Suppliers and Purchase Orders & \\ \hline
+M08 & Reorder Rules, Suggestions and Inventory Warnings & \\ \hline
+M09 & Sales History and Forecasting & \\ \hline
+M10 & Public Catalog and Availability & \\ \hline
+M11 & Pharmacy Proximity & \\ \hline
+M12 & Dashboard and Alerts & \\ \hline
+M13 & Reporting and Audit & \\ \hline
+M14 & POS and Offline Synchronization Adapter & \\ \hline
+M15 & Customer Accounts and Notices & \\ \hline
+M16 & AI Chat Interface & \\ \hline
 \end{longtable}
 }
 
@@ -1308,7 +1340,7 @@ F17 & M08/M09 & Recommendation with quantity, rationale and accept/change/reject
 F18 & M08/M16 & No AI export will create an order or inventory note directly \\ \hline
 F19 & M10 & PublicProjection and AvailabilityClassifier without exact quantities \\ \hline
 F20 & M10 & StoreProduct cash price and required insurance-pricing notice \\ \hline
-F21 & M11 & Temporary origin, distance sorting, pharmacy list and directions link \\ \hline
+F21 & M11 & Temporary origin, distance sorting, pharmacy list \\ \hline
 F22 & M02/M10 & Product schedule class and Schedule II contact-pharmacy projection \\ \hline
 F23 & M10/M15 & Generic alternatives and unique customer-product-pharmacy Subscription \\ \hline
 F24 & M12 & Pharmacy-scoped dashboard projection for stock, expiration, orders and warnings \\ \hline
