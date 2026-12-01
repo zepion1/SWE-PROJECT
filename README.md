@@ -2,13 +2,16 @@
 
 **AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System**
 
-RedHawk Pharmacy is a centralized platform that connects participating pharmacies. Staff use it to manage lot-level inventory, expiration dates, suppliers and purchase orders. It also gives advisory, machine-learning demand forecasts, and offers a public portal where customers can check medication availability, cash prices and the nearest pharmacy.
+RedHawk Pharmacy is a centralized platform that connects participating pharmacies.
+- **Staff** inspect deliveries against purchase orders and invoices, sell through the point of sale, correct counts with manager approval, and manage expiration dates, suppliers and purchase orders. Every stock change is an immutable goods received note (GRN) or goods issue note (GIN), and stock on hand is calculated from those documents.
+- **Advisory forecasts** and reorder suggestions always need a person's decision.
+- **Customers** use a public portal to check coarse availability, cash prices and the nearest pharmacy.
 
 > **Course:** CSIT 515 Software Engineering & Reliability, Fall 2026, Montclair State University
 > **Team Seal-SIMD:** Maria Molano Escobar, Marko Maksuti, Ryan Petillo, Samuel Cordova
 > **Stakeholder / Instructor:** Prof. Hubert Johnson
 
-This is a classroom prototype. It uses **synthetic data only**. It implements technical safeguards inspired by HIPAA and DSCSA, but it makes **no claim of regulatory certification**.
+This is a classroom prototype. It uses **synthetic data only**. It implements technical safeguards inspired by HIPAA and DSCSA, but makes **no claim of regulatory certification**.
 
 ---
 
@@ -17,120 +20,139 @@ This is a classroom prototype. It uses **synthetic data only**. It implements te
 1. [Project documents](#project-documents)
 2. [Scope](#scope) · [Brand](#brand)
 3. [Users and roles](#users-and-roles)
-4. [Functional requirements and module map](#functional-requirements-and-module-map)
+4. [Requirements and modules](#requirements-and-modules)
 5. [Non-functional targets](#non-functional-targets)
 6. [Tech stack](#tech-stack)
 7. [Repository layout](#repository-layout)
 8. [Getting started](#getting-started)
 9. [API conventions](#api-conventions)
 10. [Core invariants](#core-invariants)
-11. [Iteration roadmap](#iteration-roadmap)
+11. [Roadmap](#roadmap)
 12. [Testing](#testing)
 13. [Development workflow](#development-workflow)
-14. [Open decisions](#open-decisions)
+14. [Design decisions](#design-decisions)
 
 ---
 
 ## Project documents
 
-| Document | Version | What it defines |
-|---|---|---|
-| Software Requirements Specification (SRS) | v0.3, Nov 10 2026 | Functional requirements **F1–F25**, non-functional requirements, roles, scope |
-| Detailed Design Specification (DDS) | v0.1, Oct 29 2026 | Modules **M01–M16**, data model, API contracts, state machines, error catalog |
-| Software Test Plan | Draft 0.2, Nov 12 2026 | Test groups **TP-01–TP-20**, test cases **T01–T66**, NFR IDs **N1–N9**, integration increments **I1–I7** |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | living | Mermaid diagrams of the system, modules, data model, workflows and state machines |
+The LaTeX sources are in [`docs/latex/`](docs/latex/). The **Build project PDFs** workflow compiles them on every push to `main` and uploads them as the `project-pdfs` artifact. Local PDF copies in the repository root are older versions; use the artifact.
 
-The PDFs are kept outside version control. The LaTeX sources are on the `docs` branch. Code, comments and tests use the IDs above (for example `F6`, `M04`, `T63`), so you can trace any line back to a requirement.
+| Document | Source | Version | What it defines |
+|---|---|---|---|
+| Software Requirements Specification (SRS) | `requirements.tex`, `use-cases.tex` | Draft v0.3 | Requirements **F1–F25**, non-functional requirements, roles, use cases **UC-01–UC-15** with activity diagrams |
+| Detailed Design Specification | `design.tex`, `sequence-diagrams.tex` | Draft v0.2, Nov 28 2026 | Modules **M01–M16**, data model, interfaces, sequence diagrams, permission matrix, prospective tests **D01–D20** |
+| Software Test Plan | `test-plan.tex` | Final v1.0, Nov 26 2026 | Objectives **O1–O9**, integration stages **I1–I6**, test documents **T01–T18** with cases C1…Cn, schedule, responsibilities |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | this repo | living | Mermaid diagrams of the design, plus implementation status |
+| [`TODO.md`](TODO.md) | this repo | living | Team tasks, implementation tasks and open design questions |
+
+Code, comments and tests use these IDs, for example `F7`, `M04`, `UC-05` or `T04 C4`, so any line traces back to a requirement.
 
 ## Scope
 
-**In scope**
-- Inventory management for participating pharmacies: products, suppliers, lot-level stock, expiration management, purchase orders, reporting.
-- AI/ML demand forecasting (7/30/90 days) and reorder recommendations. These are **advisory only**: a person always approves.
-- Inventory updates from point-of-sale (POS) sales events.
-- A customer-facing portal: medication search, coarse availability, cash price, nearest pharmacy.
+**In scope** (SRS §1.2)
+- Inventory for participating pharmacies, tracked by pharmacy, product and lot:
+  - products and suppliers
+  - delivery inspection with immutable GRNs
+  - sales and other issues with immutable GINs
+  - approved count corrections
+  - expiration management
+  - purchase orders and purchase invoices
+  - reporting
+- Point-of-sale (POS) sales that reduce stock, including sales queued during an internet outage and synchronized afterwards.
+- Advisory ML demand forecasts (7 / 30 / 90 days), reorder recommendations, and expiration-risk and unusual-activity warnings. A person always decides.
+- A customer portal: medication search, coarse availability, cash price, a distance-sorted list of nearby pharmacies, and optional back-in-stock notices.
+- **Optional extensions:** a read-only inventory assistant (chat) and external directions links.
 
-**Out of scope** (SRS §1.2): prescription dispensing and e-prescribing, insurance claims, online payment, home delivery, and any medical or dosing advice.
+**Out of scope**
+- Barcode scanning (delivery counts are entered by hand).
+- Separate stock balances for warehouses or rooms, and transfers between locations.
+- An embedded map (deferred).
+- Prescription dispensing and e-prescribing, insurance claims, online payment and home delivery.
+- Any medical or dosing advice.
 
 ## Users and roles
 
 | Role | Can do | Cannot do |
 |---|---|---|
-| **Pharmacist / Manager** | Review inventory, verify counts, approve stock adjustments and purchase orders, accept/edit/reject AI recommendations, view reports | Manage users/stores |
-| **Pharmacy Technician** | Receive stock, perform cycle counts, record discrepancies, read forecasts | Approve adjustments or orders |
-| **Customer** (guest or registered) | Search products, see availability and cash price, find the nearest pharmacy; registered customers can subscribe to back-in-stock alerts | See exact quantities or Schedule II availability |
-| **System Administrator** | Manage users, roles, stores, integrations, settings; review audit logs | Approve adjustments/orders (by default) |
+| **Pharmacy Technician** | Inspect deliveries and enter physical counts; record whether each delivery matches; perform physical counts; record disposals and returns | Approve corrections or orders; confirm kept quantities; decide recommendations |
+| **Pharmacist / Manager** | Confirm kept quantities for incorrect deliveries; approve count corrections and purchase orders; decide forecasts and recommendations; view reports | Inspect deliveries; approve their own correction requests; manage users |
+| **System Administrator** | Manage staff accounts, roles and pharmacies; review audit logs | Approve inventory actions |
+| **Customer** (guest or registered) | Search products, see coarse availability and cash price, find nearby pharmacies; registered and verified customers can request back-in-stock notices | See exact quantities or Schedule II availability |
 
-Staff access is **store-scoped**: every operation is authorized for a specific store (DDS §9.1).
+Every staff session belongs to **one pharmacy**. The server rejects any request for another pharmacy's data before a business module runs (Design §3.2, §9.1).
 
-## Functional requirements and module map
+## Requirements and modules
 
-Priorities use MoSCoW (SRS Table 3.1). The *Iteration* column refers to the [roadmap](#iteration-roadmap).
+Priorities follow MoSCoW (SRS Table 3.1). Owning modules follow Design §12, and test documents follow the Test Plan.
 
-| ID | Function | Priority | Module(s) | Iteration |
+| ID | Function | Priority | Module(s) | Test |
 |---|---|---|---|---|
-| F1 | Staff sign-in with MFA and role-based access | Must | M01 | 1 |
-| F2 | Customer search without account; optional registration | Should | M01, M15 | 5 |
-| F3 | Audit log for every inventory change | Must | M04, M13 | 1–2 |
-| F4 | Product records (name, NDC, strength, form, category, price) | Must | M02 | 1 |
-| F5 | Receive stock by barcode/manual entry (lot, expiry, qty, supplier) | Must | M03 | 2 |
-| F6 | POS sales reduce stock; manual corrections need approval | Must | M04, M05, M14 | 2, 4 |
-| F7 | Real-time stock on hand by lot, with search/filter | Must | M04 | 2 |
-| F8 | Cycle counts flag discrepancies | Should | M05 | 2 |
-| F9 | Expiration dashboard (expired / 30 / 60 / 90 days) | Must | M06, M12 | 2–3 |
-| F10 | Daily expiration alerts; block sale of expired stock | Must | M04, M06 | 2 |
-| F11 | First-expired-first-out advice; disposal/return with dollar loss | Should | M06 | 2 |
-| F12 | Supplier records and per-product reorder points | Must | M07 | 3 |
-| F13 | Reorder alerts and draft purchase orders | Must | M07, M08 | 3 |
-| F14 | Send approved orders; track Draft → Received; flag discrepancies | Should | M07 | 3 |
-| F15 | Expiration-risk and unusual-activity warnings with explanations | Should | M08, M16 | 3, 6 |
-| F16 | Demand forecasts for 7 / 30 / 90 days | Must | M09 | 4 |
-| F17 | Reorder recommendations: accept / edit / reject | Must | M08, M09 | 3–4 |
-| F18 | AI never changes stock or places orders without human approval | Must | M08, M16 | 3, 6 |
-| F19 | Public search by brand/generic/NDC; In Stock / Low Stock / Out of Stock | Must | M10 | 5 |
-| F20 | Retail cash price with "insurance pricing may differ" note | Must | M10 | 5 |
-| F21 | Nearest pharmacies by consented location or ZIP, never stored | Must | M11 | 5 |
-| F22 | Schedule II: show "Contact pharmacy for availability" | Must | M02, M10 | 1, 5 |
-| F23 | Generic alternatives; back-in-stock notifications | Should | M15 | 5 |
-| F24 | Pharmacist dashboard (low stock, expiring, pending orders, AI alerts) | Must | M12 | 3 |
-| F25 | Exportable reports (value, movement, expiry losses, forecast accuracy) | Should | M13 | 3 |
+| F1 | Staff sign-in: username, password, emailed one-time code; role and pharmacy access | Must | M01 | T01 |
+| F2 | Search without an account; optional customer registration | Should | M15 | T15 |
+| F3 | Record who created each inventory document, when and why; documents immutable | Must | M03, M04, M05, M13 | T13 |
+| F4 | Product records (name, NDC, strength, dosage form, category, price) | Must | M02 | T02 |
+| F5 | Inspect a delivery against its purchase order and invoice; generate an immutable GRN | Must | M03 | T03 |
+| F6 | POS sales reduce stock; manual corrections need manager approval | Must | M04, M05, M14 | T04, T05, T14 |
+| F7 | Stock on hand per lot = GRN line total − GIN line total; search and filter | Must | M04 | T04 |
+| F8 | Physical counts flag differences for manager review | Should | M05 | T05 |
+| F9 | Expiration dashboard: expired, within 30 / 60 / 90 days | Must | M06, M12 | T06, T12 |
+| F10 | Daily expiration alerts; expired stock can't be sold | Must | M04, M06 | T04, T06 |
+| F11 | First-expired-first-out advice; disposal or return with dollar loss | Should | M06, M04, M13 | T06 |
+| F12 | Supplier records and per-product reorder points | Must | M07, M08 | T07 |
+| F13 | Reorder alerts and draft purchase orders that need approval | Must | M07, M08 | T08 |
+| F14 | Send approved orders; status Draft → Received derived from GRNs; flag differences | Should | M07, M03 | T07 |
+| F15 | Expiration-risk and unusual-activity warnings with explanations | Should | M08, M12 | T08 |
+| F16 | Demand forecasts for 7 / 30 / 90 days | Must | M09 | T09 |
+| F17 | Reorder recommendations: accept / change / reject | Must | M08, M09 | T08, T09 |
+| F18 | AI output never places orders or changes stock | Must | M08, M16 | T08, T16 |
+| F19 | Public search by brand / generic / NDC; In Stock / Low Stock / Out of Stock | Must | M10 | T10 |
+| F20 | Cash price with "insurance pricing may differ" note | Must | M10 | T10 |
+| F21 | Nearby pharmacies by consented location or ZIP; location never stored | Must | M11 | T11 |
+| F22 | Schedule II: "Contact pharmacy for availability" | Must | M02, M10 | T02, T10 |
+| F23 | Generic alternatives; back-in-stock notices | Should | M10, M15 | T10, T15 |
+| F24 | Pharmacist dashboard: low stock, expiring, pending orders, AI alerts | Must | M12 | T12 |
+| F25 | Exportable reports: inventory value, movement, expiration loss, forecast accuracy | Should | M13 | T13 |
+| — | Reliability: queue sales during an outage; apply each once after reconnecting | NFR | M14 | T14, T17 |
 
-### Modules (DDS §6)
+### Modules (Design §6)
 
-| Module | Name | Responsibility | Code location |
-|---|---|---|---|
-| M01 | Identity and Authorization | Login + MFA, sessions, store-scoped RBAC | `server/src/modules/m01-identity` |
-| M02 | Product Catalog | Product records, NDC validation, schedule class | `server/src/modules/m02-catalog` |
-| M03 | Stock Receiving and Lot Registry | Idempotent receipts, lot matching | `server/src/modules/m03-receiving` |
-| M04 | Stock Ledger and Sales | **Sole writer of stock deltas**; first-expired-first-out allocation; expired-lot block | `server/src/modules/m04-stock-ledger` |
-| M05 | Adjustments and Cycle Counts | Pending → approved/rejected workflow | `server/src/modules/m05-adjustments` |
-| M06 | Expiration Management | Expiry buckets, sellability, first-expired-first-out advice, disposal | `server/src/modules/m06-expiration` |
-| M07 | Suppliers and Purchase Orders | Supplier records, purchase-order state machine, supplier adapter | `server/src/modules/m07-ordering` |
-| M08 | Reorder Rules and Suggestions | Threshold engine, human-reviewed suggestions | `server/src/modules/m08-reorder` |
-| M09 | Sales History and Forecasting | 7/30/90 baseline forecast, read-only | `server/src/modules/m09-forecasting` |
-| M10 | Public Catalog and Availability | Safe public projection, availability classifier | `server/src/modules/m10-public-catalog` |
-| M11 | Pharmacy Proximity | Distance ranking, no location persistence | `server/src/modules/m11-proximity` |
-| M12 | Dashboard and Alerts | Dashboard aggregation, daily alert job | `server/src/modules/m12-dashboard` |
-| M13 | Reporting and Audit | Append-only audit writer, CSV exports | `server/src/modules/m13-audit-reporting` |
-| M14 | POS Integration Adapter | Signed, idempotent sale ingestion | `server/src/modules/m14-pos-adapter` |
-| M15 | Customer Accounts and Notices | Registration, subscriptions, notifications | `server/src/modules/m15-customers` |
-| M16 | AI Chat Interface | Read-only explanations with guardrails | `server/src/modules/m16-ai-chat` |
+Stage = Test Plan integration stage. Status: ✅ done · 🔄 built, needs changes to match Design v0.2 · ⬜ not started (stub returns `501`).
+
+| Module | Name | Stage | Test | Status | Code location |
+|---|---|---|---|---|---|
+| M01 | Identity and Authorization | I2 | T01 | 🔄 Sign-in uses an authenticator code in one step; needs username + emailed code, access gate and RequestContext | `server/src/modules/m01-identity` |
+| M02 | Product Catalog | I2 | T02 | ✅ Catalog. Pharmacy-level price and reorder settings ⬜ | `server/src/modules/m02-catalog` |
+| M03 | Stock Receiving and Lot Registry | I4 | T03 | ⬜ | `server/src/modules/m03-receiving` |
+| M04 | Inventory Documents and Sales | I3 | T04 | ⬜ | `server/src/modules/m04-stock-ledger` |
+| M05 | Adjustments and Cycle Counts | I4 | T05 | ⬜ | `server/src/modules/m05-adjustments` |
+| M06 | Expiration Management | I4 | T06 | ⬜ Expiry-date rules done | `server/src/modules/m06-expiration` |
+| M07 | Suppliers and Purchase Orders | I3 | T07 | ⬜ | `server/src/modules/m07-ordering` |
+| M08 | Reorder Rules, Suggestions and Inventory Warnings | I4 | T08 | ⬜ | `server/src/modules/m08-reorder` |
+| M09 | Sales History and Forecasting | I1 | T09 | ⬜ | `server/src/modules/m09-forecasting` |
+| M10 | Public Catalog and Availability | I4 | T10 | ⬜ | `server/src/modules/m10-public-catalog` |
+| M11 | Pharmacy Proximity | I5 | T11 | ⬜ | `server/src/modules/m11-proximity` |
+| M12 | Dashboard and Alerts | I2 | T12 | ⬜ | `server/src/modules/m12-dashboard` |
+| M13 | Reporting and Audit | I1 | T13 | ✅ Audit writer and audit log; 🔄 becomes the Audit Port; reports ⬜ | `server/src/modules/m13-audit-reporting` |
+| M14 | POS and Offline Synchronization Adapter | I4 | T14 | ⬜ | `server/src/modules/m14-pos-adapter` |
+| M15 | Customer Accounts and Notices | I5 | T15 | ⬜ | `server/src/modules/m15-customers` |
+| M16 | AI Chat Interface (optional) | I5 | T16 | ⬜ | `server/src/modules/m16-ai-chat` |
 
 ## Non-functional targets
 
-| ID | Category | Target (SRS Table 3.2) |
+SRS Table 3.2. The N-numbers are shorthand used in code comments. The Test Plan measures these targets in T17.
+
+| ID | Category | Target |
 |---|---|---|
-| N1 | Performance | Customer search ≤ 2 s; inventory changes visible system-wide ≤ 5 s |
-| N2 | Scalability | 100 pharmacies, 20,000 products/store, 1,000 concurrent customer sessions |
+| N1 | Performance | Customer search ≤ 2 s; a committed inventory document visible system-wide ≤ 5 s |
+| N2 | Scalability | 100 pharmacies, 20,000 products per pharmacy, 1,000 concurrent customer sessions |
 | N3 | Availability | 99.5% uptime; daily backups; recovery ≤ 4 h |
 | N4 | Security | Encryption in transit and at rest; hashed passwords; tested against common web vulnerabilities |
 | N5 | Privacy & compliance | HIPAA-style safeguards; DSCSA lot traceability; customer location used only with consent, never stored |
-| N6 | Usability | Common staff tasks ≤ 3 clicks from dashboard; customer portal meets WCAG 2.1 AA |
-| N7 | Reliability | Queue transactions during outages; sync on reconnect |
-| N8 | AI quality | MAPE ≤ 20% for products with ≥ 6 months of history |
+| N6 | Usability | Common staff tasks ≤ 3 clicks from the dashboard; customer portal meets WCAG 2.1 AA |
+| N7 | Reliability | Queue transactions during an outage; synchronize after reconnecting |
+| N8 | AI quality | MAPE ≤ 20% for products with ≥ 6 months of sales history |
 | N9 | Maintainability | Modular design, documented APIs, ≥ 70% automated test coverage |
-
-Some targets, such as N2 at full scale and N3 uptime, can't be fully reproduced on course hardware. The Test Plan (§6) says how each one is measured and reported.
 
 ## Brand
 
@@ -143,43 +165,46 @@ Red on white has a contrast ratio of about 5.4:1, which meets WCAG 2.1 AA for no
 
 ## Tech stack
 
-The stack is chosen for simplicity. It closes Test Plan open question **Q1**.
+Design §2.3 and Test Plan §2.5.
 
 | Layer | Choice | Why |
 |---|---|---|
 | Language | **TypeScript** everywhere | One language and shared types across client, server and tests |
 | Frontend | **React** + Vite + React Router | Fast dev server, standard tooling |
 | Backend | **Node.js** + Express | Small, well-known HTTP layer for the `/api/v1` REST/JSON contracts |
-| Database | **SQLite** (via `better-sqlite3`) | Zero-setup file database; synchronous transactions make the stock ledger's atomicity rules straightforward |
+| Database | **SQLite** (via `better-sqlite3`) | Zero-setup file database; serialized write transactions keep document posting atomic |
 | Validation | Zod | Request schemas that double as API documentation |
-| Testing | Vitest + Supertest (+ Testing Library on the client) | One runner for unit/integration tests, built-in coverage for N9 |
-| CI | GitHub Actions | Typecheck + tests on every pull request |
+| Testing | Vitest + Supertest (+ Testing Library on the client) | One runner for unit and integration tests, with built-in coverage for N9 |
+| CI | GitHub Actions | Typecheck, tests with coverage, client build and module drivers on every push to `main` |
 
-The deployment matches DDS §3.3: one backend process, one SQLite database file, and one background worker for daily alerts, forecasts and notifications.
+The deployment follows Design §3.4: one backend process, one SQLite database file, one background worker, and a simulated POS for checkout and offline sales.
 
 ## Repository layout
 
 ```
 .
 ├── README.md
-├── ARCHITECTURE.md            # Mermaid diagrams (system, modules, ERD, workflows)
+├── ARCHITECTURE.md            # Mermaid diagrams of the design + implementation status
+├── TODO.md                    # Team tasks and open design questions
+├── docs/latex/                # SRS, design and test plan sources (PDFs built by CI)
 ├── package.json               # npm workspaces root
 ├── shared/                    # Types shared by client and server
-│   └── src/                   #   API envelope, error codes, domain enums
+│   └── src/                   #   API envelope, error codes, domain enums, DTOs
 ├── server/                    # Express API + SQLite + background jobs
 │   ├── src/
 │   │   ├── app.ts             #   Express app factory
 │   │   ├── index.ts           #   Server entry point
-│   │   ├── core/              #   Errors, HTTP envelope, clock, ids, money
-│   │   ├── db/                #   Connection, migrations, seed data
-│   │   ├── modules/           #   M01–M16, one folder per DDS module
-│   │   ├── adapters/          #   POS / supplier / map / mail / MFA ports + stubs
-│   │   ├── jobs/              #   Background worker (daily alerts, forecasts)
-│   │   └── drivers/           #   Module drivers required by DDS §10.1
+│   │   ├── core/              #   Errors, HTTP envelope, clock, ids, money, crypto
+│   │   ├── db/                #   Connection, migrations, seed data, CLI
+│   │   ├── modules/           #   M01–M16, one folder per design module
+│   │   ├── adapters/          #   Supplier / location / mail / MFA / POS ports + stubs
+│   │   ├── jobs/              #   Background worker (daily alerts, forecasts, notices)
+│   │   └── drivers/           #   Module drivers
 │   └── tests/
 └── client/                    # React app
     └── src/
         ├── api/               #   Typed API client
+        ├── auth/              #   Staff session state
         ├── pages/staff/       #   Pharmacy operations views
         └── pages/public/      #   Customer portal views
 ```
@@ -187,7 +212,7 @@ The deployment matches DDS §3.3: one backend process, one SQLite database file,
 ## Getting started
 
 ### Prerequisites
-- **Node.js 24** (see `.nvmrc`; run `nvm use`) and npm 10+
+- **Node.js 24** (see `.nvmrc`; run `nvm use`) and npm 10+. The Test Plan requires Node.js 20 or later.
 - No database server is needed: SQLite runs from a local file.
 
 ### Install and run
@@ -206,22 +231,24 @@ The Vite dev server forwards `/api` requests to the backend.
 | Script | What it does |
 |---|---|
 | `npm run dev` | Start server and client together in watch mode |
-| `npm run typecheck` | Type-check every workspace (the "compiles" gate for module drivers) |
+| `npm run typecheck` | Type-check every workspace (also the "drivers compile" gate) |
 | `npm test` | Run all unit and integration tests |
-| `npm run test:coverage` | Tests with coverage report (target ≥ 70%, N9) |
+| `npm run test:coverage` | Tests with coverage; fails below 70% lines or statements (N9) |
 | `npm run build` | Typecheck + production build of the client |
 | `npm run db:migrate` / `npm run db:seed` | Apply schema migrations / load synthetic data |
-| `npm run drivers` | Run the module drivers (DDS §10) |
+| `npm run drivers` | Run the module drivers |
 | `npm run worker` | Run the daily background jobs once (expiry alerts, forecasts, notices) |
-| `npm run mfa:code -- <email>` | Print a seeded user's current one-time code (for `MFA_MODE=totp`) |
+| `npm run mfa:code -- <email>` | Print a seeded user's current authenticator code (`MFA_MODE=totp`; removed with the emailed-code change) |
 
 ### Signing in (staff)
 
-Staff sign in at **http://localhost:5173/staff/login** with email, password and a 6-digit one-time code (F1).
+> **Current build vs. design.** Today's build signs staff in with **email, password and a 6-digit authenticator code in one step**. Design v0.2 (UC-02, T01) changes this to two steps: **username and password**, then a **code emailed to the registered address** (`POST /auth/login` → `POST /auth/verify`). The instructions below describe the current build until that change lands (see [Roadmap](#roadmap)).
 
-| Seeded user | Role | Store |
+Staff sign in at **http://localhost:5173/staff/login**.
+
+| Seeded user | Role | Pharmacy |
 |---|---|---|
-| `admin@redhawk.test` | System Administrator | all stores |
+| `admin@redhawk.test` | System Administrator | all pharmacies |
 | `manager@redhawk.test` | Pharmacist / Manager | Montclair |
 | `tech@redhawk.test` | Technician | Montclair |
 | `tech.clifton@redhawk.test` | Technician | Clifton |
@@ -229,12 +256,11 @@ Staff sign in at **http://localhost:5173/staff/login** with email, password and 
 All seeded users share the dev-only password `ChangeMe!123`. All seed data is synthetic.
 
 **One-time codes** depend on `MFA_MODE`:
-- `dev` (default in development and tests): the code is always `123456`.
-- `totp` (default in production; `dev` is refused there): real authenticator codes (RFC 6238). Seeded users have fixed, public demo secrets, and `npm run mfa:code -- manager@redhawk.test` prints the current code. New accounts get a fresh secret, shown once to the System Administrator as a setup link for an authenticator app.
+- `dev` (the default in development and tests): the code is always `123456`.
+- `totp` (the default in production; `dev` is refused there): real authenticator codes (RFC 6238).
+  - Seeded users have fixed, public demo secrets. `npm run mfa:code -- manager@redhawk.test` prints the current code.
 
 Five consecutive failed sign-ins lock the account until a System Administrator unlocks it. Sessions last 8 hours.
-
-If your local database was seeded before Iteration 1, delete `server/data/` and run `npm run db:seed` again so the users get MFA secrets.
 
 ### Environment variables (server)
 
@@ -247,90 +273,125 @@ If your local database was seeded before Iteration 1, delete `server/data/` and 
 
 ## API conventions
 
-These conventions come from DDS §4. They apply to every endpoint under `/api/v1`.
+These conventions come from Design §4 and apply to every endpoint under `/api/v1`. The full endpoint list, with status, is in [`ARCHITECTURE.md`](ARCHITECTURE.md#api-surface).
 
 - **Envelope:** a success returns `{ "data": ..., "requestId": "..." }`, and an error returns `{ "error": { "code", "message", "details" }, "requestId": "..." }`.
-- **Error codes** (DDS §4.2):
+- **Error codes** (Design §4.2):
 
   | Code | HTTP | Meaning |
   |---|---|---|
   | `VALIDATION_ERROR` | 400 | Missing, malformed or out-of-range field |
-  | `UNAUTHENTICATED` | 401 | No valid staff session |
-  | `FORBIDDEN` | 403 | Role or store access denied |
+  | `UNAUTHENTICATED` | 401 | No valid staff session, or a failed sign-in check |
+  | `FORBIDDEN` | 403 | Role or pharmacy access denied |
   | `NOT_FOUND` | 404 | Resource absent or hidden |
-  | `CONFLICT` | 409 | Concurrent modification, duplicate or invalid state transition |
-  | `INSUFFICIENT_STOCK` | 409 | Sale exceeds sellable quantity |
+  | `CONFLICT` | 409 | Concurrent modification, duplicate, or invalid state transition |
+  | `INSUFFICIENT_STOCK` | 409 | Issue exceeds sellable calculated stock |
   | `EXPIRED_LOT` | 409 | Attempted sale of an expired lot |
-  | `DEPENDENCY_UNAVAILABLE` | 503 | POS, supplier, forecast or map service down |
+  | `DEPENDENCY_UNAVAILABLE` | 503 | POS, supplier, forecast or location service down |
   | `INTERNAL_ERROR` | 500 | Unexpected failure (generic message + correlation ID) |
   | `NOT_IMPLEMENTED` | 501 | *Skeleton only*: endpoint not yet built |
 
+- **Pharmacy scope:** a path that names a pharmacy must match the pharmacy in the verified session; otherwise the server returns `403` before any business logic runs. Modules never trust a pharmacy ID sent by the client.
 - **Identifiers:** opaque UUID strings. NDC is always a **string**, so leading zeros are preserved.
 - **Time:** timestamps are stored in UTC (ISO-8601). Expiration dates are calendar dates in the pharmacy's local timezone.
 - **Money:** integer **cents**, never floating point.
-- **Idempotency:** POS events, stock receipts and supplier dispatches carry an idempotency key or external event ID, so a replay never applies twice.
+- **Idempotency:** a replay of any of these returns the original result and creates no second document:
+  - a POS event ID
+  - a sync event ID
+  - a delivery-check `Idempotency-Key`
+  - a supplier dispatch
 - **Pagination:** default page size 25, maximum 100.
-
-The endpoint inventory is in DDS §8 and in [`ARCHITECTURE.md`](ARCHITECTURE.md#api-surface).
 
 ## Core invariants
 
-Every change must preserve these rules (DDS §4.1, §9.2). Each one has at least one test.
+These rules come from Design §4.1, §5 and §9.2. Each one gets at least one automated test.
 
-1. **No negative stock.** Lot quantity is never below 0.
-2. **Single writer.** Only the Stock Ledger (M04) changes `lots.qty_on_hand`.
-3. **Append-only ledger and audit.** A correction is a new compensating movement, never an edit or deletion.
-4. **Atomic audit.** A stock change and its audit event commit in one transaction. If the audit write fails, the stock change rolls back (fail closed).
-5. **Expired lots are never sellable**, and this is enforced inside the sale transaction, not just in the UI.
-6. **Exactly-once external events.** A replayed POS event or receipt key returns the original result.
-7. **Humans approve.** Only a Pharmacist/Manager can move an adjustment or purchase order to *Approved*. AI output can only *propose*.
-8. **Public privacy.** Customers never see exact quantities, never see Schedule II availability, and their location is never stored.
+1. **Stock is calculated, never stored.** On-hand units per pharmacy, product and lot = sum of GRN line quantities − sum of GIN line quantities.
+2. **Documents are immutable.** A GRN or GIN is never edited or deleted. A mistake is fixed by an approved correction GRN or GIN.
+3. **Invoices never change stock.** Purchase and sales invoices record charges only.
+4. **No negative stock.** An issue that would make calculated stock negative is rejected and creates no document.
+5. **Atomic audit.** Each change and its audit event commit in one transaction. If the audit write fails, the change rolls back.
+6. **Expired lots never sell.** A lot is unsellable from 00:00 pharmacy-local time on its expiration date. The sale transaction enforces this, not just the UI.
+7. **Exactly once.** A replayed POS event, sync event or delivery-check key returns the original result and creates no second document.
+8. **People decide.** Only a Pharmacist/Manager can:
+   - confirm kept quantities for an incorrect delivery
+   - approve count corrections and purchase orders, but never their own requests
+   - decide recommendations
 
-## Iteration roadmap
+   AI output only proposes, and the assistant refuses requests to change data.
+9. **Pharmacy isolation.** Staff never see or change another pharmacy's data.
+10. **Public privacy.** Customers never see exact quantities or Schedule II availability, and their location is never stored.
 
-The build follows the Test Plan's dependency-driven integration increments (Test Plan §3.2). Each iteration is one or more pull requests and must leave `main` green.
+> **Status:** today's code enforces rule 5 for catalog and staff-account changes, and rule 9 at the route level. The other rules arrive with their modules. The current schema (migration `001`) predates rules 1–4: it has `lots.qty_on_hand` and a `stock_movements` ledger, though no code writes to them. Migration `002` will replace them in Iteration 2.
 
-| Iteration | Increment | Modules | Delivers | Key tests |
-|---|---|---|---|---|
-| **0** ✅ | Skeleton | all (stubs) | Monorepo, SQLite schema, route stubs, module drivers, CI | build + smoke tests |
-| **1** ✅ | I1 Foundation | M01, M02, M13 audit writer | Login + MFA (TOTP), sessions, lockout, RBAC, staff accounts, product catalog, audit writer + audit log | T18, T21, T22, T25, T26 (T06 policy level; endpoint level with M05) |
-| **2** | I2 Inventory kernel | M03, M04, M05, M06 | Receiving, stock ledger + sales, adjustments, expiry blocking | T01–T04, T07, T08, T16, T27–T32, T63, T64 |
-| **3** | I3 Operations | M07, M08, M12, M13 reports | Suppliers, purchase orders, reorder suggestions, dashboard, reports | T09, T15, T19, T36–T38, T41, T48, T49 |
-| **4** | I4 Analytics & POS | M09, M14 | Baseline forecasts, POS adapter with replay safety | T05, T10, T11, T17, T40, T60, T66 |
-| **5** | I5 Customer services | M10, M11, M15 | Public search, nearest pharmacy, subscriptions | T12–T14, T20, T23, T43–T47 |
-| **6** | I6 AI interaction | M16 | Read-only chat with guardrails | T42 |
-| **7** | I7 Full system | all | End-to-end, NFRs, acceptance scenarios A1–A6 | T50–T62 |
+## Roadmap
 
-**Course milestones:** Nov 19 (final test plan and top-level code), Dec 2 (build freeze), Dec 3 (user manual draft), Dec 10 (demo and final submission).
+### Integration stages (Test Plan §2.3, bottom-up)
+
+| Stage | Modules | Status |
+|---|---|---|
+| I1 | M13, M09 | M13 audit writer ✅ (reports ⬜) · M09 ⬜ |
+| I2 | M01, M02, M12 | M01 🔄 · M02 ✅ · M12 ⬜ |
+| I3 | M04, M07 | ⬜ |
+| I4 | M03, M05, M06, M08, M10, M14 | ⬜ |
+| I5 | M11, M15, M16 | ⬜ (M16 optional) |
+| I6 | Full system: T17 performance and recovery, T18 acceptance | ⬜ |
+
+### Iterations
+
+| Iteration | Status | Delivered or planned |
+|---|---|---|
+| **0** | ✅ PR #4 | Monorepo, schema, route stubs, module drivers, CI |
+| **1** | ✅ PR #5 | M13 audit writer and audit log; M01 sign-in (authenticator code), sessions, lockout, roles, staff accounts; M02 catalog; staff sign-in, Products and Administration pages |
+| **2** | proposed | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permission table per Design §9.1; migration `002` (GRN/GIN, invoices, delivery checks, `lot_stock` view, offline tables); test names moved to Test Plan v1.0 IDs (T01, T02, T13) |
+| **3** | proposed | **I3:** M04 calculated stock, sales with first-expired-first-out allocation, GIN + sales invoice (T04); M07 orders, approval, dispatch, purchase invoices, receipt status from GRNs (T07) |
+| **4** | proposed | **I4 inventory:** M03 delivery inspection (T03); M05 count corrections (T05); M06 expiry alerts and disposals (T06); M14 POS and offline sync with the POS simulator (T14) |
+| **5** | proposed | **I4 and I1–I2 remainder:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12) |
+| **6** | proposed | **I5 and I6:** M11 nearby pharmacies (T11); M15 notices (T15); M13 reports (T13); M16 if kept in scope (T16); T17 and the T18 acceptance run |
+
+This order builds the T18 acceptance path first. Each module is still integration-tested against its stage dependencies.
+
+**Remaining course dates** (Test Plan §2.4):
+- Dec 2: individual test reports
+- Dec 3: User Manual draft
+- Dec 3–7: I6 system, volume, stress, performance, security and reliability tests, plus demo rehearsal
+- Dec 8–9: regression of accepted fixes and evidence packaging
+- **Dec 10: acceptance demonstration**
 
 ## Testing
 
-- **Unit tests** cover each module through its public exports, with mocked imports and a controllable clock for expiry and OTP boundaries.
+- **Test Plan v1.0** has one test document per module, **T01–T16**, plus **T17** (integrated performance and recovery) and **T18** (acceptance). Each has numbered cases (C1…Cn) with fixed fixtures: `tech.a` / `Tech!234`, pharmacies `PH-A` / `PH-B`, `PO-100` / `PI-100`, `EVT-100`, `ExampleMed`.
+  - Name tests after the case they implement, e.g. `it("T04 C4: selling 8 with stock 7 returns INSUFFICIENT_STOCK", …)`.
+- **Design examples D01–D20** (Design §10) are extra module-level checks.
+- **Unit tests** exercise each module through its exports, with a controllable clock for expiration dates and code lifetimes.
 - **Integration tests** call the real Express app against an in-memory SQLite database (`NODE_ENV=test`).
-- **Module drivers** (`server/src/drivers/`) call each kernel module's exports with representative inputs and print a structured result, as DDS §10.1 requires.
-- **Test case IDs:** name tests after Test Plan IDs, e.g. `it("T63: sells across lots first-expired-first-out", ...)`, so the traceability matrix (Test Plan §9) can be generated from test output.
-- **Coverage:** `npm run test:coverage`. CI fails if line or statement coverage falls below 70% in either workspace (N9).
-- **CI:** GitHub Actions runs typecheck and tests on every pull request.
+- **Module drivers** (`server/src/drivers/`) call each module's exports with representative inputs and print a structured result.
+- **Coverage:** `npm run test:coverage` fails if line or statement coverage falls below 70% in either workspace (N9).
+- **Old test IDs:** existing tests still use IDs from Test Plan draft 0.2 (for example T21 and T25). Iteration 2 renames them to Test Plan v1.0 cases.
 
 ## Development workflow
 
-1. Branch from `main` with a descriptive prefix: `feat/m04-stock-ledger`, `fix/…`, `test/…`, `documentation/…`. Don't use a `docs/` prefix: the existing `docs` branch blocks that namespace in git.
+1. Branch from `main` with a descriptive prefix: `feat/m04-documents`, `fix/…`, `test/…`, `documentation/…`. Don't use a `docs/` prefix: the existing `docs` branch blocks that namespace in git.
 2. Keep pull requests focused: one module or one workflow per PR when possible.
-3. Reference requirement, module and test IDs in the PR description (e.g. "Implements F5/M03; adds T01, T02, T27, T28").
-4. CI must pass before merging. **Every PR is reviewed manually before it merges to `main`**, and a peer reviews another member's section, as the course requires.
-5. Never commit real patient or customer data, secrets or `.env` files.
+3. Reference requirement, use-case, module and test IDs in the PR description, e.g. "Implements F5 / UC-01 / M03; adds T03 C1–C6".
+4. **CI runs only after a merge** (on push to `main`). Before opening a PR, run `npm run typecheck && npm run test:coverage && npm run build -w client` locally and state the result in the PR description.
+5. **Every PR is reviewed manually before it merges to `main`.** A peer reviews another member's section, as the course requires.
+6. Never commit real patient or customer data, secrets or `.env` files.
 
-## Open decisions
+## Design decisions
 
-These Test Plan §11.3 questions affect implementation. Record the team's decision here when each one is resolved.
+Decisions the documents settled, with the code that applies them. Open questions are listed in [`TODO.md`](TODO.md#design-questions-to-resolve).
 
-| # | Question | Status / default used in code |
-|---|---|---|
-| Q1 | Stack, hosting, test tools | ✅ **Resolved:** TypeScript, React, Express, SQLite, Vitest |
-| Q2 | Is a lot unsellable from the start or the end of its `expires_on` date? | Open. Skeleton default: unsellable **on** the expiry date |
-| Q3 | Low Stock definition; same as reorder point? | Open. Separate `low_stock_threshold` and `reorder_point` columns |
-| Q4 | May a manager approve their own adjustment? | Open. Skeleton default: **no** self-approval |
-| Q6 | Minimum acceptable map/directions for F21 | Open. Proposed: ranked list plus external directions link |
-| Q7 | Who views audit logs, through which endpoint? | Implemented as proposed (needs team sign-off): System Administrator via `GET /api/v1/audit` |
-| Q11 | Disposal dollar loss: unit cost or cash price? | Open. Schema stores both supplier unit cost and cash price |
-| Q12 | Integration order; where does the audit writer land? | ✅ M13 audit writer shipped in Iteration 1 |
+| Topic | Decision | Source | In code |
+|---|---|---|---|
+| Stack | TypeScript, React + Vite, Express, SQLite (better-sqlite3), Zod, Vitest | Design §2.3 | ✅ |
+| Stock model | Calculated from immutable GRN and GIN lines; invoices don't affect stock | SRS F3, F7; Design §5 | Iteration 2 |
+| Staff sign-in | Username + password, then an emailed one-time code | SRS UC-02; Design M01 | Iteration 2 |
+| Expiration | Unsellable from 00:00 pharmacy-local time on the expiration date | Design §4; T06 | ✅ `m06-expiration/service.ts` |
+| Low Stock | Positive and at or below the pharmacy's low-stock threshold; Out of Stock at 0 | Design §4 | ⬜ (M10) |
+| Self-approval | A manager can't approve their own correction | Design M05 | ⬜ (M05; the `ALLOW_SELF_APPROVAL = false` default is set) |
+| Receiving | Manual entry; barcode scanning out of scope | SRS §1.2 | ⬜ (M03) |
+| Map | Distance-sorted list required; embedded map deferred; directions links optional | SRS §1.2; Design §2.1 | ⬜ (M11) |
+| Assistant | Optional; read-only; refuses data changes and medical advice | Design M16 | ⬜ (M16) |
+| Integration | Bottom-up, stages I1–I6 | Test Plan §2.3 | — |
+| CI | Runs on push to `main` only | Team decision, Nov 28 | ✅ |

@@ -1,8 +1,10 @@
 # RedHawk Pharmacy: Architecture
 
-This document turns the Detailed Design Specification (DDS v0.1) into diagrams, applied to the chosen stack: **TypeScript · React · Express · SQLite**. Every diagram is Mermaid, which GitHub renders inline.
+This document turns the **Detailed Design Specification v0.2** (Nov 28, 2026; source `docs/latex/design.tex`) into Mermaid diagrams for the chosen stack: **TypeScript · React · Express · SQLite**. GitHub renders every diagram inline.
 
-M01–M16 identify application modules, F1–F25 identify functional requirements, D01–D20 identify design examples, and T01–T18 identify Test Plan records.
+M01–M16 identify modules, F1–F25 functional requirements, UC-01–UC-15 use cases, D01–D20 the design's prospective test cases, and T01–T18 the Test Plan v1.0 test documents (each with cases C1, C2, …).
+
+> **Design vs. code.** This document describes the target design. Where the code on `main` still differs, a **Status** note says so. The README roadmap tracks progress.
 
 **Contents**
 
@@ -15,147 +17,166 @@ M01–M16 identify application modules, F1–F25 identify functional requirement
 7. [State machines](#7-state-machines)
 8. [API surface](#api-surface)
 9. [Security and privacy boundaries](#9-security-and-privacy-boundaries)
-10. [Integration increments](#10-integration-increments)
+10. [Integration stages](#10-integration-stages)
 
 ---
 
 ## 1. System context
 
-Who uses the system and which external systems it talks to. Every external system sits behind an adapter and can be replaced by a stub in tests.
+Who uses the system and which external systems it talks to. Every external system sits behind an adapter port and is replaced by a deterministic stub in tests and in the demo.
 
 ```mermaid
 flowchart TB
-    pharm["Pharmacist / Manager"]
     tech["Pharmacy Technician"]
+    pharm["Pharmacist / Manager"]
     admin["System Administrator"]
     cust["Customer<br/>(guest or registered)"]
 
     sys(["RedHawk Pharmacy<br/>Inventory and Customer Information System"])
 
-    pos["POS system<br/>(simulator)"]
-    sup["Supplier ordering<br/>(stub adapter)"]
-    map["Map / geocoding<br/>(stub adapter)"]
-    mail["Mail / notifications<br/>(stub adapter)"]
-    mfa["MFA one-time codes<br/>email delivery"]
+    pos["POS system<br/>(simulator with offline queue)"]
+    sched["Daily scheduler<br/>(worker process)"]
+    sup["Supplier system<br/>(simulated adapter)"]
+    geo["Location resolver<br/>(ZIP to coordinates, stub)"]
+    mail["Email provider<br/>(stub outbox)"]
 
-    pharm -- "approve adjustments, orders,<br/>AI recommendations" --> sys
-    tech -- "receive stock, cycle counts" --> sys
-    admin -- "users, roles, stores, audit" --> sys
-    cust -- "search, availability, price,<br/>nearest pharmacy" --> sys
+    tech -- "inspect deliveries, physical counts,<br/>disposals and returns" --> sys
+    pharm -- "confirm kept quantities, approve corrections<br/>and orders, decide recommendations" --> sys
+    admin -- "staff accounts, roles, pharmacies" --> sys
+    cust -- "search, nearby pharmacies,<br/>back-in-stock requests" --> sys
+    pos -- "sale events, queued events<br/>after an outage" --> sys
+    sched -- "expiry alerts, reorder scan,<br/>forecasts, notices" --> sys
 
-    pos -- "signed sale events" --> sys
     sys -- "approved purchase orders" --> sup
-    sys -- "ZIP to coordinates" --> map
-    sys -- "back-in-stock notices, alerts" --> mail
-    sys -- "verify one-time code" --> mfa
+    sys -- "resolve a ZIP code" --> geo
+    sys -- "sign-in codes, email verification,<br/>back-in-stock notices" --> mail
 ```
 
 ## 2. Containers and deployment
 
-The semester prototype runs one backend process, one SQLite file and one worker (DDS §3.3). The React app is a single bundle with two route trees: staff and public.
+The semester prototype runs one backend process, one SQLite database and one worker process (Design §3.4). The React app is a single bundle with two route trees, staff and public. The POS simulator stands in for each pharmacy's checkout. It keeps a durable queue of sales made during an internet outage (UC-14, T14).
 
 ```mermaid
 flowchart TB
     subgraph browser["Browser"]
-        staffUI["RedHawk staff app<br/>React routes /staff/*"]
-        publicUI["RedHawk customer portal<br/>React routes /"]
+        staffUI["Staff app<br/>React routes /staff/*"]
+        publicUI["Customer portal<br/>React routes /"]
+    end
+
+    subgraph possim["POS simulator, one per pharmacy"]
+        checkout["Checkout client"]
+        queue[("Durable offline queue<br/>pending sales")]
     end
 
     subgraph server["Node.js process: server/"]
-        api["Express API<br/>/api/v1/*"]
-        mw["Middleware<br/>requestId, auth, RBAC, validation, errors"]
+        api["Express API<br/>/api/v1/*, Zod validation"]
+        gate["API access gate<br/>session, route permission, pharmacy scope"]
         mods["Application modules<br/>M01 to M16"]
-        adapters["Adapters<br/>POS, supplier, map, mail, MFA"]
+        adapters["Adapter ports<br/>supplier, location, email, POS signature"]
     end
 
     subgraph worker["Worker: server/src/jobs"]
-        jobs["Scheduled jobs<br/>daily expiry alerts, reorder scan,<br/>forecasts, notifications"]
+        jobs["Daily jobs<br/>expiry alerts, reorder scan,<br/>forecasts, notices"]
     end
 
-    db[("SQLite<br/>server/data/pharmacy.db")]
+    db[("SQLite<br/>inventory documents, LotStock view, audit")]
 
     staffUI -- "HTTPS JSON" --> api
-    publicUI -- "HTTPS JSON" --> api
-    api --> mw --> mods
+    publicUI -- "HTTPS JSON, public routes" --> api
+    checkout -- "online sale" --> api
+    checkout -- "save while offline" --> queue
+    queue -- "synchronize on reconnect" --> api
+    api --> gate --> mods
     mods --> db
     mods --> adapters
-    jobs -- "service identity" --> mods
+    jobs -- "service context" --> mods
 ```
 
-> **Why SQLite?** `better-sqlite3` gives synchronous, serializable transactions. That lets M04 check availability, post the issue and audit in one `db.transaction(...)` without any race, which covers T04 and T13. SQLite's single-writer model is fine at prototype scale. The repository layer keeps SQL in one place, so a later move to Postgres touches only that layer.
+> **Open question:** Design §3.1 and Figure 3.1 place the durable queue in the staff client, which UC-14 calls the "store application". `TODO.md` plans one simulated POS for the offline demo, and this diagram follows `TODO.md`. See `TODO.md` › Design questions.
+
+> **Why SQLite?** `better-sqlite3` transactions are synchronous, and `BEGIN IMMEDIATE` serializes writers. That lets M04 re-read LotStock and post a GIN in one transaction, so two sales can't both take the last unit (T04 C5, D04). The single-writer model is fine at prototype scale, and repositories keep SQL in one place.
 
 ## 3. Layered architecture and dependency rules
 
-Requests flow downward only. The UI never touches the database. Only the Stock Ledger writes stock quantities.
+Requests flow downward only. The API access gate validates the session and route permission once. It then passes an immutable **RequestContext** to the module, which scopes every pharmacy-owned query by the context's pharmacy ID. Command modules write audit events through an injected **Audit Port** inside the same transaction as the change (Design §3.2, §4.1).
 
 ```mermaid
 flowchart TB
-    ui["React UI<br/>client/src"]
+    ui["React UI and POS simulator"]
     http["HTTP layer<br/>routes.ts per module, Zod request schemas"]
-    guard["Cross-cutting middleware<br/>requestId, authenticate, requireRole and store scope, error envelope"]
+    gate["API access gate<br/>validate session, route permission, route pharmacy"]
+    ctx["RequestContext, immutable<br/>actor ID, actor type, role, pharmacy ID, correlation ID"]
     svc["Application services<br/>service.ts per module"]
-    ledger["M04 Stock Ledger<br/>stock calculated from GRNs and GINs"]
+    docs["Inventory documents<br/>M03 delivery GRN, M04 sale or issue GIN,<br/>M05 correction GRN or GIN through M04"]
     auditPort["Audit Port<br/>injected interface"]
-    audit["M13 Audit writer<br/>port implementation"]
-    repo["Data access<br/>better-sqlite3 prepared statements"]
+    audit["M13 audit writer<br/>implements the port"]
+    repo["Repositories<br/>queries filtered by the context pharmacy"]
     db[("SQLite")]
-    ports["Adapter ports<br/>POS, supplier, map, mail, MFA"]
+    ports["Adapter ports<br/>supplier, location, email, POS signature"]
 
     ui -->|"HTTP API contracts only"| http
-    http --> guard --> svc
-    svc -->|"sale, issue or approved correction"| ledger
+    http --> gate --> ctx --> svc
+    svc --> docs
     svc --> repo
+    docs --> repo
     svc --> auditPort --> audit
-    ledger --> repo
     audit --> repo
     repo --> db
     svc --> ports
 ```
 
+Public routes skip the gate and carry no staff context. Jobs, the POS adapter and synchronization use named **service contexts** that hold only the permissions they need.
+
 | Caller | May depend on | Must never |
 |---|---|---|
-| Staff UI / Customer UI | `/api/v1` HTTP contracts | Read the database or internal types beyond `shared/` |
-| Inventory, Ordering, Expiration (M03, M05, M06, M07) | Verified request context, catalog, their repositories, injected ports, and **M04 for issues and count corrections; M03 for delivery GRNs** | Call M01 or concrete M13; bypass document posting or audit |
-| Public Search (M10, M11) | Public product projection, availability classifier, store lookup | Return quantities or Schedule II availability |
-| Forecasting (M09) | Read-only sales history and inventory snapshots | Write stock or purchase orders |
-| AI chat (M16) | Read-only forecast/recommendation queries | Mutate anything; proposals become review requests |
+| Staff UI, customer portal, POS simulator | `/api/v1` contracts | Read the database |
+| API access gate | M01 session validation and role policy; the route-permission table | Call a business module before the checks pass |
+| Application modules | Verified RequestContext, own repositories, the module dependencies in §4, injected ports | Call M01; import the concrete M13; trust a pharmacy ID sent by the client |
+| Command modules (anything that changes data) | Audit Port inside the command transaction | Commit a change without its audit event |
+| Inventory changes | M03 for delivery GRNs; M04 for sale, disposal, return and correction documents | Store or update an on-hand balance; edit or delete a GRN or GIN |
+| Public search (M10, M11) | Public product projection, availability classifier, store lookup | Return quantities or Schedule II availability |
+| Forecasting (M09) | Read-only sales history | Write stock or purchase orders |
+| Assistant (M16) | Read-only M08 and M09 queries for the context pharmacy | Change data. A request to change data is refused, and no review request is created. |
 | Adapters | Published ports only | Write stock directly |
-| Jobs | Application-service commands under a service identity | Bypass audit |
+| Jobs | Application-service commands under a service context, audited | Bypass audit |
+
+> **Status:** today's code authenticates in `m01-identity/middleware.ts` and checks the store from the route parameter. Services call `assertAuthorized` themselves and import `AuditService` directly. Iteration 2 replaces this with the access gate, RequestContext and Audit Port.
 
 ## 4. Module map (M01–M16)
 
-The module map shows the planned calls among M01–M16. Each arrow points from caller to callee. For example, M05 and M14 will both call M04.
+These are the module calls from Design §6 and the Test Plan's call graph (`docs/latex/assets/module-dependencies.dot`). Each arrow points from caller to callee. Arrows into M13 go through the Audit Port. Groups show the Test Plan's bottom-up integration stages.
 
 ```mermaid
 flowchart LR
-
-    subgraph K0["Kernel K0"]
-        M01["M01 Identity and<br/>Authorization"]
-        M02["M02 Product Catalog"]
-        M03["M03 Receiving and<br/>Lot Registry"]
-        M04["M04 Stock Ledger<br/>and Sales"]
-        M05["M05 Adjustments and<br/>Cycle Counts"]
-        M06["M06 Expiration<br/>Management"]
-        M10["M10 Public Catalog<br/>and Availability"]
-        M13["M13 Audit and<br/>Reporting"]
-    end
-
-
-    subgraph K1["Operational K1"]
-        M07["M07 Suppliers and<br/>Purchase Orders"]
-        M12["M12 Dashboard<br/>and Alerts"]
-        M14["M14 POS Adapter"]
-    end
-
-    subgraph K2["Analytics K2"]
-        M08["M08 Reorder Rules<br/>and Suggestions"]
+    subgraph I1["I1"]
+        M13["M13 Reporting<br/>and Audit"]
         M09["M09 Sales History<br/>and Forecasting"]
     end
 
-    subgraph EXT["Extensions E1 / E2"]
+    subgraph I2["I2"]
+        M01["M01 Identity and<br/>Authorization"]
+        M02["M02 Product Catalog"]
+        M12["M12 Dashboard<br/>and Alerts"]
+    end
+
+    subgraph I3["I3"]
+        M04["M04 Inventory Documents<br/>and Sales"]
+        M07["M07 Suppliers and<br/>Purchase Orders"]
+    end
+
+    subgraph I4["I4"]
+        M03["M03 Stock Receiving<br/>and Lot Registry"]
+        M05["M05 Adjustments and<br/>Cycle Counts"]
+        M06["M06 Expiration<br/>Management"]
+        M08["M08 Reorder Rules, Suggestions<br/>and Inventory Warnings"]
+        M10["M10 Public Catalog<br/>and Availability"]
+        M14["M14 POS and Offline<br/>Synchronization Adapter"]
+    end
+
+    subgraph I5["I5"]
         M11["M11 Pharmacy<br/>Proximity"]
         M15["M15 Customer Accounts<br/>and Notices"]
-        M16["M16 AI Chat"]
+        M16["M16 AI Chat<br/>Interface"]
     end
 
     M03 --> M02
@@ -175,55 +196,64 @@ flowchart LR
     M16 -. "read-only" .-> M08
     M16 -. "read-only" .-> M09
     M01 & M02 & M03 & M04 & M05 & M07 & M08 & M12 & M14 --> M13
-
-    classDef kernel fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
-    classDef ops fill:#dcfce7,stroke:#15803d,color:#0f172a
-    classDef analytics fill:#fef9c3,stroke:#a16207,color:#0f172a
-    classDef ext fill:#f3e8ff,stroke:#7e22ce,color:#0f172a
-    class M01,M02,M03,M04,M05,M06,M10,M13 kernel
-    class M07,M12,M14 ops
-    class M08,M09 analytics
-    class M11,M15,M16 ext
 ```
 
-Each module lives in `server/src/modules/mNN-<name>/`. Route adapters will call the access gate before a protected service method. Service methods will receive the verified request context and will scope pharmacy-owned repository operations with its pharmacy ID. Cross-cutting behavior will enter modules through narrow injected ports rather than imports of concrete modules.
+### Module exports (Design §6)
+
+| Module | Exports | Imports |
+|---|---|---|
+| M01 | `beginSignIn(username, password) → Challenge`; `verifyCode(challengeId, otp) → Session`; `validateSession(token) → RequestContext`; `authorize(context, permission, pharmacy) → Decision` | User and role repositories, email (MFA) provider, Audit Port |
+| M02 | `createProduct(dto)`; `updateProduct(id, patch)`; `lookup(query)` | Product repository, Audit Port |
+| M03 | `inspectDelivery(purchaseOrderId, purchaseInvoiceId, entries, technicianId, idempotencyKey) → DeliveryCheckResult` | M02, M07, GRN and lot repositories, Audit Port |
+| M04 | `recordSale(storeId, eventId, lines) → SaleResult`; `createCorrectionNote(requestId, lotId, signedDifference, reason) → GRN or GIN`; `createGIN(source, lines, reason)`; `getLotStock(storeId, filters)` | M02, document, invoice, sales-event and lot repositories, Audit Port |
+| M05 | `requestAdjustment(lotId, countedQuantity, reason)`; `decideAdjustment(id, decision, managerId, expectedVersion)` | M04, adjustment repository, Audit Port |
+| M06 | `listExpiring(storeId, days)`; `isSellable(lot, date)`; `recommendFEFO(product, store)` | Lot repository, alerts, M04 |
+| M07 | `draftOrder(lines)`; `approveOrder(id, user)`; `sendOrder(id)`; `recordPurchaseInvoice(orderId, invoice)` | M02, order repository, Supplier Port, Audit Port |
+| M08 | `evaluateReorder(storeProductId)`; `evaluateInventoryActivity(storeProductId, window)`; `reviewSuggestion(id, decision, qty)` | M04 stock and document history, M07, M09, Audit Port |
+| M09 | `forecast(storeProductId, horizon) → ForecastResult` | Sales-event and product read repositories |
+| M10 | `searchProducts(query, storeFilter) → PublicSearchResult` | Products, read-only inventory, store products |
+| M11 | `nearby(productId, locationOrZip) → PharmacyList` | M10 public availability, store catalog |
+| M12 | `getDashboard(storeId)`; `runDailyAlerts(storeId, date)` | Dashboard read repository, alert repository, Audit Port |
+| M13 | `AuditPort.record(event)`; `exportReport(context, type, period) → File` | Audit repository, read-only report repositories |
+| M14 | `ingestSale(externalId, lines)`; `queueOffline(event)`; `synchronize(eventId, payload, expectedVersion) → SyncResult` | M04, central event repository, Audit Port |
+| M15 | `subscribe(customer, product, store)`; `sendBackInStock()` | M10, mail adapter |
+| M16 | `answer(question, context) → Answer` | M08, M09 (read-only) |
+
+Each module lives in `server/src/modules/mNN-<name>/`. The folders keep their Iteration 0 names; for example, `m04-stock-ledger` holds M04 Inventory Documents and Sales, and `m14-pos-adapter` holds M14 POS and Offline Synchronization.
 
 | File | Contents |
 |---|---|
-| `service.ts` | Exported functions and classes with the DDS signatures, e.g. `applySale(storeId, productId, qty, eventId)` |
+| `service.ts` | The module's exports with the Design §6 signatures |
 | `routes.ts` | Express router for the module's `/api/v1` endpoints, with Zod request schemas |
-| `*.test.ts` (in `server/tests/`) | Unit and integration tests named after Test Plan IDs |
-| `drivers/mNN.driver.ts` | DDS §10 module driver: calls exports with mocked imports and prints a structured result |
+| `server/tests/*.test.ts` | Tests named after Test Plan cases, e.g. `T04 C4` |
+| `server/src/drivers/mNN.driver.ts` | Module driver: calls an export with a mocked context and prints a structured result |
 
 ## 5. Data model
 
-This model implements DDS §5 directly. Money is stored as integer cents and timestamps as ISO-8601 UTC strings. `expires_on` is a store-local calendar date (`YYYY-MM-DD`).
+The data model implements Design §5:
+- **Stock is never stored.** The `LotStock` view calculates on-hand units per pharmacy, product and lot as the sum of GRN line quantities minus the sum of GIN line quantities.
+- **Documents can't be changed.** GRNs, GINs and their lines are immutable.
+- **Invoices don't move stock.** Purchase and sales invoices record charges only.
+- **Formats:** money is integer cents; timestamps are ISO-8601 UTC; `expires_on` is a pharmacy-local calendar date (`YYYY-MM-DD`).
+
+Tables whose `id` is marked "not in Design 5" aren't in Design §5. The implementation needs them: sessions and sign-in challenges (M01), supplier prices (F12), and idempotency keys (M03 replay, T03 C6).
+
+> **Status:** migration `001_initial.sql` predates this model. It still has `lots.qty_on_hand` and a `stock_movements` ledger, though no code writes to them. Migration `002` will replace them with the tables below.
+
+### 5.1 Pharmacies, identity, catalog and customers
 
 ```mermaid
 erDiagram
+    STORE ||--o{ ROLE_ASSIGNMENT : scopes
+    USER ||--o{ ROLE_ASSIGNMENT : holds
+    USER ||--o{ SESSION : "signs in with"
+    USER ||--o{ SIGN_IN_CHALLENGE : receives
     STORE ||--o{ STORE_PRODUCT : lists
     PRODUCT ||--o{ STORE_PRODUCT : "is listed as"
-    STORE_PRODUCT ||--o{ LOT : "stocked in"
-    SUPPLIER ||--o{ LOT : supplies
-    LOT ||--o{ DOCUMENT_LINE : "received or issued"
-    DOCUMENT ||--|{ DOCUMENT_LINE : contains
-    LOT ||--o{ ADJUSTMENT_REQUEST : "corrected by"
-    STORE ||--o{ PURCHASE_ORDER : places
-    SUPPLIER ||--o{ PURCHASE_ORDER : receives
-    PURCHASE_ORDER ||--|{ PURCHASE_ORDER_LINE : contains
-    PRODUCT ||--o{ PURCHASE_ORDER_LINE : "ordered as"
     SUPPLIER ||--o{ SUPPLIER_PRODUCT : prices
-    PRODUCT ||--o{ SUPPLIER_PRODUCT : "priced by"
-    STORE ||--o{ SALES_EVENT : records
-    PRODUCT ||--o{ SALES_EVENT : "sold as"
-    STORE_PRODUCT ||--o{ FORECAST : "forecast for"
-    STORE_PRODUCT ||--o{ RECOMMENDATION : "advised for"
-    USER ||--o{ ROLE_ASSIGNMENT : holds
-    STORE ||--o{ ROLE_ASSIGNMENT : scopes
-    USER ||--o{ SESSION : "signs in with"
-    STORE ||--o{ ALERT : raises
-    CUSTOMER ||--o{ SUBSCRIPTION : creates
-    STORE_PRODUCT ||--o{ SUBSCRIPTION : "watched by"
+    PRODUCT ||--o{ SUPPLIER_PRODUCT : "is priced by"
+    CUSTOMER ||--o{ SUBSCRIPTION : requests
+    STORE_PRODUCT ||--o{ SUBSCRIPTION : "is watched by"
 
     STORE {
         string id PK
@@ -237,23 +267,31 @@ erDiagram
     }
     USER {
         string id PK
-        string email UK
+        string username UK
+        string email
         string password_hash
-        string mfa_secret
         int mfa_enabled
         string status "ACTIVE LOCKED DISABLED"
     }
     ROLE_ASSIGNMENT {
         string id PK
         string user_id FK
-        string store_id FK "null means all stores"
+        string store_id FK "null for System Administrator"
         string role "PHARMACIST_MANAGER TECHNICIAN SYSTEM_ADMIN"
     }
     SESSION {
-        string id PK
+        string id PK "not in Design 5"
         string user_id FK
+        string store_id FK "session pharmacy"
         string token_hash UK
         string expires_at
+    }
+    SIGN_IN_CHALLENGE {
+        string id PK "not in Design 5"
+        string user_id FK
+        string code_hash
+        string expires_at
+        int attempts
     }
     PRODUCT {
         string id PK
@@ -261,9 +299,9 @@ erDiagram
         string brand_name
         string generic_name
         string strength
-        string dosage_form
+        string form
         string category
-        string schedule_class "NONE II III IV V"
+        string schedule_class "NONE I II III IV V"
         int active
     }
     STORE_PRODUCT {
@@ -278,48 +316,60 @@ erDiagram
     SUPPLIER {
         string id PK
         string name
-        string contact_email
-        string contact_phone
+        string contact
         int lead_days
         int minimum_order_cents
-        int active
     }
     SUPPLIER_PRODUCT {
-        string id PK
+        string id PK "not in Design 5"
         string supplier_id FK
         string product_id FK
         int unit_cost_cents
     }
-    LOT {
+    CUSTOMER {
         string id PK
+        string email UK
+        string password_hash
+        string verified_at
+        string status
+    }
+    SUBSCRIPTION {
+        string id PK
+        string customer_id FK
         string store_product_id FK
-        string supplier_id FK
-        string lot_number
-        string expires_on "store-local date"
-        string status "ACTIVE QUARANTINED DEPLETED EXPIRED"
-        int version "optimistic concurrency"
+        string status "one active per customer, product, pharmacy"
     }
-    DOCUMENT_LINE {
-        string id PK
-        string document_id FK
-        string lot_id FK
-        int quantity
-    }
-    ADJUSTMENT_REQUEST {
-        string id PK
-        string lot_id FK
-        int requested_delta
-        string reason_code
-        string status "PENDING APPROVED REJECTED"
-        int expected_version
-        string requested_by
-        string reviewed_by
-    }
+```
+
+### 5.2 Inventory documents
+
+```mermaid
+erDiagram
+    PURCHASE_ORDER ||--|{ PURCHASE_ORDER_LINE : contains
+    PURCHASE_ORDER ||--o{ PURCHASE_INVOICE : "is billed by"
+    PURCHASE_INVOICE ||--|{ PURCHASE_INVOICE_LINE : contains
+    PURCHASE_ORDER ||--o{ DELIVERY_CHECK : "is inspected in"
+    DELIVERY_CHECK ||--|{ DELIVERY_CHECK_LINE : records
+    DELIVERY_CHECK |o--o| GRN : produces
+    PURCHASE_INVOICE |o--o{ GRN : "is received by"
+    GRN ||--|{ GRN_LINE : contains
+    LOT ||--o{ GRN_LINE : "is received in"
+    GIN ||--|{ GIN_LINE : contains
+    LOT ||--o{ GIN_LINE : "is issued in"
+    SALES_EVENT ||--|{ SALES_EVENT_LINE : contains
+    SALES_EVENT ||--o| SALES_INVOICE : "is invoiced as"
+    SALES_INVOICE ||--|{ SALES_INVOICE_LINE : contains
+    SALES_INVOICE ||--o| GIN : "is issued by"
+    LOT ||--o{ ADJUSTMENT_REQUEST : "is counted in"
+    ADJUSTMENT_REQUEST |o--o| GRN : "corrects up with"
+    ADJUSTMENT_REQUEST |o--o| GIN : "corrects down with"
+    LOT ||..o| LOT_STOCK : "is calculated as"
+
     PURCHASE_ORDER {
         string id PK
         string store_id FK
         string supplier_id FK
-        string status
+        string status "receipt status derived from linked GRNs"
         string created_by
         string approved_by
         string created_at
@@ -330,32 +380,203 @@ erDiagram
         string product_id FK
         int qty
         int unit_price_cents
-        int received_qty
+    }
+    PURCHASE_INVOICE {
+        string id PK
+        string number "unique per supplier"
+        string supplier_id FK
+        string purchase_order_id FK
+        string invoice_date
+        string currency
+        int subtotal_cents
+        int tax_cents
+        int total_cents
+    }
+    PURCHASE_INVOICE_LINE {
+        string id PK
+        string purchase_invoice_id FK
+        string product_id FK
+        int quantity
+        int unit_price_cents
+        int tax_cents
+        int line_total_cents
+    }
+    DELIVERY_CHECK {
+        string id PK
+        string purchase_order_id FK
+        string purchase_invoice_id FK
+        string store_id FK
+        string result "CORRECT INCORRECT"
+        string checked_by
+        string checked_at
+        string confirmed_by
+        string confirmed_at
+        string explanation
+    }
+    DELIVERY_CHECK_LINE {
+        string id PK
+        string delivery_check_id FK
+        string product_id FK
+        string lot_number
+        string expiration_date
+        int physical_quantity
+        string discrepancy_type "EXTRA MISSING EXPIRED QUANTITY"
+        int kept_quantity
+    }
+    GRN {
+        string id PK
+        string number
+        string store_id FK
+        string purchase_order_id FK "delivery only"
+        string purchase_invoice_id FK "delivery only"
+        string adjustment_request_id FK "correction only"
+        string source "DELIVERY CORRECTION"
+        string created_by
+        string created_at
+    }
+    GRN_LINE {
+        string id PK
+        string grn_id FK
+        string product_id FK
+        string lot_id FK
+        string expiration_date
+        int quantity "positive"
+    }
+    GIN {
+        string id PK
+        string number
+        string store_id FK
+        string sales_invoice_id FK "sale only"
+        string adjustment_request_id FK "correction only"
+        string source "SALE DISPOSAL SUPPLIER_RETURN CORRECTION"
+        string reason
+        string created_by
+        string created_at
+    }
+    GIN_LINE {
+        string id PK
+        string gin_id FK
+        string product_id FK
+        string lot_id FK
+        int quantity "positive"
+    }
+    LOT {
+        string id PK
+        string store_product_id FK
+        string supplier_id FK
+        string lot_number
+        string expires_on "pharmacy-local date"
+        string status "ACTIVE QUARANTINED DEPLETED EXPIRED"
+        int version
+    }
+    LOT_STOCK {
+        string store_id "SQL view"
+        string product_id
+        string lot_id
+        int on_hand "sum GRN lines minus sum GIN lines"
     }
     SALES_EVENT {
         string id PK
         string external_event_id UK "replay safety"
         string store_id FK
-        string product_id FK
-        int qty
         string sold_at
+        string status
+    }
+    SALES_EVENT_LINE {
+        string id PK
+        string sales_event_id FK
+        string product_id FK
+        int quantity
+        int unit_price_cents
+        int tax_cents
+    }
+    SALES_INVOICE {
+        string id PK
+        string number
+        string customer_id FK "optional"
+        string store_id FK
+        string sales_event_id FK "unique"
+        string invoice_date
+        string currency
+        int subtotal_cents
+        int tax_cents
+        int total_cents
+    }
+    SALES_INVOICE_LINE {
+        string id PK
+        string sales_invoice_id FK
+        string product_id FK
+        int quantity
+        int unit_price_cents
+        int tax_cents
+        int line_total_cents
+    }
+    ADJUSTMENT_REQUEST {
+        string id PK
+        string lot_id FK
+        int calculated_quantity
+        int counted_quantity
+        string reason_code
+        string explanation
+        string status "PENDING APPROVED REJECTED"
+        string requested_by
+        string reviewed_by "must differ from requested_by"
+        string resulting_grn_id FK
+        string resulting_gin_id FK
+    }
+```
+
+The `LotStock` view (planned for migration `002`):
+
+```sql
+CREATE VIEW lot_stock AS
+SELECT store_id, product_id, lot_id, SUM(quantity) AS on_hand
+FROM (
+  SELECT g.store_id, l.product_id, l.lot_id, l.quantity
+  FROM grn_lines l JOIN grns g ON g.id = l.grn_id
+  UNION ALL
+  SELECT g.store_id, l.product_id, l.lot_id, -l.quantity
+  FROM gin_lines l JOIN gins g ON g.id = l.gin_id
+)
+GROUP BY store_id, product_id, lot_id;
+```
+
+### 5.3 Analytics, alerts, audit and synchronization
+
+```mermaid
+erDiagram
+    STORE_PRODUCT ||--o{ FORECAST : "is forecast by"
+    STORE_PRODUCT ||--o{ RECOMMENDATION : "is advised by"
+    OFFLINE_TRANSACTION ||--o| SYNCHRONIZATION_CONFLICT : "may raise"
+
+    STORE_PRODUCT {
+        string id PK
     }
     FORECAST {
         string id PK
         string store_product_id FK
         int horizon_days "7 30 90"
         float predicted_units
-        string model_version
         string generated_at
+        string model_version
+        string quality
     }
     RECOMMENDATION {
         string id PK
         string store_product_id FK
-        string kind "REORDER EXPIRY_RISK UNUSUAL_ACTIVITY"
         int suggested_qty
         string reason
         string status "PROPOSED ACCEPTED EDITED REJECTED"
         string reviewer_id
+    }
+    ALERT {
+        string id PK
+        string store_id FK
+        string alert_type
+        string resource_id
+        string severity
+        string created_at
+        string viewed_at
     }
     AUDIT_EVENT {
         string id PK
@@ -368,105 +589,153 @@ erDiagram
         string after_json
         string at
     }
-    ALERT {
+    OFFLINE_TRANSACTION {
         string id PK
         string store_id FK
-        string alert_type
-        string resource_id
-        string severity
-        string alert_date "unique per day"
+        string event_id UK
+        string event_type
+        string payload
+        int expected_version
+        string created_at
+        string synchronization_status
     }
-    CUSTOMER {
+    SYNCHRONIZATION_CONFLICT {
         string id PK
-        string email UK
-        string password_hash
-    }
-    SUBSCRIPTION {
-        string id PK
-        string customer_id FK
-        string store_product_id FK
-        string status "ACTIVE NOTIFIED UNSUBSCRIBED"
+        string offline_transaction_id FK
+        int server_version
+        string conflict_code
+        string detected_at
+        string resolved_at
     }
     IDEMPOTENCY_KEY {
-        string scope PK
+        string scope PK "not in Design 5"
         string key PK
         string request_hash
         string response_json
     }
 ```
 
-**Constraints the database enforces** (DDS §5.2):
-- Check calculated lot availability before committing an issue, `CHECK (qty > 0)` on order lines and sales, `CHECK (cash_price_cents >= 0)`, `CHECK (horizon_days IN (7, 30, 90))`.
-- `UNIQUE (store_product_id, lot_number, supplier_id)` on `lot`. `UNIQUE (external_event_id)` on `sales_event`.
-- `UNIQUE (store_id, alert_type, resource_id, alert_date)` on `alert`, so the daily job is idempotent (T12).
-- Audit entries are append-only. A manager corrects an erroneous GRN line with a reason and before/after audit in one transaction. The stock view sums GRN quantities minus GIN quantities per store, product and lot. A later delivery creates a second GRN linked to the same invoice.
-- `AUDIT_EVENT` points to its target by `(entity_type, entity_id)` rather than a foreign key, so it isn't coupled to every table.
-- `SESSION`, `SUPPLIER_PRODUCT` and `IDEMPOTENCY_KEY` aren't listed in DDS §5. They support M01 sessions, F12 supplier prices, and idempotent receipts (T03).
+**Constraints** (Design §5.3):
+- **Quantities:** GRN and GIN line quantities are positive whole numbers. Calculated LotStock never goes negative; an issue that would make it negative is rejected and creates no document.
+- **Other ranges:** purchase-order quantities are positive; cash price is nonnegative; forecast horizon is 7, 30 or 90.
+- `(store_product_id, lot_number, supplier_id)` is unique for a lot.
+- **GRN references:**
+  - A delivery GRN references its delivery check, purchase order and purchase invoice, and never contains an already-expired product.
+  - A correction GRN references its approved adjustment request.
+- **GIN references:**
+  - A sale GIN references exactly one sales invoice.
+  - Correction, disposal and supplier-return GINs record their source and reason.
+- Invoices and their lines are never part of `LotStock`.
+- Schedule class is validated when a product is saved, never inferred from free text.
+- `SALES_EVENT.external_event_id` is unique, so a replayed POS event can't post twice.
+- Audit events are append-only and point to their target by `(entity_type, entity_id)`.
 
 ## 6. Key workflows
 
-### UC-01 Inspect a delivery (Test Plan T03)
+### UC-01 Receive stock: inspect a delivery (F5, T03)
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor T as Technician
     actor P as Pharmacist / Manager
-    participant R as M03 Receiving
-    participant O as M07 Orders
-    T->>R: Submit counted items for an order and invoice
-    R->>O: Read order and linked invoice for the technician's pharmacy
-    alt Delivery matches
-        R->>R: Generate GRN for the inspected quantities
-    else Discrepancy
-        R-->>P: Show discrepancy and physical entries
-        P->>R: Confirm quantities kept and give explanation
-        R->>R: Generate GRN for confirmed quantities kept
+    participant M03 as M03 Receiving
+    participant M07 as M07 Orders
+    participant DB as SQLite
+
+    T->>M03: inspectDelivery(order, invoice, entries, idempotency key)
+    M03->>DB: has this key been used?
+    alt same key and same payload
+        DB-->>M03: stored result
+        M03-->>T: original result, no second GRN (T03 C6)
+    else new request
+        M03->>M07: load the order, linked invoice and prior GRNs for the session pharmacy
+        M03->>M03: compare each NDC, lot, expiration date and count
+        alt every entry matches
+            Note over M03,DB: one transaction
+            M03->>DB: delivery check CORRECT, GRN and lines, lots, audit
+            M03-->>T: CORRECT and GRN number (T03 C1)
+        else extra, missing, expired or confirmed quantity difference
+            M03->>DB: delivery check INCORRECT with named discrepancies, audit
+            M03-->>T: INCORRECT and the discrepancies (T03 C2 to C5)
+            P->>M03: confirm kept quantities and enter an explanation
+            Note over M03,DB: one transaction
+            M03->>DB: GRN for kept, ordered, unexpired quantities, audit
+            M03-->>P: GRN number
+        end
     end
-    R-->>T: Return delivery result
+    Note over M07,DB: The order's receipt status is derived from the total of its linked GRNs (T07 C4, C5)
 ```
 
-### UC-05 POS sale, the atomic first-expired-first-out allocation (F6, F10, T04)
+### UC-02 Staff sign-in (F1, T01)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Staff member
+    participant UI as Sign-in page
+    participant M01 as M01 Identity
+    participant Mail as Email adapter
+
+    S->>UI: username and password
+    UI->>M01: POST /auth/login
+    alt username and password don't match
+        M01-->>UI: 401 before any code is sent (T01 C2)
+    else pair matches
+        M01->>Mail: send a one-time code to the registered email
+        M01-->>UI: challenge ID
+        UI->>S: show the code field only after the send succeeds
+        S->>UI: one-time code
+        UI->>M01: POST /auth/verify with challenge ID and code
+        alt code wrong or expired
+            M01-->>UI: 401 and no session (T01 C3)
+        else code valid
+            M01-->>UI: session scoped to the user's pharmacy (T01 C1)
+        end
+    end
+    Note over UI,M01: Later requests pass the access gate, which builds the RequestContext. Another pharmacy's data returns 403 (T01 C4, D18).
+```
+
+> **Status:** the code on `main` signs in with email, password and an authenticator-app (TOTP) code in a single request. Iteration 2 replaces it with this flow.
+
+### UC-05 POS sale with first-expired-first-out allocation (F6, F10, T04)
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant POS as POS simulator
-    participant M14 as M14 POS Adapter
-    participant M04 as M04 Stock Ledger
+    participant M14 as M14 POS adapter
+    participant M04 as M04 Documents and Sales
     participant Audit as Audit Port
     participant DB as SQLite
 
-    POS->>M14: sale event (externalId, lines, signature)
+    POS->>M14: sale event with external ID, lines and signature
     M14->>M14: verify signature and schema
-    alt bad signature or payload
-        M14-->>POS: rejected and logged (T14)
+    alt bad signature or malformed event
+        M14-->>POS: rejected and logged (D17)
     else valid
-        M14->>M04: applySale(storeId, productId, qty, externalId)
-        Note over M04,DB: BEGIN IMMEDIATE TRANSACTION
-        M04->>DB: sales_event with externalId exists?
+        M14->>M04: recordSale(storeId, eventId, lines)
+        Note over M04,DB: BEGIN IMMEDIATE, one transaction
+        M04->>DB: is this event ID already recorded?
         alt replayed event
-            DB-->>M04: previous result
-            M04-->>M14: original result, no second decrement (T04)
+            M04-->>M14: original result, no second GIN (T04 C6, T14 C1)
         else new event
-            M04->>DB: select ACTIVE lots with qty > 0 and expires_on after store-local today, ordered by expires_on then id
-            alt sellable total below qty
+            M04->>DB: for each line, read LotStock of unexpired lots, earliest expiration first
+            alt any line cannot be fulfilled
                 M04->>DB: ROLLBACK
-                M04-->>M14: INSUFFICIENT_STOCK or EXPIRED_LOT (T04)
-            else enough stock
-                loop each lot until qty is covered
-                    M04->>DB: insert GIN line for allocated lot
-                end
-                M04->>DB: insert sales_event
-                M04->>Audit: record(SALE)
+                M04-->>M14: INSUFFICIENT_STOCK or EXPIRED_LOT naming the product (T04 C4, T06 C5)
+            else every line can be fulfilled
+                M04->>DB: sales event, sales invoice and lines, SALE GIN and lines
+                M04->>Audit: record SALE with invoice and GIN references
                 M04->>DB: COMMIT
-                M04-->>M14: sale result (T04)
+                M04-->>M14: invoice and GIN references (T04 C2, C3)
             end
         end
-        M14-->>POS: acknowledgment
+        M14-->>POS: acknowledgement
     end
 ```
 
-### UC-06 Manual correction with manager approval (F6, F8, T05)
+### UC-06 Physical count and stock correction (F6, F8, T05)
 
 ```mermaid
 sequenceDiagram
@@ -474,36 +743,79 @@ sequenceDiagram
     actor Tech as Technician
     actor Mgr as Pharmacist / Manager
     participant M05 as M05 Adjustments
-    participant M04 as M04 Stock Ledger
+    participant M04 as M04 Documents and Sales
     participant DB as SQLite
 
-    Tech->>M05: requestAdjustment(lot, delta, reason) or cycle count
-    M05->>DB: insert adjustment_request PENDING, expected_version = lot.version
-    M05-->>Tech: pending request, stock unchanged
-
-    Mgr->>M05: approveAdjustment(id, decision)
-    M05->>M05: require PHARMACIST_MANAGER for this store
-    M05->>M05: reject self-approval (Q4 default)
-    alt request not PENDING
-        M05-->>Mgr: CONFLICT, already reviewed (T05)
-    else lot.version changed since request
-        M05-->>Mgr: CONFLICT, recount required
-    else APPROVE
-        M05->>M04: createCorrectionNote(requestId, lot, signed difference, reason) in approval transaction
-        M04-->>M05: ok, or INSUFFICIENT_STOCK if the result would go negative
-        M05->>DB: status APPROVED, reviewed_by
-    else REJECT
-        M05->>DB: status REJECTED, stock unchanged
+    Tech->>M05: requestAdjustment(lot, counted quantity, reason)
+    M05->>M04: calculated LotStock for the lot
+    alt count equals calculated stock
+        M05-->>Tech: count recorded, no request and no document (T05 C2)
+    else count differs
+        M05->>DB: PENDING request with calculated and counted quantities
+        M05-->>Tech: pending, stock unchanged
+        Mgr->>M05: decideAdjustment(id, decision, expected version)
+        alt self-approval, already decided or stale version
+            M05-->>Mgr: FORBIDDEN or CONFLICT, nothing created
+        else REJECT
+            M05->>DB: REJECTED and audit, stock unchanged
+        else APPROVE
+            Note over M05,DB: one transaction
+            M05->>M04: createCorrectionNote(request, lot, counted minus calculated, reason)
+            M04->>DB: correction GRN if the count is higher, correction GIN if lower
+            M05->>DB: APPROVED, document reference and audit
+            M05-->>Mgr: new calculated stock (T05 C1, C3)
+        end
     end
-    M05-->>Mgr: final status
 ```
 
-### UC-08 Reorder suggestion and forecast review (F13, F16, F17, F18, T08)
+### UC-07 Expiration and stock removal (F9, F10, F11, T06)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Job as Worker job
+    participant Job as Daily scheduler
+    participant M06 as M06 Expiration
+    actor Staff as Technician or Manager
+    participant M04 as M04 Documents and Sales
+
+    Job->>M06: classify lots for the pharmacy-local date
+    M06->>M06: expired, or expiring within 30, 60 or 90 days
+    M06->>M06: upsert one alert per lot, threshold and run date (T06 C4)
+    Staff->>M06: remove a lot quantity as DISPOSAL or SUPPLIER_RETURN, with a reason
+    M06->>M04: createGIN(source, lines, reason)
+    alt quantity above calculated lot stock
+        M04-->>Staff: rejected with the available quantity, no GIN
+    else quantity available
+        M04-->>Staff: GIN number, lost value recorded with the audit event
+    end
+```
+
+Daily classification. A lot is unsellable from 00:00 pharmacy-local time on its expiration date (Design §4, T06 C2):
+
+```mermaid
+flowchart LR
+    start(["Worker, once per pharmacy-local day"]) --> scan["Lots with LotStock on_hand above 0"]
+    scan --> calc["daysLeft = expires_on minus local today"]
+    calc --> b{"daysLeft"}
+    b -- "0 or less" --> e["EXPIRED, unsellable"]
+    b -- "1 to 30" --> w30["WITHIN_30"]
+    b -- "31 to 60" --> w60["WITHIN_60"]
+    b -- "61 to 90" --> w90["WITHIN_90"]
+    b -- "over 90" --> skip["no alert"]
+    e --> up["Upsert alert, unique per pharmacy, lot, threshold and date"]
+    w30 --> up
+    w60 --> up
+    w90 --> up
+```
+
+> Design Appendix B.2 marks a lot EXPIRED only when `days_left < 0`, which conflicts with this rule and with T06 C2. The code follows §4 and T06 (`server/src/modules/m06-expiration/service.ts`). See `TODO.md`.
+
+### UC-08 and UC-09 Reorder, forecasts and purchase orders (F12–F18, T07, T08, T09)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Job as Daily scheduler
     participant M08 as M08 Reorder
     participant M09 as M09 Forecasting
     participant M07 as M07 Purchase Orders
@@ -512,29 +824,28 @@ sequenceDiagram
 
     Job->>M08: evaluateReorder(storeProductId)
     M08->>M09: forecast(storeProductId, 30)
-    alt forecast service unavailable
-        M09-->>M08: DEPENDENCY_UNAVAILABLE
-        M08->>M08: fall back to reorder_point threshold (T08)
-    else forecast ok
-        M09-->>M08: predicted units + model version
+    alt insufficient sales history or forecast unavailable
+        M09-->>M08: labeled rule-based estimate (T09 C5)
+    else enough history
+        M09-->>M08: forecast units and model version
     end
-    M08->>M08: suggested qty = max(0, target - sellable qty)
-    M08-->>Job: Recommendation PROPOSED with reason
-    Note over M08: AI output never writes stock or orders (F18)
+    M08->>M08: calculated stock at or below reorder point? suggest target minus stock (T08 C1 to C3)
+    M08-->>Mgr: one active suggestion with its supporting values (T08 C4)
+    Note over M08: AI output never writes stock or sends orders (F18)
 
     Mgr->>M08: reviewSuggestion(id, ACCEPT, EDIT or REJECT, qty)
     alt ACCEPT or EDIT
         M08->>M07: draftOrder(lines)
-        M07-->>Mgr: purchase order DRAFT
         Mgr->>M07: approveOrder(id)
-        M07->>Sup: sendOrder(id), only when APPROVED
-        Sup-->>M07: SENT, or retry on failure (T07)
+        M07->>Sup: sendOrder(id), only when APPROVED (T07 C1, C2)
+        Sup-->>M07: SENT, or a retry-safe failure
     else REJECT
-        M08-->>Mgr: recorded, nothing ordered
+        M08-->>Mgr: decision recorded, no draft (T08 C5)
     end
+    Note over M07: Receipt status comes from linked GRNs. A supplier cancellation closes an undelivered remainder without a GRN.
 ```
 
-### UC-10 and UC-11 Public search and nearest pharmacy (F19 to F22, T10, T11)
+### UC-10 and UC-11 Public search and nearby pharmacies (F19–F23, T10, T11)
 
 ```mermaid
 sequenceDiagram
@@ -542,57 +853,85 @@ sequenceDiagram
     actor C as Customer
     participant M10 as M10 Public Catalog
     participant M11 as M11 Proximity
-    participant Map as Map adapter
+    participant Geo as Location resolver
 
-    C->>M10: GET /public/search?q=brand, generic or NDC
-    M10->>M10: normalize query, exclude inactive listings
-    loop each matching product and store
+    C->>M10: GET /public/search?q= brand, generic name or NDC
+    M10->>M10: active products only (T10 C4)
+    loop each matching product and pharmacy
         alt schedule_class is II
-            M10->>M10: availability = "Contact pharmacy for availability"
+            M10->>M10: hide availability, show the contact-pharmacy message (T10 C5)
         else other products
-            M10->>M10: sellable qty from unexpired ACTIVE lots
-            M10->>M10: classify as In Stock, Low Stock or Out of Stock
+            M10->>M10: sellable = unexpired LotStock on_hand
+            M10->>M10: 0 is Out of Stock, at or below threshold is Low Stock, above is In Stock
         end
     end
-    M10-->>C: name, availability, cash price, insurance note, generic alternatives. No quantities.
+    M10-->>C: availability, cash price, insurance note, generic alternatives, no quantities (T10 C2)
 
-    C->>M11: GET /public/nearby?productId and ZIP or consented lat/lng
-    M11->>Map: resolve ZIP to coordinates (in memory only)
-    M11->>M11: filter stores In Stock, sort by distance, stable tie order
-    M11-->>C: Ranked pharmacies. The system will discard the origin.
+    C->>M11: GET /public/nearby with product and ZIP, or consented coordinates
+    alt origin cannot be resolved
+        M11-->>C: location error, no list (T11 C3, C4)
+    else origin resolved
+        M11->>Geo: ZIP to coordinates, in memory only
+        M11->>M11: pharmacies with the product in stock, nearest first
+        M11-->>C: ranked pharmacies, then the origin is discarded (T11 C5)
+    end
 ```
 
-### Daily expiration job (F9, F10, T06, T12)
+### UC-14 Synchronize after an outage (Reliability, T14)
 
 ```mermaid
-flowchart LR
-    start(["Worker: daily at store-local 00:05"]) --> scan["Select lots with qty > 0"]
-    scan --> calc["daysLeft = expires_on minus store-local today"]
-    calc --> b{"daysLeft"}
-    b -- "less than 0" --> e["EXPIRED: set lot status EXPIRED"]
-    b -- "0 to 30" --> w30["EXPIRING_30"]
-    b -- "31 to 60" --> w60["EXPIRING_60"]
-    b -- "61 to 90" --> w90["EXPIRING_90"]
-    b -- "over 90" --> skip["no alert"]
-    e --> up["Upsert alert, unique per store, type, lot and date"]
-    w30 --> up
-    w60 --> up
-    w90 --> up
-    up --> notify["Notify that store's Pharmacist/Manager and Technician"]
+sequenceDiagram
+    autonumber
+    participant POS as POS simulator
+    participant Q as Durable local queue
+    participant M14 as M14 Synchronization
+    participant M04 as M04 Documents and Sales
+
+    Note over POS,Q: Internet outage
+    POS->>Q: save the sale with a stable event ID, shown as pending
+    Note over POS,Q: The queue survives a restart (T14 C2)
+    Note over POS,M14: Connection restored
+    loop each pending event, in creation order
+        Q->>M14: POST /sync/events with event ID and payload
+        alt event ID already applied
+            M14-->>Q: prior result, no second effect (T14 C4)
+        else event cannot be applied
+            M14-->>Q: explicit conflict, no invoice or GIN (T14 C5)
+            Q->>POS: keep the event visible for staff action
+        else new event
+            M14->>M04: recordSale(storeId, eventId, lines)
+            M04-->>M14: invoice and GIN references
+            M14-->>Q: acknowledgement
+            Q->>Q: remove the event only after the acknowledgement (T14 C3)
+        end
+    end
 ```
 
 ## 7. State machines
 
-These diagrams implement DDS §7.1. A transition that isn't drawn is rejected with `CONFLICT`.
+These implement Design Table 7.2.1, plus delivery-check and offline-transaction states from Design §5. A transition that isn't drawn is rejected with `CONFLICT`.
+
+### Delivery check
+
+```mermaid
+stateDiagram-v2
+    [*] --> CORRECT: every entry matches the order and invoice
+    [*] --> INCORRECT: extra, missing, expired or confirmed quantity difference
+    CORRECT --> [*]: GRN generated at once
+    INCORRECT --> CONFIRMED: manager confirms kept quantities and explanation
+    CONFIRMED --> [*]: GRN generated for the kept quantities
+```
+
+Design §5 records the result as `CORRECT` or `INCORRECT`. `CONFIRMED` corresponds to `confirmed_by` and `confirmed_at` being set.
 
 ### Adjustment request
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING: technician or manager submits
-    PENDING --> APPROVED: manager approves, M04 applies the delta once
+    [*] --> PENDING: count differs from calculated stock
+    PENDING --> APPROVED: another user with the manager role approves
     PENDING --> REJECTED: manager rejects, stock unchanged
-    APPROVED --> [*]
+    APPROVED --> [*]: one correction GRN or GIN created
     REJECTED --> [*]
 ```
 
@@ -600,25 +939,27 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT: created manually or from an accepted recommendation
-    DRAFT --> APPROVED: Pharmacist / Manager only
+    [*] --> DRAFT: reorder point reached or recommendation accepted
+    DRAFT --> APPROVED: Pharmacist / Manager approves
     DRAFT --> CANCELED
-    APPROVED --> SENT: supplier adapter confirms, retry safe
-    SENT --> PARTIALLY_RECEIVED: delivery short, discrepancy flagged
-    SENT --> RECEIVED: delivery complete
-    PARTIALLY_RECEIVED --> RECEIVED: remainder delivered
+    APPROVED --> SENT: supplier adapter accepts, retry safe
+    SENT --> PARTIALLY_RECEIVED: linked GRN total below the ordered quantity
+    SENT --> RECEIVED: linked GRN total reaches the ordered quantity
+    PARTIALLY_RECEIVED --> RECEIVED: a later GRN completes the order
     CANCELED --> [*]
     RECEIVED --> [*]
 ```
+
+Two UC-08 outcomes have no state in Design Table 7.2.1: a rejected draft, and a remainder the supplier cancels. See `TODO.md`.
 
 ### Recommendation (AI advisory output)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PROPOSED: M08 or M09 generates, with reason
-    PROPOSED --> ACCEPTED: pharmacist accepts, draft order created
-    PROPOSED --> EDITED: pharmacist changes qty, draft order created
-    PROPOSED --> REJECTED: pharmacist rejects
+    [*] --> PROPOSED: M08 generates it with supporting values
+    PROPOSED --> ACCEPTED: manager accepts, draft order created
+    PROPOSED --> EDITED: manager changes the quantity, draft order created
+    PROPOSED --> REJECTED: manager rejects, no draft
     ACCEPTED --> [*]
     EDITED --> [*]
     REJECTED --> [*]
@@ -632,66 +973,88 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ACTIVE: received with future expiry
-    [*] --> QUARANTINED: received already expired or flagged
-    ACTIVE --> DEPLETED: qty reaches 0
-    ACTIVE --> EXPIRED: daily job or sale-time check
+    [*] --> ACTIVE: first GRN line for the lot
     ACTIVE --> QUARANTINED: recall or discrepancy
     QUARANTINED --> ACTIVE: authorized review
-    DEPLETED --> ACTIVE: stock added to the same lot
-    EXPIRED --> [*]: disposed or returned
+    ACTIVE --> DEPLETED: LotStock reaches 0
+    DEPLETED --> ACTIVE: a later GRN adds stock
+    ACTIVE --> EXPIRED: midnight local time on the expiration date
+    EXPIRED --> [*]: remaining stock disposed of or returned with a GIN
     note right of EXPIRED
-        Never sellable. M04 also re-checks
-        expires_on inside every sale.
+        Never sellable. M04 re-checks the
+        expiration date inside every sale.
     end note
+```
+
+With calculated stock, `DEPLETED` and `EXPIRED` can be derived from `LotStock` and the date. Only `QUARANTINED` needs to be stored.
+
+### Offline transaction
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: saved locally during an outage
+    PENDING --> SYNCHRONIZED: server applies it once and acknowledges
+    PENDING --> CONFLICT: server cannot apply it
+    SYNCHRONIZED --> [*]
+    CONFLICT --> [*]: staff resolve it
 ```
 
 ## API surface
 
-All paths are prefixed with `/api/v1` (DDS §8). Responses use the `{ data, requestId }` / `{ error, requestId }` envelope. ✅ marks endpoints that are implemented; the rest return `501 NOT_IMPLEMENTED` until their iteration.
+All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ error, requestId }` envelope.
+- **Pharmacy scope:** a path with a pharmacy ID must match the pharmacy in the verified session, unless the role is system-wide (Design §8).
+- **Source:** "§8" means the endpoint is in Design Table 8.1. "Proposed" means a use case or test needs the endpoint, but §8 doesn't list it yet.
+- **Status:**
+  - ✅ implemented
+  - 🔄 implemented, but changes to match the design
+  - ⬜ not built yet (any existing route returns `501 NOT_IMPLEMENTED`)
 
-| Method | Path | Owner | Auth | Notes |
-|---|---|---|---|---|
-| GET | `/health` | core | public | Liveness + DB check |
-| POST | `/auth/login` | M01 | public | Verify username and password and send an email code. Return the challenge ID. |
-| POST | `/auth/verify` | M01 | public | Verify the emailed code for the challenge and issue the staff session |
-| POST | `/auth/logout` | M01 | staff | ✅ Revokes the session |
-| GET | `/auth/me` | M01 | staff | ✅ Current actor + role assignments |
-| GET | `/stores` | M01 | staff | ✅ Caller's stores (all stores for admins) |
-| GET | `/admin/users` | M01 | admin | ✅ List staff accounts |
-| POST | `/admin/users` | M01 | admin | Create staff account and assign role and pharmacy |
-| POST | `/admin/users/:id/unlock` | M01 | admin | ✅ Unlock a locked account |
-| GET | `/products` | M02 | staff | ✅ Search brand/generic/NDC, `includeInactive`, cursor pagination |
-| GET | `/products/:id` | M02 | staff | ✅ One product, including inactive |
-| POST | `/products` | M02 | manager | ✅ Create product (duplicate NDC → 409) |
-| PATCH | `/products/:id` | M02 | manager | ✅ Update, deactivate (`active: false`) or reactivate |
-| POST | `/stores/:storeId/receipts` | M03 | tech/manager | `Idempotency-Key` header |
-| GET | `/stores/:storeId/inventory` | M04 | tech/manager | Per-lot stock, filters |
-| POST | `/stores/:storeId/sales-events` | M14 | POS service | Signed, idempotent by external ID |
-| POST | `/adjustments` | M05 | tech/manager | Creates PENDING |
-| POST | `/adjustments/:id/approve` | M05 | manager | `{ decision, expectedVersion }` |
-| POST | `/stores/:storeId/cycle-counts` | M05 | tech/manager | Flags differences |
-| GET | `/stores/:storeId/expiring?days=30` | M06 | tech/manager | days ∈ {30, 60, 90} |
-| POST | `/stores/:storeId/disposals` | M06 | tech/manager | Records dollar loss |
-| GET/POST | `/suppliers` | M07 | manager | Supplier records |
-| POST | `/orders` | M07 | tech/manager | Creates DRAFT |
-| POST | `/orders/:id/approve` | M07 | manager | |
-| POST | `/orders/:id/send` | M07 | manager | Only from APPROVED |
-| POST | `/orders/:id/receipts` | M07 | tech/manager | Partial or full delivery |
-| GET | `/forecast/:storeProductId?days=30` | M09 | staff | Advisory only |
-| GET | `/stores/:storeId/recommendations` | M08 | staff | |
-| POST | `/recommendations/:id/review` | M08 | manager | accept / edit / reject |
-| GET | `/stores/:storeId/dashboard` | M12 | staff | Low stock, expiring, pending orders, AI alerts |
-| GET | `/stores/:storeId/reports?type=&from=&to=` | M13 | manager | CSV export |
-| GET | `/audit` | M13 | admin | ✅ Newest first; filter by store, entity, date (Q7 proposal) |
-| GET | `/public/search?q=` | M10 | public | No quantities, Schedule II masked |
-| GET | `/public/nearby?productId=&zip=` | M11 | public | Location never stored |
-| POST | `/public/customers` | M15 | public | Optional registration |
-| POST | `/public/subscriptions` | M15 | customer | Back-in-stock notice |
-| DELETE | `/public/subscriptions/:id` | M15 | customer | Unsubscribe |
-| POST | `/chat` | M16 | staff | Read-only answers |
+| Method | Path | Owner | Caller | Source | Status and notes |
+|---|---|---|---|---|---|
+| GET | `/health` | core | public | proposed | ✅ |
+| POST | `/auth/login` | M01 | public | §8 | 🔄 Today: email + password + code in one request. Design: username + password, then an emailed code; returns a challenge ID |
+| POST | `/auth/verify` | M01 | public | §8 | ⬜ Challenge ID + emailed code → session |
+| POST | `/auth/logout` | M01 | staff | proposed | ✅ |
+| GET | `/auth/me` | M01 | staff | proposed | ✅ |
+| GET | `/stores` | M01 | staff | proposed | ✅ |
+| GET | `/admin/users` | M01 | admin | proposed | ✅ |
+| POST | `/admin/users` | M01 | admin | proposed (UC-03) | 🔄 Will take username and email, and stop returning an authenticator setup link |
+| POST | `/admin/users/:id/unlock` | M01 | admin | proposed | ✅ Lockout isn't in the design (see `TODO.md`) |
+| GET | `/products` | M02 | staff | §8 | ✅ |
+| GET | `/products/:id` | M02 | staff | proposed | ✅ |
+| POST | `/products` | M02 | manager | proposed (UC-04) | ✅ |
+| PATCH | `/products/:id` | M02 | manager | proposed (UC-04) | ✅ |
+| PATCH | `/stores/:id/products/:productId` | M02, M08 | manager | proposed (UC-04) | ⬜ Cash price, reorder point, low-stock threshold |
+| GET, POST | `/suppliers` | M07 | manager | proposed (UC-04) | ⬜ |
+| POST | `/stores/:id/delivery-checks` | M03 | technician | §8 | ⬜ `Idempotency-Key` header. Today's stub path: `/stores/:storeId/receipts` |
+| POST | `/stores/:id/delivery-checks/:checkId/confirm` | M03 | manager | proposed (UC-01) | ⬜ Kept quantities + explanation for an incorrect delivery |
+| GET | `/stores/:id/inventory` | M04 | staff | §8 | ⬜ Per-lot LotStock with filters |
+| POST | `/stores/:id/sales-events` | M14 | POS service | §8 | ⬜ Signed; idempotent by external event ID |
+| POST | `/sync/events` | M14 | POS / store application | §8 | ⬜ Event ID, type, payload, expected version |
+| POST | `/adjustments` | M05 | staff | §8 | ⬜ §8 says "lot, delta, reason"; M05 and T05 use a counted quantity (see `TODO.md`). Today's stubs also include `/stores/:storeId/cycle-counts` |
+| POST | `/adjustments/:id/approve` | M05 | manager | §8 | ⬜ `{ decision, expectedVersion }` |
+| POST | `/stores/:id/inventory-issues` | M06, M04 | staff | §8 | ⬜ Disposal or supplier return → GIN. Today's stub path: `/stores/:storeId/disposals` |
+| GET | `/stores/:id/expiring?days=30` | M06 | staff | §8 | ⬜ days ∈ {30, 60, 90} |
+| POST | `/orders` | M07 | manager | §8 | ⬜ Creates DRAFT |
+| POST | `/orders/:id/approve` | M07 | manager | §8 | ⬜ |
+| POST | `/orders/:id/send` | M07 | manager | proposed (T07) | ⬜ Only from APPROVED; retry-safe |
+| POST | `/orders/:id/purchase-invoices` | M07 | staff | §8 | ⬜ Invoice header and lines |
+| POST | `/orders/:id/cancel-remainder` | M07 | manager | proposed (UC-08) | ⬜ Supplier cancels an undelivered remainder |
+| GET | `/forecast/:storeProductId?days=30` | M09 | manager | §8 | ⬜ days ∈ {7, 30, 90} |
+| GET | `/stores/:id/recommendations` | M08 | manager | proposed | ⬜ |
+| POST | `/recommendations/:id/review` | M08 | manager | §8 | ⬜ accept / edit / reject |
+| GET | `/stores/:id/dashboard` | M12 | staff | §8 | ⬜ |
+| GET | `/stores/:id/reports?type=&from=&to=` | M13 | staff | §8 | ⬜ CSV, formula-like cells escaped |
+| GET | `/audit` | M13 | admin | proposed (SRS Table 2.1.1) | ✅ |
+| GET | `/public/search?q=` | M10 | public | §8 | ⬜ No quantities; Schedule II masked |
+| GET | `/public/nearby` | M11 | public | §8 | ⬜ Product + ZIP or consented coordinates; origin never stored |
+| POST | `/customers/register` | M15 | public | §8 | ⬜ Today's stub path: `/public/customers` |
+| POST | `/customers/verify` | M15 | public | proposed (UC-12, T15) | ⬜ Email verification code |
+| POST | `/subscriptions` | M15 | verified customer | §8 | ⬜ Today's stub path: `/public/subscriptions` |
+| DELETE | `/subscriptions/:id` | M15 | verified customer | proposed (T15 C5, D20) | ⬜ |
+| POST | `/assistant/questions` | M16 | manager | §8 | ⬜ Optional (E2). Today's stub path: `/chat` |
 
-Rows not listed in DDS §8 (logout, me, stores, admin users, unlock, product by id, cycle counts, disposals, suppliers, send, order receipts, recommendations list, audit, customer endpoints, chat) are proposed additions. Each one is needed by a requirement the DDS assigns to the owning module.
+Stubs that the design no longer needs, such as `/orders/:id/receipts` (receipt status now comes from GRNs), will be removed when their modules are implemented.
 
 ## 9. Security and privacy boundaries
 
@@ -699,51 +1062,55 @@ Rows not listed in DDS §8 (logout, me, stores, admin users, unlock, product by 
 flowchart LR
     subgraph public["Public zone: no session"]
         c["Customer portal"]
-        ps["/public/* routes"]
+        ps["/public/*, /customers/*"]
     end
-    subgraph staff["Staff zone: session + MFA"]
+    subgraph staff["Staff zone: password + emailed code"]
         s["Staff app"]
-        sr["/stores/:storeId/*, /orders, /adjustments, ..."]
-        rbac{"requireRole + store scope"}
+        sr["Pharmacy routes"]
+        gate{"Access gate<br/>session, permission,<br/>pharmacy scope"}
     end
     subgraph core["Trusted core"]
-        svc["Services"]
-        led["M04 inventory command<br/>one transaction"]
+        svc["Services with RequestContext"]
+        docs["Inventory documents<br/>one transaction"]
         audit["Audit Port<br/>M13 implementation"]
         db[("SQLite")]
     end
-    pos["POS"] -- "HMAC-signed events" --> sr
+    pos["POS simulator"] -- "HMAC-signed events" --> sr
 
-    c --> ps -- "projection: no qty,<br/>Schedule II masked,<br/>location in memory only" --> svc
-    s --> sr --> rbac -- "allowed" --> svc
-    rbac -- "denied: 401 / 403" --> s
-    svc --> led --> db
-    led --> audit --> db
+    c --> ps -- "projection: no quantities,<br/>Schedule II masked,<br/>location in memory only" --> svc
+    s --> sr --> gate -- "allowed" --> svc
+    gate -- "denied: 401 or 403" --> s
+    svc --> docs --> db
+    docs --> audit --> db
 ```
 
-**Permission matrix** (DDS §9.1). The server enforces it on every request.
+**Permission matrix** (Design Table 9.1.1). Every "own" cell is limited to the pharmacy in the authenticated session.
 
 | Operation | Technician | Pharmacist / Manager | System Admin | Customer |
 |---|---|---|---|---|
-| Receive stock | ✅ | ✅ | as assigned | ❌ |
-| Approve adjustments | ❌ | ✅ | ❌ by default | ❌ |
-| Approve purchase orders | ❌ | ✅ | ❌ by default | ❌ |
-| View detailed lots | ✅ | ✅ | as assigned | ❌ |
+| Inspect a delivery and enter physical quantities | ✅ own | ❌ | ❌ | ❌ |
+| Confirm kept quantities for an incorrect delivery | ❌ | ✅ own | ❌ | ❌ |
+| Approve adjustments | ❌ | ✅ own | ❌ | ❌ |
+| Approve purchase orders | ❌ | ✅ own | ❌ | ❌ |
+| View detailed lots | ✅ own | ✅ own | ❌ | ❌ |
 | Public search | ✅ | ✅ | ✅ | ✅ |
-| Manage users / stores | ❌ | ❌ | ✅ | ❌ |
-| Review forecasts | read | decide | as assigned | ❌ |
+| Manage users and stores | ❌ | ❌ | ✅ | ❌ |
+| Review forecasts and recommendations | ❌ | ✅ own | ❌ | ❌ |
+
+> **Status:** `server/src/modules/m01-identity/rbac.ts` still follows the earlier matrix: Technicians can read forecasts, and Managers inherit `RECEIVE_STOCK`. It will be aligned in Iteration 2.
 
 **Implementation notes**
-- Passwords are hashed with `scrypt` (Node `crypto`) and a per-user salt. M01 will send a one-time code to the registered email address.
-- Session tokens are random. Only their hash is stored.
-- The DDS §4.2 error envelope returns no stack traces. `INTERNAL_ERROR` carries the correlation `requestId`.
-- Request logs drop `lat`, `lng` and `zip` query parameters (F21, T11).
-- CSV exports escape cells that start with `=`, `+`, `-` or `@` (T13).
-- Encryption at rest (N4) is out of scope for the SQLite prototype. It's documented as a gap with options: SQLCipher or an encrypted volume.
+- **Passwords:** hashed with `scrypt` (Node `crypto`) and a per-user salt.
+- **Sign-in codes:** emailed one-time codes; the challenge stores only a hash of the code. The code lifetime and attempt limit are open questions (`TODO.md`).
+- **Sessions:** tokens are random, and only their hash is stored.
+- **Errors:** the error envelope never returns stack traces. `INTERNAL_ERROR` carries the correlation `requestId`.
+- **Logs:** request logs drop `lat`, `lng` and `zip` (F21, T11 C5).
+- **CSV exports:** cells that start with `=`, `+`, `-` or `@` are escaped (T13 C5).
+- **Encryption at rest:** out of scope for the SQLite prototype, and documented as a gap. Options are SQLCipher or an encrypted volume.
 
-## 10. Integration increments
+## 10. Integration stages
 
-Drivers will exercise M13 and M09 independently in I1. In I2–I5 the team will integrate one caller at a time in the order shown in Test Plan §2.3. I6 will exercise the complete system.
+The Test Plan (§2.3) uses bottom-up incremental integration. In I1, drivers exercise M13 and M09 alone. In I2–I5 the team adds one unit-tested caller at a time, in this order. I6 tests the complete system (T17 performance and recovery, T18 acceptance).
 
 ```mermaid
 flowchart TB
@@ -755,6 +1122,6 @@ flowchart TB
     I6["I6<br/>Full-system testing"]
 
     I1 --> I2 --> I3 --> I4 --> I5 --> I6
-
-    style I2 fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
 ```
+
+Implementation status and the proposed build order are in the [README roadmap](README.md#roadmap).
