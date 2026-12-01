@@ -1,14 +1,12 @@
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
-import { useAuth } from "../auth/AuthContext";
+import { ROLE_LABELS, useAuth } from "../auth/AuthContext";
 import { Brand } from "../components/Brand";
 import { HealthBadge } from "../components/HealthBadge";
 import { canSee, staffScreens } from "../routes";
 
-const ROLE_LABELS = { PHARMACIST_MANAGER: "Pharmacist / Manager", TECHNICIAN: "Technician", SYSTEM_ADMIN: "System Administrator" };
-
 /**
  * Pharmacy operations shell (M01, F1). Requires a signed-in staff user; shows
- * only the screens the user's roles can use. Every screen is one click from
+ * only the screens the user's role can use. Every screen is one click from
  * the side nav (N6: ≤ 3 clicks). The server enforces access regardless.
  */
 export function StaffLayout() {
@@ -35,7 +33,6 @@ export function StaffLayout() {
     return <Navigate to={visible[0].path} replace />;
   }
 
-  const roleSummary = [...new Set(actor.roles.map((r) => ROLE_LABELS[r.role]))].join(", ");
 
   return (
     <>
@@ -48,7 +45,7 @@ export function StaffLayout() {
           <div className="rh-user">
             <HealthBadge />
             <span>
-              <strong>{actor.displayName}</strong> <span className="rh-user__role">{roleSummary}</span>
+              <strong>{actor.displayName}</strong> <span className="rh-user__role">{ROLE_LABELS[actor.role]}</span>
             </span>
             <button type="button" className="rh-button rh-button--inverse" onClick={() => void logout()}>
               Sign out
