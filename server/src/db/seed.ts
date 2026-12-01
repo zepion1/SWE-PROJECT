@@ -96,6 +96,14 @@ export function seedDemoData(db: Db, clock: Clock = systemClock): void {
     );
     supplier.run("sup-acme", "Acme Pharma Distribution", "orders@acme.example", "555-0100", 2, 10000);
     supplier.run("sup-north", "Northeast Medical Supply", "po@northeast.example", "555-0200", 5, 25000);
+    // F12 supplier prices: unit cost = 40% (Acme) or 42% (Northeast) of the cash price.
+    const price = db.prepare(
+      "INSERT OR IGNORE INTO supplier_products (id, supplier_id, product_id, unit_cost_cents) VALUES (?, ?, ?, ?)",
+    );
+    for (const [productId, cents] of Object.entries(CASH_PRICE_CENTS)) {
+      price.run(`spr-acme-${productId}`, "sup-acme", productId, seedUnitCost(cents));
+      price.run(`spr-north-${productId}`, "sup-north", productId, Math.round(cents * 0.42));
+    }
 
     const listing = db.prepare(
       `INSERT OR IGNORE INTO store_products (id, store_id, product_id, cash_price_cents, reorder_point, low_stock_threshold)
@@ -154,6 +162,11 @@ export function seedDemoData(db: Db, clock: Clock = systemClock): void {
   insert();
 }
 
+/** Seed purchase price: 40% of the cash price. */
+function seedUnitCost(cashPriceCents: number): number {
+  return Math.round(cashPriceCents * 0.4);
+}
+
 /** One received delivery: purchase order -> purchase invoice -> CORRECT delivery check -> DELIVERY GRN. */
 function seedDelivery(db: Db, d: SeedDelivery, n: number, now: Date, today: string): void {
   const at = new Date(now.getTime() - d.daysAgo * 86_400_000).toISOString();
@@ -161,8 +174,11 @@ function seedDelivery(db: Db, d: SeedDelivery, n: number, now: Date, today: stri
   const piId = `pi-seed-${d.key}`;
   const checkId = `dc-seed-${d.key}`;
   const grnId = `grn-seed-${d.key}`;
-  const unitCost = (productId: string) => Math.round((CASH_PRICE_CENTS[productId] ?? 0) * 0.4);
+  const unitCost = (productId: string) => seedUnitCost(CASH_PRICE_CENTS[productId] ?? 0);
   const subtotal = d.lines.reduce((sum, l) => sum + l.quantity * unitCost(l.productId), 0);
+  // The order and invoice have one line per product; the delivery check and GRN one per lot.
+  const perProduct = new Map<string, number>();
+  for (const l of d.lines) perProduct.set(l.productId, (perProduct.get(l.productId) ?? 0) + l.quantity);
 
   db.prepare(
     `INSERT OR IGNORE INTO purchase_orders
@@ -184,19 +200,22 @@ function seedDelivery(db: Db, d: SeedDelivery, n: number, now: Date, today: stri
      VALUES (?, ?, ?, 'DELIVERY', ?, ?, ?, ?, ?)`,
   ).run(grnId, `GRN-SEED-${n}`, d.storeId, poId, piId, checkId, d.technicianId, at);
 
-  const ndcOf = db.prepare("SELECT ndc FROM products WHERE id = ?");
-  d.lines.forEach((l, i) => {
-    const expiresOn = addDays(today, l.expiresInDays);
-    const cost = unitCost(l.productId);
-    const ndc = (ndcOf.get(l.productId) as { ndc: string }).ndc;
+  [...perProduct].forEach(([productId, quantity], i) => {
+    const cost = unitCost(productId);
     db.prepare(
       `INSERT OR IGNORE INTO purchase_order_lines (id, order_id, product_id, qty, unit_price_cents) VALUES (?, ?, ?, ?, ?)`,
-    ).run(`${poId}-${i + 1}`, poId, l.productId, l.quantity, cost);
+    ).run(`${poId}-${i + 1}`, poId, productId, quantity, cost);
     db.prepare(
       `INSERT OR IGNORE INTO purchase_invoice_lines
          (id, purchase_invoice_id, product_id, quantity, unit_price_cents, tax_cents, line_total_cents)
        VALUES (?, ?, ?, ?, ?, 0, ?)`,
-    ).run(`${piId}-${i + 1}`, piId, l.productId, l.quantity, cost, l.quantity * cost);
+    ).run(`${piId}-${i + 1}`, piId, productId, quantity, cost, quantity * cost);
+  });
+
+  const ndcOf = db.prepare("SELECT ndc FROM products WHERE id = ?");
+  d.lines.forEach((l, i) => {
+    const expiresOn = addDays(today, l.expiresInDays);
+    const ndc = (ndcOf.get(l.productId) as { ndc: string }).ndc;
     db.prepare(
       `INSERT OR IGNORE INTO delivery_check_lines
          (id, delivery_check_id, ndc, product_id, lot_number, expiration_date, physical_quantity)

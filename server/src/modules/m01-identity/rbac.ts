@@ -19,7 +19,8 @@ export const PERMISSIONS = [
   "VIEW_PRODUCTS",
   "MANAGE_PRODUCTS",
   "MANAGE_SUPPLIERS",
-  // Purchase orders (UC-08)
+  // Purchase orders (UC-08; technicians read them to inspect deliveries, UC-01)
+  "VIEW_ORDERS",
   "DRAFT_ORDER",
   "APPROVE_ORDER",
   "SEND_ORDER",
@@ -40,9 +41,10 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-/** Operations both pharmacy roles perform (UC-06, UC-07, UC-13). */
+/** Operations both pharmacy roles perform (UC-01 step 1, UC-06, UC-07, UC-13). */
 const PHARMACY_STAFF: readonly Permission[] = [
   "VIEW_LOTS",
+  "VIEW_ORDERS",
   "RECORD_COUNT",
   "RECORD_STOCK_REMOVAL",
   "VIEW_PRODUCTS",
