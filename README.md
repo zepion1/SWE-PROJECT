@@ -124,10 +124,10 @@ Stage = Test Plan integration stage. Status: ✅ done · 🔄 built, needs chang
 | M01 | Identity and Authorization | I2 | T01 | ✅ Username + password, then an emailed code; sessions; lockout; access gate and RequestContext; staff accounts | `server/src/modules/m01-identity` |
 | M02 | Product Catalog | I2 | T02 | ✅ Catalog. Pharmacy-level price and reorder settings ⬜ | `server/src/modules/m02-catalog` |
 | M03 | Stock Receiving and Lot Registry | I4 | T03 | ⬜ | `server/src/modules/m03-receiving` |
-| M04 | Inventory Documents and Sales | I3 | T04 | ⬜ | `server/src/modules/m04-stock-ledger` |
+| M04 | Inventory Documents and Sales | I3 | T04 | ✅ Stock on hand; sales with first-expired-first-out allocation (sales invoice + GIN); correction GRN/GIN and disposal/return GIN for M05 and M06. POS transport arrives with M14 | `server/src/modules/m04-stock-ledger` |
 | M05 | Adjustments and Cycle Counts | I4 | T05 | ⬜ | `server/src/modules/m05-adjustments` |
 | M06 | Expiration Management | I4 | T06 | ⬜ Expiry-date rules done | `server/src/modules/m06-expiration` |
-| M07 | Suppliers and Purchase Orders | I3 | T07 | ⬜ | `server/src/modules/m07-ordering` |
+| M07 | Suppliers and Purchase Orders | I3 | T07 | ✅ Suppliers and prices; orders drafted, approved or rejected, and sent; purchase invoices; receipt status from GRNs | `server/src/modules/m07-ordering` |
 | M08 | Reorder Rules, Suggestions and Inventory Warnings | I4 | T08 | ⬜ | `server/src/modules/m08-reorder` |
 | M09 | Sales History and Forecasting | I1 | T09 | ⬜ | `server/src/modules/m09-forecasting` |
 | M10 | Public Catalog and Availability | I4 | T10 | ⬜ | `server/src/modules/m10-public-catalog` |
@@ -328,8 +328,12 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 
 > **Status:**
 > - **Database:** migration `002` enforces rules 1–4. The `lot_stock` view calculates stock, triggers keep GRNs and GINs immutable, and a trigger rejects any GIN line that would make stock negative.
-> - **Code:** rule 5 is enforced for catalog and staff-account changes, and rule 9 by the API access gate.
-> - Rules 6–8 and 10 arrive with their modules.
+> - **Code:**
+>   - Rule 5 is enforced for catalog, staff-account, inventory-document (M04) and purchase-order (M07) changes.
+>   - Rule 6 is enforced inside the sale transaction (M04).
+>   - Rule 7 holds for POS event IDs at M04 and for supplier dispatch. Sync events and delivery checks come with M14 and M03.
+>   - Rule 9 is enforced by the API access gate, and by every M04 and M07 query.
+> - Rules 8 and 10 arrive with their modules.
 
 ## Roadmap
 
@@ -339,7 +343,7 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 |---|---|---|
 | I1 | M13, M09 | M13 audit writer ✅ (reports ⬜) · M09 ⬜ |
 | I2 | M01, M02, M12 | M01 ✅ · M02 ✅ · M12 ⬜ |
-| I3 | M04, M07 | ⬜ |
+| I3 | M04, M07 | ✅ |
 | I4 | M03, M05, M06, M08, M10, M14 | ⬜ |
 | I5 | M11, M15, M16 | ⬜ (M16 optional) |
 | I6 | Full system: T17 performance and recovery, T18 acceptance | ⬜ |
@@ -350,8 +354,8 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 |---|---|---|
 | **0** | ✅ PR #4 | Monorepo, schema, route stubs, module drivers, CI |
 | **1** | ✅ PR #5 | M13 audit writer and audit log; M01 sign-in (authenticator code), sessions, lockout, roles, staff accounts; M02 catalog; staff sign-in, Products and Administration pages |
-| **2** | ✅ this PR | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permissions per Design Table 9.1.1; migration `002` (GRN/GIN, invoices, delivery checks, count requests, `lot_stock` view); stub routes renamed to Design §8 paths; tests named after Test Plan v1.0 (T01, T02) and Design examples (D16, D18). Offline-sync tables move to Iteration 4 with M14. |
-| **3** | proposed | **I3:** M04 calculated stock, sales with first-expired-first-out allocation, GIN + sales invoice (T04); M07 orders, approval, dispatch, purchase invoices, receipt status from GRNs (T07) |
+| **2** | ✅ PR #13 | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permissions per Design Table 9.1.1; migration `002` (GRN/GIN, invoices, delivery checks, count requests, `lot_stock` view); stub routes renamed to Design §8 paths; tests named after Test Plan v1.0 (T01, T02) and Design examples (D16, D18). Offline-sync tables move to Iteration 4 with M14. |
+| **3** | ✅ this PR | **I3:** M04 stock on hand, sales with first-expired-first-out allocation (sales invoice + GIN), correction and removal documents (T04, D03, D04, D16); M07 suppliers, purchase orders (draft, approve or reject, send), purchase invoices matched to the order, receipt status from GRNs (T07, D09, D19); Stock on hand, Purchase orders and Suppliers pages |
 | **4** | proposed | **I4 inventory:** M03 delivery inspection (T03); M05 count corrections (T05); M06 expiry alerts and disposals (T06); M14 POS and offline sync with the POS simulator (T14) |
 | **5** | proposed | **I4 and I1–I2 remainder:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12) |
 | **6** | proposed | **I5 and I6:** M11 nearby pharmacies (T11); M15 notices (T15); M13 reports (T13); M16 if kept in scope (T16); T17 and the T18 acceptance run |
@@ -374,7 +378,15 @@ This order builds the T18 acceptance path first. Each module is still integratio
 - **Integration tests** call the real Express app against an in-memory SQLite database (`NODE_ENV=test`).
 - **Module drivers** (`server/src/drivers/`) call each module's exports with representative inputs and print a structured result.
 - **Coverage:** `npm run test:coverage` fails if line or statement coverage falls below 70% in either workspace (N9).
-- **Implemented so far:** T01 C1–C4 (`server/tests/t01-identity.test.ts`), T02 C1–C5 (`t02-catalog.test.ts`), D16 and D18 (`access-gate.test.ts`), Design Table 9.1.1 (`permissions.test.ts`), and the T06 expiration boundaries (`domain.test.ts`).
+- **Implemented so far** (all files in `server/tests/`):
+  - T01 C1–C4: `t01-identity.test.ts`
+  - T02 C1–C5: `t02-catalog.test.ts`
+  - T04 C1–C6, D03, D04 and D16: `t04-stock-ledger.test.ts`. C5 runs two POS clients in separate worker threads against one database file.
+  - T07 C1–C5, D09 and D19: `t07-ordering.test.ts`
+  - D16 and D18: `access-gate.test.ts`
+  - Design Table 9.1.1: `permissions.test.ts`
+  - T06 expiration boundaries: `domain.test.ts` (T06 C5 also runs in the T04 file)
+- **Fixtures:** `tests/fixtures.ts` receives stock the way the design requires (purchase order → purchase invoice → delivery check → GRN) until M03 does it in Iteration 4.
 
 ## Development workflow
 
@@ -392,12 +404,15 @@ Decisions the documents settled, with the code that applies them. Open questions
 | Topic | Decision | Source | In code |
 |---|---|---|---|
 | Stack | TypeScript, React + Vite, Express, SQLite (better-sqlite3), Zod, Vitest | Design §2.3 | ✅ |
-| Stock model | Calculated from immutable GRN and GIN lines; invoices don't affect stock | SRS F3, F7; Design §5 | ✅ schema (migration `002`); posting documents from Iteration 3 |
+| Stock model | Calculated from immutable GRN and GIN lines; invoices don't affect stock | SRS F3, F7; Design §5 | ✅ schema (migration `002`); M04 posts sales, corrections and removals |
 | Staff sign-in | Username + password, then an emailed one-time code | SRS UC-02; Design M01 | ✅ |
 | Sign-in limits | Code valid 10 minutes, single use; 5 failures lock the account | Iteration 2 default; needs team sign-off (`TODO.md`) | ✅ |
 | Role scope | One role and one pharmacy per staff account | Design §4.1; UC-03 | ✅ (DB unique index) |
 | Access control | API access gate builds an immutable RequestContext; modules write audit through the Audit Port | Design §3.2, §4.1 | ✅ |
-| Expiration | Unsellable from 00:00 pharmacy-local time on the expiration date | Design §4; T06 | ✅ `m06-expiration/service.ts` |
+| Expiration | Unsellable from 00:00 pharmacy-local time on the expiration date | Design §4; T06 | ✅ `m06-expiration/service.ts`; enforced by M04 sales |
+| Sale allocation | First-expired-first-out across sellable lots; the whole sale is rejected if any line can't be filled | SRS F6, F11; Design M04 | ✅ |
+| Purchase invoice | Must list the order's products and quantities exactly; price differences are flagged, not rejected | Design M07; T07 C3 | ✅ (exact match is an Iteration 3 default, `TODO.md`) |
+| Receipt status | Partially Received / Received derived from the GRNs linked to the order | SRS F14; Design §6 M03 | ✅ derived on read |
 | Low Stock | Positive and at or below the pharmacy's low-stock threshold; Out of Stock at 0 | Design §4 | ⬜ (M10) |
 | Self-approval | A manager can't approve their own correction | Design M05 | ⬜ (M05; the `ALLOW_SELF_APPROVAL = false` default is set) |
 | Receiving | Manual entry; barcode scanning out of scope | SRS §1.2 | ⬜ (M03) |

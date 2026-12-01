@@ -743,6 +743,8 @@ sequenceDiagram
     end
 ```
 
+> **Status:** the M04 part is implemented (Iteration 3). It includes `recordSale`, replay by event ID, first-expired-first-out allocation and the EXPIRED_LOT / INSUFFICIENT_STOCK split. M14's signed endpoint and offline queue come in Iteration 4. A rejected sale stores nothing, so a later retry with the same event ID re-checks stock.
+
 ### UC-06 Physical count and stock correction (F6, F8, T05)
 
 ```mermaid
@@ -852,6 +854,13 @@ sequenceDiagram
     end
     Note over M07: Receipt status comes from linked GRNs. A supplier cancellation closes an undelivered remainder without a GRN.
 ```
+
+> **Status:** M07 is implemented (Iteration 3):
+> - draft, approve, reject (DRAFT → CANCELED) and send;
+> - purchase invoices;
+> - receipt status derived on read from the DELIVERY GRNs linked to the order.
+>
+> The supplier adapter is called outside the database transaction. The status is checked again before SENT is recorded, so concurrent sends record it once. M08 drafting and the supplier-cancellation command are still to come.
 
 ### UC-10 and UC-11 Public search and nearby pharmacies (F19–F23, T10, T11)
 
@@ -1033,21 +1042,25 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | POST | `/products` | M02 | manager | proposed (UC-04) | ✅ |
 | PATCH | `/products/:id` | M02 | manager | proposed (UC-04) | ✅ |
 | PATCH | `/stores/:id/products/:productId` | M02, M08 | manager | proposed (UC-04) | ⬜ Cash price, reorder point, low-stock threshold |
-| GET, POST | `/suppliers` | M07 | manager | proposed (UC-04) | ⬜ |
+| GET, POST | `/suppliers` | M07 | manager | proposed (UC-04) | ✅ Shared by all pharmacies; optional unit prices |
+| PATCH | `/suppliers/:id` | M07 | manager | proposed (UC-04) | ✅ Contacts, lead time, minimum order, `active`; `prices` replaces the list |
 | POST | `/stores/:id/delivery-checks` | M03 | technician | §8 | ⬜ `Idempotency-Key` header |
 | POST | `/stores/:id/delivery-checks/:checkId/confirm` | M03 | manager | proposed (UC-01) | ⬜ Kept quantities + explanation for an incorrect delivery |
-| GET | `/stores/:id/inventory` | M04 | staff | §8 | ⬜ Per-lot LotStock with filters |
+| GET | `/stores/:id/inventory` | M04 | staff | §8 | ✅ Per-lot LotStock; `q`, `productId`, `includeEmpty`, cursor paging |
 | POST | `/stores/:id/sales-events` | M14 | POS service | §8 | ⬜ Signed; idempotent by external event ID |
 | POST | `/sync/events` | M14 | POS / store application | §8 | ⬜ Event ID, type, payload, expected version |
 | POST | `/adjustments` | M05 | staff | §8 | ⬜ §8 says "lot, delta, reason"; M05 and T05 use a counted quantity. The stub follows M05: `lotId`, `countedQuantity`, `reasonCode`, `explanation` (see `TODO.md`) |
 | POST | `/adjustments/:id/approve` | M05 | manager | §8 | ⬜ `{ decision, expectedVersion }` |
 | POST | `/stores/:id/inventory-issues` | M06, M04 | staff | §8 | ⬜ Disposal or supplier return → GIN |
 | GET | `/stores/:id/expiring?days=30` | M06 | staff | §8 | ⬜ days ∈ {30, 60, 90} |
-| POST | `/orders` | M07 | manager | §8 | ⬜ Creates DRAFT |
-| POST | `/orders/:id/approve` | M07 | manager | §8 | ⬜ |
-| POST | `/orders/:id/send` | M07 | manager | proposed (T07) | ⬜ Only from APPROVED; retry-safe |
-| POST | `/orders/:id/purchase-invoices` | M07 | staff | §8 | ⬜ Invoice header and lines |
-| POST | `/orders/:id/cancel-remainder` | M07 | manager | proposed (UC-08) | ⬜ Supplier cancels an undelivered remainder |
+| GET | `/orders?status=` | M07 | staff | proposed (UC-01, UC-08) | ✅ The session pharmacy's orders, newest first; status is the derived one |
+| GET | `/orders/:id` | M07 | staff | proposed (UC-01, UC-08) | ✅ Lines with received quantities, linked invoices; another pharmacy's order is `404` |
+| POST | `/orders` | M07 | manager | §8 | ✅ Creates DRAFT; a line without a price takes the supplier's price |
+| POST | `/orders/:id/approve` | M07 | manager | §8 | ✅ DRAFT → APPROVED; a repeat is `409` |
+| POST | `/orders/:id/reject` | M07 | manager | proposed (UC-08 "Order rejected") | ✅ DRAFT → CANCELED with a reason; nothing is sent |
+| POST | `/orders/:id/send` | M07 | manager | proposed (T07) | ✅ Only from APPROVED (`409` otherwise); the order ID is the idempotency key; a supplier outage is `503` and the order stays APPROVED |
+| POST | `/orders/:id/purchase-invoices` | M07 | manager | §8 | ✅ Lines must match the order's products and quantities; price differences flagged; duplicate supplier number `409`; one invoice per order |
+| POST | `/orders/:id/cancel-remainder` | M07 | manager | proposed (UC-08) | ⬜ Supplier cancels an undelivered remainder (Iteration 4, with M03 receiving) |
 | GET | `/forecast/:storeProductId?days=30` | M09 | manager | §8 | ⬜ days ∈ {7, 30, 90} |
 | GET | `/stores/:id/recommendations` | M08 | manager | proposed | ⬜ |
 | POST | `/recommendations/:id/review` | M08 | manager | §8 | ⬜ accept / edit / reject |
@@ -1105,7 +1118,7 @@ flowchart LR
 | Manage users and stores | ❌ | ❌ | ✅ | ❌ |
 | Review forecasts and recommendations | ❌ | ✅ own | ❌ | ❌ |
 
-> **Status:** `server/src/modules/m01-identity/rbac.ts` follows this matrix (Iteration 2). `server/tests/permissions.test.ts` checks it row by row. Both pharmacy roles also record counts and stock removals (UC-06, UC-07). Assistant use follows the forecast row (manager only); UC-15 also lists Technicians, which is an open question.
+> **Status:** `server/src/modules/m01-identity/rbac.ts` follows this matrix (Iteration 2). `server/tests/permissions.test.ts` checks it row by row. Both pharmacy roles also record counts and stock removals (UC-06, UC-07). They also read purchase orders (`VIEW_ORDERS`), because technicians inspect deliveries against them (UC-01). Assistant use follows the forecast row (manager only); UC-15 also lists Technicians, which is an open question.
 
 **Implementation notes**
 - **Passwords:** hashed with `scrypt` (Node `crypto`) and a per-user salt.
