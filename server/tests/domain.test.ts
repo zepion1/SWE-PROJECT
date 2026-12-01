@@ -9,8 +9,8 @@ import { addDays, daysBetween, localDate } from "../src/core/clock";
 import { formatCents, parseCents } from "../src/core/money";
 import { classifyExpiry, isSellable } from "../src/modules/m06-expiration/service";
 
-describe("state machines (DDS §7.1)", () => {
-  it("purchase orders cannot skip approval or revive a canceled order (policy for T38, T09)", () => {
+describe("state machines (Design Table 7.2.1)", () => {
+  it("purchase orders cannot skip approval or revive a canceled order (T07 C1, D09)", () => {
     expect(canTransition(PURCHASE_ORDER_TRANSITIONS, "DRAFT", "SENT")).toBe(false);
     expect(canTransition(PURCHASE_ORDER_TRANSITIONS, "CANCELED", "RECEIVED")).toBe(false);
     const path = ["DRAFT", "APPROVED", "SENT", "RECEIVED"] as const;
@@ -19,7 +19,7 @@ describe("state machines (DDS §7.1)", () => {
     }
   });
 
-  it("a reviewed adjustment cannot be reviewed again (policy for T29)", () => {
+  it("a decided adjustment cannot be decided again (Design M05)", () => {
     expect(canTransition(ADJUSTMENT_TRANSITIONS, "REJECTED", "APPROVED")).toBe(false);
     expect(canTransition(ADJUSTMENT_TRANSITIONS, "APPROVED", "APPROVED")).toBe(false);
     expect(canTransition(ADJUSTMENT_TRANSITIONS, "PENDING", "APPROVED")).toBe(true);
@@ -31,8 +31,8 @@ describe("state machines (DDS §7.1)", () => {
   });
 });
 
-describe("expiry rules (M06, Q2 default: unsellable on the expiry date)", () => {
-  const today = "2026-11-19";
+describe("expiry rules (Design §4: unsellable from 00:00 local time on the expiration date)", () => {
+  const today = "2026-11-28"; // Test Plan T06 control date
 
   it.each([
     [-1, false, "EXPIRED"],
@@ -44,7 +44,7 @@ describe("expiry rules (M06, Q2 default: unsellable on the expiry date)", () => 
     [61, true, "WITHIN_90"],
     [90, true, "WITHIN_90"],
     [91, true, null],
-  ] as const)("T32 boundary: %i days left -> sellable=%s, bucket=%s", (days, sellable, bucket) => {
+  ] as const)("T06 / F9 boundary: %i days left -> sellable=%s, bucket=%s", (days, sellable, bucket) => {
     const expiresOn = addDays(today, days);
     expect(isSellable(expiresOn, today)).toBe(sellable);
     expect(classifyExpiry(expiresOn, today)).toBe(bucket);
@@ -63,7 +63,7 @@ describe("time and money helpers", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
   });
 
-  it("parses and formats cents without floating point (supports T44)", () => {
+  it("parses and formats cents without floating point (T10 C1 price)", () => {
     expect(parseCents("12.99")).toBe(1299);
     expect(parseCents("5")).toBe(500);
     expect(parseCents("0.5")).toBe(50);

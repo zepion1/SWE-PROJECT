@@ -15,8 +15,16 @@ export type ScheduleClass = (typeof SCHEDULE_CLASSES)[number];
 export const LOT_STATUSES = ["ACTIVE", "QUARANTINED", "DEPLETED", "EXPIRED"] as const;
 export type LotStatus = (typeof LOT_STATUSES)[number];
 
-export const MOVEMENT_TYPES = ["RECEIPT", "SALE", "ADJUSTMENT", "DISPOSAL", "RETURN"] as const;
-export type MovementType = (typeof MOVEMENT_TYPES)[number];
+// ---- Inventory documents (F3, F5, F7) ----------------------------------------
+export const GRN_SOURCES = ["DELIVERY", "CORRECTION"] as const;
+export type GrnSource = (typeof GRN_SOURCES)[number];
+export const GIN_SOURCES = ["SALE", "DISPOSAL", "SUPPLIER_RETURN", "CORRECTION"] as const;
+export type GinSource = (typeof GIN_SOURCES)[number];
+
+export const DELIVERY_RESULTS = ["CORRECT", "INCORRECT"] as const;
+export type DeliveryResult = (typeof DELIVERY_RESULTS)[number];
+export const DISCREPANCY_TYPES = ["EXTRA_PRODUCT", "MISSING_PRODUCT", "EXPIRED_PRODUCT", "QUANTITY_DIFFERENCE"] as const;
+export type DiscrepancyType = (typeof DISCREPANCY_TYPES)[number];
 
 // ---- Expiration (F9) -------------------------------------------------------
 export const EXPIRY_WINDOWS = [30, 60, 90] as const;

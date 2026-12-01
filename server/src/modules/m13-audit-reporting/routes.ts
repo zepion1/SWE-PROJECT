@@ -1,14 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX } from "@pharma/shared";
-import { ok, param, parse } from "../../core/http";
+import { ok, parse } from "../../core/http";
 import type { AppContext } from "../../context";
-import { requirePermission } from "../m01-identity/middleware";
+import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 import { REPORT_TYPES } from "./service";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 
-const reportQuery = z.object({ type: z.enum(REPORT_TYPES), from: isoDate, to: isoDate });
+const reportQuery = z
+  .object({ type: z.enum(REPORT_TYPES), from: isoDate, to: isoDate })
+  .refine((q) => q.from <= q.to, "The start date must not be after the end date (UC-13)");
 
 const auditQuery = z.object({
   storeId: z.string().optional(),
@@ -21,14 +23,15 @@ const auditQuery = z.object({
 
 export function auditRouter(ctx: AppContext): Router {
   const r = Router();
+  const gate = createAccessGate(ctx.identity);
 
-  r.get("/stores/:storeId/reports", requirePermission("EXPORT_REPORTS", { storeParam: "storeId" }), (req, res) => {
-    const csv = ctx.audit.exportReport(req.actor!, param(req, "storeId"), parse(reportQuery, req.query));
+  r.get("/stores/:storeId/reports", gate("EXPORT_REPORTS", { pharmacyParam: "storeId" }), (req, res) => {
+    const csv = ctx.audit.exportReport(requestContext(req), parse(reportQuery, req.query));
     res.type("text/csv").setHeader("X-Request-Id", req.requestId).send(csv);
   });
 
-  r.get("/audit", requirePermission("VIEW_AUDIT"), (req, res) => {
-    ok(req, res, ctx.audit.list(req.actor!, parse(auditQuery, req.query)));
+  r.get("/audit", gate("VIEW_AUDIT"), (req, res) => {
+    ok(req, res, ctx.audit.list(requestContext(req), parse(auditQuery, req.query)));
   });
 
   return r;

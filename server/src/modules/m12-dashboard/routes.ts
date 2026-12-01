@@ -1,13 +1,14 @@
 import { Router } from "express";
-import { ok, param } from "../../core/http";
+import { ok } from "../../core/http";
 import type { AppContext } from "../../context";
-import { requirePermission } from "../m01-identity/middleware";
+import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 
 export function dashboardRouter(ctx: AppContext): Router {
   const r = Router();
+  const gate = createAccessGate(ctx.identity);
 
-  r.get("/stores/:storeId/dashboard", requirePermission("VIEW_DASHBOARD", { storeParam: "storeId" }), (req, res) => {
-    ok(req, res, ctx.dashboard.getDashboard(req.actor!, param(req, "storeId")));
+  r.get("/stores/:storeId/dashboard", gate("VIEW_DASHBOARD", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.dashboard.getDashboard(requestContext(req)));
   });
 
   return r;

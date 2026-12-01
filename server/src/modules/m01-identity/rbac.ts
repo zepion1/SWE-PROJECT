@@ -1,105 +1,104 @@
 /**
- * M01 RolePolicy: store-scoped role-based access control (F1, DDS §9.1).
- *
- * `authorize(actor, action, storeId)` is the DDS M01 export. The server calls it
- * for EVERY state-changing operation; the UI hiding a button is never enough.
+ * M01 RolePolicy (F1; Design Table 9.1.1). The API access gate calls `authorize`
+ * once per protected request, before any business module runs. Modules don't call
+ * this file; they receive a verified RequestContext instead.
  */
 import type { Role } from "@pharma/shared";
-import { errors } from "../../core/errors";
-import type { Actor, ServiceName } from "../../core/types";
+import type { RequestContext, ServiceName } from "../../core/request-context";
 
-export const ACTIONS = [
-  "RECEIVE_STOCK",
-  "VIEW_INVENTORY",
-  "REQUEST_ADJUSTMENT",
+export const PERMISSIONS = [
+  // Receiving (UC-01)
+  "INSPECT_DELIVERY",
+  "CONFIRM_DELIVERY",
+  // Stock (UC-05 to UC-07)
+  "VIEW_LOTS",
+  "RECORD_COUNT",
   "APPROVE_ADJUSTMENT",
-  "RECORD_DISPOSAL",
-  "VIEW_EXPIRING",
+  "RECORD_STOCK_REMOVAL",
+  // Catalog, suppliers and pharmacy settings (UC-04)
   "VIEW_PRODUCTS",
   "MANAGE_PRODUCTS",
   "MANAGE_SUPPLIERS",
+  // Purchase orders (UC-08)
   "DRAFT_ORDER",
   "APPROVE_ORDER",
   "SEND_ORDER",
-  "RECEIVE_ORDER",
-  "VIEW_FORECASTS",
-  "REVIEW_RECOMMENDATIONS",
+  "RECORD_PURCHASE_INVOICE",
+  // Forecasts, recommendations and the assistant (UC-09, UC-15)
+  "REVIEW_FORECASTS",
+  "USE_ASSISTANT",
+  // Dashboard and reports (UC-13)
   "VIEW_DASHBOARD",
   "EXPORT_REPORTS",
-  "VIEW_AUDIT",
+  // Administration (UC-03)
   "MANAGE_USERS",
   "MANAGE_STORES",
-  "USE_CHAT",
-  "INGEST_POS_SALES",
+  "VIEW_AUDIT",
+  // Service identities
+  "RECORD_SALE",
+  "SYNCHRONIZE_EVENTS",
 ] as const;
-export type Action = (typeof ACTIONS)[number];
+export type Permission = (typeof PERMISSIONS)[number];
 
-const TECHNICIAN: readonly Action[] = [
-  "RECEIVE_STOCK",
-  "VIEW_INVENTORY",
-  "REQUEST_ADJUSTMENT",
-  "RECORD_DISPOSAL",
-  "VIEW_EXPIRING",
+/** Operations both pharmacy roles perform (UC-06, UC-07, UC-13). */
+const PHARMACY_STAFF: readonly Permission[] = [
+  "VIEW_LOTS",
+  "RECORD_COUNT",
+  "RECORD_STOCK_REMOVAL",
   "VIEW_PRODUCTS",
-  "DRAFT_ORDER",
-  "RECEIVE_ORDER",
-  "VIEW_FORECASTS", // read only; deciding is REVIEW_RECOMMENDATIONS
   "VIEW_DASHBOARD",
-  "USE_CHAT",
+  "EXPORT_REPORTS",
 ];
 
-/** Permission matrix (DDS §9.1). "As assigned" cells are granted by assigning an additional role. */
-export const ROLE_PERMISSIONS: Record<Role, readonly Action[]> = {
-  TECHNICIAN,
+/**
+ * Design Table 9.1.1:
+ * - Technicians inspect deliveries. Pharmacist / Managers confirm kept quantities, but don't inspect.
+ * - Only Pharmacist / Managers approve adjustments and orders, and review forecasts and
+ *   recommendations. That includes the assistant, which answers about them; UC-15 also
+ *   lists Technicians (open question in TODO.md).
+ * - System Administrators manage users and pharmacies and review the audit log. They
+ *   perform no pharmacy operation.
+ */
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  TECHNICIAN: [...PHARMACY_STAFF, "INSPECT_DELIVERY"],
   PHARMACIST_MANAGER: [
-    ...TECHNICIAN,
+    ...PHARMACY_STAFF,
+    "CONFIRM_DELIVERY",
     "APPROVE_ADJUSTMENT",
     "MANAGE_PRODUCTS",
     "MANAGE_SUPPLIERS",
+    "DRAFT_ORDER",
     "APPROVE_ORDER",
     "SEND_ORDER",
-    "REVIEW_RECOMMENDATIONS",
-    "EXPORT_REPORTS",
+    "RECORD_PURCHASE_INVOICE",
+    "REVIEW_FORECASTS",
+    "USE_ASSISTANT",
   ],
   SYSTEM_ADMIN: ["MANAGE_USERS", "MANAGE_STORES", "VIEW_AUDIT"],
 };
 
-/** Service identities used by jobs and adapters (DDS §3.2 "Jobs ... with service identity"). */
-export const SERVICE_PERMISSIONS: Record<ServiceName, readonly Action[]> = {
-  WORKER: ["VIEW_INVENTORY", "VIEW_EXPIRING", "VIEW_FORECASTS", "DRAFT_ORDER"],
-  POS_ADAPTER: ["INGEST_POS_SALES"],
+/** Named service contexts hold only the permissions they need (Design §4.1). */
+export const SERVICE_PERMISSIONS: Record<ServiceName, readonly Permission[]> = {
+  POS_ADAPTER: ["RECORD_SALE", "SYNCHRONIZE_EVENTS"],
+  WORKER: [],
   AUTH: [],
 };
 
-export type Decision = { allowed: true } | { allowed: false; reason: "UNAUTHENTICATED" | "FORBIDDEN" };
-
-/**
- * @param storeId the store the operation touches, or null for platform-wide
- *                operations (users, catalog). A role assignment with
- *                storeId = null applies to every store.
- */
-export function authorize(actor: Actor | undefined, action: Action, storeId: string | null): Decision {
-  if (!actor) return { allowed: false, reason: "UNAUTHENTICATED" };
-
-  if (actor.kind === "SERVICE") {
-    return SERVICE_PERMISSIONS[actor.serviceName].includes(action)
-      ? { allowed: true }
-      : { allowed: false, reason: "FORBIDDEN" };
-  }
-
-  const granted = actor.roles.some(
-    (assignment) =>
-      ROLE_PERMISSIONS[assignment.role].includes(action) &&
-      (storeId === null || assignment.storeId === null || assignment.storeId === storeId),
-  );
-  return granted ? { allowed: true } : { allowed: false, reason: "FORBIDDEN" };
+export function isPermitted(context: RequestContext, permission: Permission): boolean {
+  return context.actorType === "SERVICE"
+    ? SERVICE_PERMISSIONS[context.actorId].includes(permission)
+    : ROLE_PERMISSIONS[context.role].includes(permission);
 }
 
-/** Throwing variant for services: UNAUTHENTICATED (401) or FORBIDDEN (403). */
-export function assertAuthorized(actor: Actor | undefined, action: Action, storeId: string | null): Actor {
-  const decision = authorize(actor, action, storeId);
-  if (!decision.allowed) {
-    throw decision.reason === "UNAUTHENTICATED" ? errors.unauthenticated() : errors.forbidden();
-  }
-  return actor as Actor;
+export type Decision = { allowed: true } | { allowed: false; reason: "FORBIDDEN" };
+
+/**
+ * Design M01 export: authorize(context, permission, pharmacy) -> Decision.
+ * `routePharmacyId` is the pharmacy named in the route, if any. It must equal the
+ * session's pharmacy; no role in Table 9.1.1 has cross-pharmacy access.
+ */
+export function authorize(context: RequestContext, permission: Permission, routePharmacyId: string | null): Decision {
+  if (!isPermitted(context, permission)) return { allowed: false, reason: "FORBIDDEN" };
+  if (routePharmacyId !== null && routePharmacyId !== context.pharmacyId) return { allowed: false, reason: "FORBIDDEN" };
+  return { allowed: true };
 }

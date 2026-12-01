@@ -3,27 +3,48 @@ import { z } from "zod";
 import { errors } from "../../core/errors";
 import { ok, param, parse } from "../../core/http";
 import type { AppContext } from "../../context";
-import { requirePermission } from "../m01-identity/middleware";
+import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 
-/** Body shape from DDS Appendix A. */
-const receiptBody = z.object({
-  productId: z.string().min(1),
-  supplierId: z.string().min(1),
-  lotNumber: z.string().min(1).max(64),
-  expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD"),
-  quantity: z.number().int().positive(),
-  barcode: z.string().max(128).optional(),
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
+
+/** Design Appendix A: POST /stores/{storeId}/delivery-checks. */
+const deliveryCheckBody = z.object({
+  purchaseOrderId: z.string().min(1),
+  purchaseInvoiceId: z.string().min(1),
+  entries: z
+    .array(
+      z.object({
+        ndc: z.string().trim().min(1).max(20),
+        lotNumber: z.string().trim().min(1).max(64),
+        expiresOn: isoDate,
+        physicalQuantity: z.number().int().min(0, "Physical count must be a nonnegative whole number"),
+      }),
+    )
+    .min(1),
+});
+
+const confirmBody = z.object({
+  kept: z.array(z.object({ deliveryCheckLineId: z.string().min(1), keptQuantity: z.number().int().min(0) })).min(1),
+  explanation: z.string().trim().min(1, "An explanation is required").max(1000),
 });
 
 export function receivingRouter(ctx: AppContext): Router {
   const r = Router();
+  const gate = createAccessGate(ctx.identity);
 
-  r.post("/stores/:storeId/receipts", requirePermission("RECEIVE_STOCK", { storeParam: "storeId" }), (req, res) => {
+  r.post("/stores/:storeId/delivery-checks", gate("INSPECT_DELIVERY", { pharmacyParam: "storeId" }), (req, res) => {
     const idempotencyKey = req.header("idempotency-key");
     if (!idempotencyKey) throw errors.validation("Idempotency-Key header is required");
-    const body = parse(receiptBody, req.body);
-    ok(req, res, ctx.receiving.receiveStock(req.actor!, { ...body, storeId: param(req, "storeId") }, idempotencyKey), 201);
+    ok(req, res, ctx.receiving.inspectDelivery(requestContext(req), parse(deliveryCheckBody, req.body), idempotencyKey), 201);
   });
+
+  r.post(
+    "/stores/:storeId/delivery-checks/:checkId/confirm",
+    gate("CONFIRM_DELIVERY", { pharmacyParam: "storeId" }),
+    (req, res) => {
+      ok(req, res, ctx.receiving.confirmDelivery(requestContext(req), param(req, "checkId"), parse(confirmBody, req.body)));
+    },
+  );
 
   return r;
 }

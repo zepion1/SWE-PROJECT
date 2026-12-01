@@ -14,7 +14,7 @@
 import { createStubAdapters } from "../adapters/stubs";
 import { fixedClock } from "../core/clock";
 import { AppError } from "../core/errors";
-import type { Actor } from "../core/types";
+import { serviceContext, userContext, type RequestContext } from "../core/request-context";
 import { createContext, type AppContext } from "../context";
 import { openDatabase } from "../db/connection";
 import { runMigrations } from "../db/migrate";
@@ -34,28 +34,13 @@ export interface ModuleDriver {
   run(): Promise<DriverResult>;
 }
 
-/** Actors matching the seeded users (server/src/db/seed.ts). */
-export const fixtures = {
-  manager: {
-    kind: "USER",
-    userId: "user-manager",
-    email: "manager@redhawk.test",
-    roles: [{ role: "PHARMACIST_MANAGER", storeId: "store-montclair" }],
-  },
-  technician: {
-    kind: "USER",
-    userId: "user-tech",
-    email: "tech@redhawk.test",
-    roles: [{ role: "TECHNICIAN", storeId: "store-montclair" }],
-  },
-  admin: {
-    kind: "USER",
-    userId: "user-admin",
-    email: "admin@redhawk.test",
-    roles: [{ role: "SYSTEM_ADMIN", storeId: null }],
-  },
-  pos: { kind: "SERVICE", serviceName: "POS_ADAPTER" },
-} satisfies Record<string, Actor>;
+/** Contexts matching the seeded users (server/src/db/seed.ts), as the access gate would build them. */
+export const fixtures: Record<"manager" | "technician" | "admin" | "pos", RequestContext> = {
+  manager: userContext({ userId: "user-manager", role: "PHARMACIST_MANAGER", pharmacyId: "store-montclair", correlationId: "driver" }),
+  technician: userContext({ userId: "user-tech", role: "TECHNICIAN", pharmacyId: "store-montclair", correlationId: "driver" }),
+  admin: userContext({ userId: "user-admin", role: "SYSTEM_ADMIN", pharmacyId: null, correlationId: "driver" }),
+  pos: serviceContext("POS_ADAPTER", "driver", "store-montclair"),
+};
 
 export function createDriverContext(): AppContext {
   const clock = fixedClock(DRIVER_NOW);

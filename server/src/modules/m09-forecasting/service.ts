@@ -1,7 +1,7 @@
 /**
  * M09 Sales History and Forecasting (F16, F17)
  * Subparts: HistoryAggregator, ForecastAdapter, BaselineModel
- * Tests: T11, T40, T61, T66 · Iteration 4
+ * Test Plan T09, D11 · planned for Iteration 5
  *
  * READ-ONLY with respect to inventory and orders: it reads sales_events and
  * writes only to the forecasts table. Start with a transparent baseline
@@ -10,6 +10,7 @@
  */
 import type { ForecastHorizon, ForecastView } from "@pharma/shared";
 import { notImplemented } from "../../core/errors";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
 
 export const BASELINE_MODEL_VERSION = "baseline-0";
@@ -18,7 +19,7 @@ export class ForecastingService {
   constructor(private readonly infra: Infra) {}
 
   /** DDS: forecast(storeProductId, horizon) -> ForecastResult. */
-  forecast(storeProductId: string, horizon: ForecastHorizon): ForecastView {
+  forecast(context: RequestContext, storeProductId: string, horizon: ForecastHorizon): ForecastView {
     throw notImplemented("M09 forecast");
   }
 

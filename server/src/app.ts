@@ -4,7 +4,6 @@ import type { AppContext } from "./context";
 import { errorHandler, notFoundHandler, ok, requestId } from "./core/http";
 import "./core/types";
 import { identityRouter } from "./modules/m01-identity/routes";
-import { authenticate } from "./modules/m01-identity/middleware";
 import { catalogRouter } from "./modules/m02-catalog/routes";
 import { receivingRouter } from "./modules/m03-receiving/routes";
 import { stockLedgerRouter } from "./modules/m04-stock-ledger/routes";
@@ -44,7 +43,6 @@ export function createApp(ctx: AppContext): Express {
 
 function apiRouter(ctx: AppContext): Router {
   const api = Router();
-  api.use(authenticate(ctx));
 
   api.get("/health", (req, res) => {
     let db: HealthStatus["db"] = "ok";

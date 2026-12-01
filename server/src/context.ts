@@ -54,12 +54,13 @@ export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapter
   };
 
   // Construction order follows the module dependency graph (ARCHITECTURE.md §4).
+  // `audit` is the M13 implementation of the Audit Port; command modules only see the port.
   const audit = new AuditService(infra);
   const identity = new IdentityService(infra, audit);
   const catalog = new CatalogService(infra, audit);
   const expiration = new ExpirationService(infra);
   const ledger = new StockLedgerService(infra, audit, expiration);
-  const receiving = new ReceivingService(infra, ledger);
+  const receiving = new ReceivingService(infra, audit);
   const adjustments = new AdjustmentService(infra, ledger, audit);
   const ordering = new OrderingService(infra, audit);
   const forecasting = new ForecastingService(infra);

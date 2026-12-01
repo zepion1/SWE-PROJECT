@@ -3,7 +3,7 @@ import { z } from "zod";
 import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX, SCHEDULE_CLASSES } from "@pharma/shared";
 import { ok, param, parse } from "../../core/http";
 import type { AppContext } from "../../context";
-import { requirePermission } from "../m01-identity/middleware";
+import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 
 /** NDC stays a string: digits with optional hyphens, 10 or 11 digits total. */
 const ndc = z
@@ -39,22 +39,23 @@ const productQuery = z.object({
 
 export function catalogRouter(ctx: AppContext): Router {
   const r = Router();
+  const gate = createAccessGate(ctx.identity);
 
-  r.get("/products", requirePermission("VIEW_PRODUCTS"), (req, res) => {
+  r.get("/products", gate("VIEW_PRODUCTS"), (req, res) => {
     ok(req, res, ctx.catalog.lookup(parse(productQuery, req.query)));
   });
 
-  r.get("/products/:id", requirePermission("VIEW_PRODUCTS"), (req, res) => {
+  r.get("/products/:id", gate("VIEW_PRODUCTS"), (req, res) => {
     ok(req, res, ctx.catalog.get(param(req, "id")));
   });
 
-  r.post("/products", requirePermission("MANAGE_PRODUCTS"), (req, res) => {
+  r.post("/products", gate("MANAGE_PRODUCTS"), (req, res) => {
     const body = parse(productBody, req.body);
-    ok(req, res, ctx.catalog.createProduct(req.actor!, { ...body, brandName: body.brandName ?? null }), 201);
+    ok(req, res, ctx.catalog.createProduct(requestContext(req), { ...body, brandName: body.brandName ?? null }), 201);
   });
 
-  r.patch("/products/:id", requirePermission("MANAGE_PRODUCTS"), (req, res) => {
-    ok(req, res, ctx.catalog.updateProduct(req.actor!, param(req, "id"), parse(productPatch, req.body)));
+  r.patch("/products/:id", gate("MANAGE_PRODUCTS"), (req, res) => {
+    ok(req, res, ctx.catalog.updateProduct(requestContext(req), param(req, "id"), parse(productPatch, req.body)));
   });
 
   return r;

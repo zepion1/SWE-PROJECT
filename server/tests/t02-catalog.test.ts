@@ -1,57 +1,80 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { bearer, createTestApp, login } from "./helpers";
+import { bearer, createTestApp, signIn } from "./helpers";
 
 type TestApp = ReturnType<typeof createTestApp>;
 
-const levothyroxine = {
-  ndc: "00999-0701-30",
-  genericName: "Levothyroxine",
-  strength: "50 mcg",
+/** Test Plan T02 fixture: NDC 0002-8215-01, ExampleMed 10 mg (generic examplezole, as in T10). */
+const exampleMed = {
+  ndc: "0002-8215-01",
+  brandName: "ExampleMed",
+  genericName: "examplezole",
+  strength: "10 mg",
   dosageForm: "Tablet",
-  category: "Endocrine",
+  category: "Analgesic",
   scheduleClass: "NONE",
 };
 
-describe("M02 product catalog (F4)", () => {
+describe("T02 M02 Product Catalog", () => {
   let t: TestApp;
   let manager: string;
   let tech: string;
 
   beforeEach(async () => {
     t = createTestApp({ seed: true });
-    manager = await login(t.app, "manager@redhawk.test");
-    tech = await login(t.app, "tech@redhawk.test");
+    manager = await signIn(t.app, "manager");
+    tech = await signIn(t.app, "tech");
   });
 
   const create = (body: object, token = manager) => request(t.app).post("/api/v1/products").set(bearer(token)).send(body);
   const list = (query: Record<string, string> = {}, token = tech) =>
     request(t.app).get("/api/v1/products").query(query).set(bearer(token));
 
-  it("T25: keeps leading zeros in the NDC and finds the product by NDC", async () => {
-    const res = await create(levothyroxine);
+  it("T02 C1: creates one active product, keeping the NDC's leading zeros, findable by NDC", async () => {
+    const res = await create(exampleMed);
     expect(res.status).toBe(201);
-    expect(res.body.data).toMatchObject({ ndc: "00999-0701-30", brandName: null, active: true });
+    expect(res.body.data).toMatchObject({ ndc: "0002-8215-01", brandName: "ExampleMed", active: true });
 
-    const byNdc = await list({ q: "00999-0701" });
-    expect(byNdc.body.data.items.map((p: { ndc: string }) => p.ndc)).toEqual(["00999-0701-30"]);
-    const byDigits = await list({ q: "009990701" });
+    const byNdc = await list({ q: "0002-8215" });
+    expect(byNdc.body.data.items.map((p: { ndc: string }) => p.ndc)).toEqual(["0002-8215-01"]);
+    const byDigits = await list({ q: "0002821501" });
     expect(byDigits.body.data.items).toHaveLength(1);
   });
 
-  it("T26: rejects a duplicate NDC with CONFLICT", async () => {
-    const res = await create({ ...levothyroxine, ndc: "09999-0201-50" }); // seeded amoxicillin
+  it("T02 C2: rejects a product without its name and creates none", async () => {
+    const { genericName: _omit, ...withoutName } = exampleMed;
+    const res = await create(withoutName);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    expect(t.db.prepare("SELECT COUNT(*) AS n FROM products WHERE ndc = ?").get(exampleMed.ndc)).toEqual({ n: 0 });
+  });
+
+  it("T02 C3: rejects NDC ABC and creates none", async () => {
+    expect((await create({ ...exampleMed, ndc: "ABC" })).status).toBe(400);
+    expect(t.db.prepare("SELECT COUNT(*) AS n FROM products WHERE ndc = 'ABC'").get()).toEqual({ n: 0 });
+  });
+
+  it("T02 C4: creating the same product twice reports a duplicate NDC and keeps one row", async () => {
+    expect((await create(exampleMed)).status).toBe(201);
+    const second = await create(exampleMed);
+    expect(second.status).toBe(409);
+    expect(second.body.error.message).toMatch(/NDC 0002-8215-01 already exists/);
+    expect(t.db.prepare("SELECT COUNT(*) AS n FROM products WHERE ndc = ?").get(exampleMed.ndc)).toEqual({ n: 1 });
+  });
+
+  it("rejects an NDC already used by a seeded product with CONFLICT", async () => {
+    const res = await create({ ...exampleMed, ndc: "09999-0201-50" }); // seeded amoxicillin
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("CONFLICT");
   });
 
-  it("T26: rejects a missing dosage form with VALIDATION_ERROR", async () => {
-    const { dosageForm: _omit, ...withoutForm } = levothyroxine;
+  it("rejects a missing or blank dosage form with VALIDATION_ERROR (Design M02)", async () => {
+    const { dosageForm: _omit, ...withoutForm } = exampleMed;
     expect((await create(withoutForm)).body.error.code).toBe("VALIDATION_ERROR");
-    expect((await create({ ...levothyroxine, dosageForm: "   " })).status).toBe(400);
+    expect((await create({ ...exampleMed, dosageForm: "   " })).status).toBe(400);
   });
 
-  it("T26: a deactivated product is hidden from normal listings but still retrievable", async () => {
+  it("T02 C5: a deactivated product stays as an inactive staff record and leaves active listings", async () => {
     const res = await request(t.app)
       .patch("/api/v1/products/prod-lisin")
       .set(bearer(manager))
@@ -66,10 +89,10 @@ describe("M02 product catalog (F4)", () => {
     expect((await request(t.app).get("/api/v1/products/prod-lisin").set(bearer(tech))).body.data.active).toBe(false);
   });
 
-  it("validates NDC format and schedule class on save (DDS §5.2)", async () => {
-    expect((await create({ ...levothyroxine, ndc: "12AB-34" })).status).toBe(400);
-    expect((await create({ ...levothyroxine, ndc: "123-456" })).status).toBe(400);
-    expect((await create({ ...levothyroxine, scheduleClass: "2" })).status).toBe(400);
+  it("validates NDC format and schedule class on save (Design §5.3)", async () => {
+    expect((await create({ ...exampleMed, ndc: "12AB-34" })).status).toBe(400);
+    expect((await create({ ...exampleMed, ndc: "123-456" })).status).toBe(400);
+    expect((await create({ ...exampleMed, scheduleClass: "2" })).status).toBe(400);
   });
 
   it("searches brand and generic names case-insensitively and treats % literally", async () => {
@@ -94,7 +117,7 @@ describe("M02 product catalog (F4)", () => {
 
   it("technicians can view but not change the catalog", async () => {
     expect((await list()).status).toBe(200);
-    expect((await create(levothyroxine, tech)).status).toBe(403);
+    expect((await create(exampleMed, tech)).status).toBe(403);
     expect((await request(t.app).patch("/api/v1/products/prod-amox").set(bearer(tech)).send({ active: false })).status).toBe(403);
   });
 
@@ -104,7 +127,7 @@ describe("M02 product catalog (F4)", () => {
   });
 
   it("F3: every catalog change is audited with before and after values", async () => {
-    const created = await create(levothyroxine);
+    const created = await create(exampleMed);
     const id = created.body.data.id as string;
     await request(t.app).patch(`/api/v1/products/${id}`).set(bearer(manager)).send({ scheduleClass: "IV" });
     await request(t.app).patch(`/api/v1/products/${id}`).set(bearer(manager)).send({ active: false });
@@ -118,14 +141,14 @@ describe("M02 product catalog (F4)", () => {
     expect(JSON.parse(events[1]!.after_json).scheduleClass).toBe("IV");
   });
 
-  it("fails closed: if the audit write fails, the product is not saved (T16 pattern)", async () => {
+  it("D16: if the audit write fails, the product is not saved (fail closed)", async () => {
     vi.spyOn(t.ctx.audit, "record").mockImplementation(() => {
       throw new Error("audit store unavailable");
     });
-    const res = await create(levothyroxine);
+    const res = await create(exampleMed);
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe("INTERNAL_ERROR");
-    const count = t.db.prepare("SELECT COUNT(*) AS n FROM products WHERE ndc = ?").get(levothyroxine.ndc) as { n: number };
+    const count = t.db.prepare("SELECT COUNT(*) AS n FROM products WHERE ndc = ?").get(exampleMed.ndc) as { n: number };
     expect(count.n).toBe(0);
   });
 });

@@ -19,16 +19,16 @@ const requireCustomer: RequestHandler = (_req, _res, next) => {
 export function customersRouter(ctx: AppContext): Router {
   const r = Router();
 
-  r.post("/public/customers", (req, res) => {
+  r.post("/customers/register", (req, res) => {
     ok(req, res, ctx.customers.registerCustomer(parse(registerBody, req.body)), 201);
   });
 
-  r.post("/public/subscriptions", requireCustomer, (req, res) => {
+  r.post("/subscriptions", requireCustomer, (req, res) => {
     const { storeProductId } = parse(subscribeBody, req.body);
     ok(req, res, ctx.customers.subscribe("TODO-customer-id", storeProductId), 201);
   });
 
-  r.delete("/public/subscriptions/:id", requireCustomer, (req, res) => {
+  r.delete("/subscriptions/:id", requireCustomer, (req, res) => {
     ok(req, res, ctx.customers.unsubscribe("TODO-customer-id", param(req, "id")));
   });
 
