@@ -1,7 +1,7 @@
 /**
  * M08 Reorder Rules and Suggestions (F13, F15, F17, F18)
  * Subparts: ThresholdEngine, SuggestionComposer
- * Tests: T10, T39, T41 (related T37) · Iteration 3
+ * Test Plan T08, D10 · planned for Iteration 5
  *
  * ADVISORY ONLY (F18): this module may create recommendations and, after a
  * PHARMACIST_MANAGER accepts or edits one, a DRAFT order via M07. It never
@@ -10,11 +10,11 @@
  */
 import type { RecommendationKind, RecommendationStatus } from "@pharma/shared";
 import { notImplemented } from "../../core/errors";
-import type { Actor } from "../../core/types";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
 import type { OrderingService } from "../m07-ordering/service";
 import type { ForecastingService } from "../m09-forecasting/service";
-import type { AuditService } from "../m13-audit-reporting/service";
+import type { AuditPort } from "../../core/audit-port";
 
 export interface RecommendationView {
   id: string;
@@ -37,20 +37,20 @@ export class ReorderService {
     private readonly infra: Infra,
     private readonly forecasting: ForecastingService,
     private readonly ordering: OrderingService,
-    private readonly audit: AuditService,
+    private readonly audit: AuditPort,
   ) {}
 
   /** DDS: evaluateReorder(storeProductId) -> Suggestion (PROPOSED), or null if above threshold. */
-  evaluateReorder(actor: Actor, storeProductId: string): RecommendationView | null {
+  evaluateReorder(context: RequestContext, storeProductId: string): RecommendationView | null {
     throw notImplemented("M08 evaluate reorder");
   }
 
-  listRecommendations(storeId: string): RecommendationView[] {
+  listRecommendations(context: RequestContext): RecommendationView[] {
     throw notImplemented("M08 list recommendations");
   }
 
   /** DDS: reviewSuggestion(id, decision, qty) -> Result. */
-  reviewSuggestion(actor: Actor, recommendationId: string, review: ReviewDecision): RecommendationView {
+  reviewSuggestion(context: RequestContext, recommendationId: string, review: ReviewDecision): RecommendationView {
     throw notImplemented("M08 review suggestion");
   }
 }

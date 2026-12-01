@@ -1,19 +1,21 @@
 /**
- * M07 Suppliers and Purchase Orders (F12, F13, F14)
- * Subparts: SupplierRepository, OrderStateMachine, SupplierAdapter
- * Tests: T09, T19, T36, T38, T65 · Iteration 3
+ * M07 Suppliers and Purchase Orders (F12, F13, F14; UC-04, UC-08; Test Plan T07, D09, D19) · planned for Iteration 3
+ * Subparts: SupplierRepository, OrderStateMachine, PurchaseInvoiceService, SupplierAdapter
  *
- * - Transitions follow PURCHASE_ORDER_TRANSITIONS (@pharma/shared); others -> CONFLICT (T38).
- * - Only APPROVED orders are sent (T09); approval requires PHARMACIST_MANAGER for the order's store.
- * - sendOrder uses adapters.supplier with idempotencyKey = order id, so a retry never
- *   double-dispatches (T65); a failure leaves the order APPROVED for retry.
- * - Receiving against an order records stock through M03/M04 and flags short/over deliveries (T19).
+ * - Transitions follow PURCHASE_ORDER_TRANSITIONS (@pharma/shared); anything else is CONFLICT.
+ * - Only an APPROVED order is sent (T07 C1, D09). Sending uses the order ID as the
+ *   idempotency key, so a retry never dispatches twice.
+ * - A purchase invoice references its order and supplier. A duplicate supplier
+ *   invoice number, or lines that don't match the order, are rejected (T07 C3).
+ *   Invoices never change stock.
+ * - PARTIALLY_RECEIVED and RECEIVED come from the total of the order's linked GRNs
+ *   (T07 C4, C5). There is no "receive order" command.
  */
 import type { PurchaseOrderView } from "@pharma/shared";
+import type { AuditPort } from "../../core/audit-port";
 import { notImplemented } from "../../core/errors";
-import type { Actor } from "../../core/types";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
-import type { AuditService } from "../m13-audit-reporting/service";
 
 export interface SupplierInput {
   name: string;
@@ -30,47 +32,49 @@ export interface SupplierView extends SupplierInput {
 }
 
 export interface DraftOrderInput {
-  storeId: string;
   supplierId: string;
-  lines: { productId: string; qty: number; unitPriceCents: number }[];
+  lines: { productId: string; quantity: number; unitPriceCents: number }[];
   sourceRecommendationId?: string;
 }
 
-export interface OrderReceiptInput {
-  lines: { productId: string; receivedQty: number; lotNumber: string; expiresOn: string }[];
+export interface PurchaseInvoiceInput {
+  number: string;
+  invoiceDate: string;
+  currency: string;
+  lines: { productId: string; quantity: number; unitPriceCents: number; taxCents: number }[];
 }
 
 export class OrderingService {
   constructor(
     private readonly infra: Infra,
-    private readonly audit: AuditService,
+    private readonly audit: AuditPort,
   ) {}
 
-  listSuppliers(): SupplierView[] {
+  listSuppliers(context: RequestContext): SupplierView[] {
     throw notImplemented("M07 list suppliers");
   }
 
-  /** F12: negative lead time -> VALIDATION_ERROR (T36). */
-  createSupplier(actor: Actor, input: SupplierInput): SupplierView {
+  createSupplier(context: RequestContext, input: SupplierInput): SupplierView {
     throw notImplemented("M07 create supplier");
   }
 
-  /** DDS: draftOrder(lines) -> Order (DRAFT). Also called by M08 after an accepted recommendation. */
-  draftOrder(actor: Actor, input: DraftOrderInput): PurchaseOrderView {
+  /** Design M07: draftOrder(lines) -> PurchaseOrder (DRAFT) for the context pharmacy. Also called by M08. */
+  draftOrder(context: RequestContext, input: DraftOrderInput): PurchaseOrderView {
     throw notImplemented("M07 draft order");
   }
 
-  /** DDS: approveOrder(id, user) -> Order. */
-  approveOrder(actor: Actor, orderId: string): PurchaseOrderView {
+  /** Design M07: approveOrder(id, user) -> PurchaseOrder. */
+  approveOrder(context: RequestContext, orderId: string): PurchaseOrderView {
     throw notImplemented("M07 approve order");
   }
 
-  /** DDS: sendOrder(id) -> DeliveryStatus. */
-  async sendOrder(actor: Actor, orderId: string): Promise<PurchaseOrderView> {
+  /** Design M07: sendOrder(id) -> DispatchResult. */
+  async sendOrder(context: RequestContext, orderId: string): Promise<PurchaseOrderView> {
     throw notImplemented("M07 send order");
   }
 
-  receiveOrder(actor: Actor, orderId: string, input: OrderReceiptInput): PurchaseOrderView {
-    throw notImplemented("M07 receive order");
+  /** Design M07: recordPurchaseInvoice(orderId, invoice) -> PurchaseInvoice. */
+  recordPurchaseInvoice(context: RequestContext, orderId: string, input: PurchaseInvoiceInput): { purchaseInvoiceId: string } {
+    throw notImplemented("M07 record purchase invoice");
   }
 }

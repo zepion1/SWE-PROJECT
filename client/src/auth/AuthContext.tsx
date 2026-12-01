@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { ActorView, Role, SessionView } from "@pharma/shared";
+import type { ActorView, Role, SessionView, SignInChallengeView } from "@pharma/shared";
 import { api, setSessionRejectedHandler, setSessionToken } from "../api/client";
 
 /**
- * Staff session state (M01, F1).
+ * Staff session state (M01, F1, UC-02).
  * The bearer token lives in sessionStorage: it survives a page reload but is
  * cleared when the tab closes and is never shared across tabs. The server is
  * the authority: every request is re-authorized there.
@@ -17,7 +17,10 @@ export type AuthState =
 
 interface AuthApi {
   state: AuthState;
-  login(input: { email: string; password: string; otp: string }): Promise<void>;
+  /** UC-02 step 1: check username and password; the server emails a one-time code. */
+  login(input: { username: string; password: string }): Promise<SignInChallengeView>;
+  /** UC-02 step 3: check the emailed code and start the session. */
+  verify(input: { challengeId: string; code: string }): Promise<void>;
   logout(): Promise<void>;
 }
 
@@ -64,8 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionRejectedHandler(null);
   }, [signOutLocally]);
 
-  const login = useCallback<AuthApi["login"]>(async (input) => {
-    const session = await api.post<SessionView>("/auth/login", input);
+  const login = useCallback<AuthApi["login"]>((input) => api.post<SignInChallengeView>("/auth/login", input), []);
+
+  const verify = useCallback<AuthApi["verify"]>(async (input) => {
+    const session = await api.post<SessionView>("/auth/verify", input);
     writeToken(session.token);
     setState({ status: "signedIn", actor: session.actor });
   }, []);
@@ -78,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [signOutLocally]);
 
-  const value = useMemo(() => ({ state, login, logout }), [state, login, logout]);
+  const value = useMemo(() => ({ state, login, verify, logout }), [state, login, verify, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -96,5 +101,11 @@ export function useSignedInActor(): ActorView {
 }
 
 export function hasRole(actor: ActorView, ...roles: Role[]): boolean {
-  return actor.roles.some((r) => roles.includes(r.role));
+  return roles.includes(actor.role);
 }
+
+export const ROLE_LABELS: Record<Role, string> = {
+  PHARMACIST_MANAGER: "Pharmacist / Manager",
+  TECHNICIAN: "Technician",
+  SYSTEM_ADMIN: "System Administrator",
+};

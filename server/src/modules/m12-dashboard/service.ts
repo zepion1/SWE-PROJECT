@@ -1,7 +1,7 @@
 /**
  * M12 Dashboard and Alerts (F9, F10, F13, F24)
  * Subparts: DashboardQuery, AlertPublisher
- * Tests: T15, T33, T48 · Iteration 3
+ * Test Plan T12, D15 · planned for Iteration 5
  *
  * - Dashboard reflects committed state only; if analytics (forecasts) fail,
  *   set analyticsUnavailable = true but STILL return inventory panels (T48).
@@ -11,7 +11,7 @@
  */
 import type { DashboardSummary } from "@pharma/shared";
 import { notImplemented } from "../../core/errors";
-import type { Actor } from "../../core/types";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
 import type { ExpirationService } from "../m06-expiration/service";
 
@@ -21,12 +21,12 @@ export class DashboardService {
     private readonly expiration: ExpirationService,
   ) {}
 
-  /** DDS: getDashboard(storeId) -> DashboardDTO. */
-  getDashboard(actor: Actor, storeId: string): DashboardSummary {
+  /** Design M12: getDashboard(storeId) -> DashboardDTO, for the context pharmacy. */
+  getDashboard(context: RequestContext): DashboardSummary {
     throw notImplemented("M12 dashboard");
   }
 
-  /** DDS: runDailyAlerts(storeId, date) -> Summary. `date` is the store-local date. */
+  /** Design M12: runDailyAlerts(storeId, date) -> Summary. `date` is the store-local date. */
   runDailyAlerts(storeId: string, date: string): { created: number; existing: number } {
     throw notImplemented("M12 daily alerts");
   }

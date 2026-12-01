@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createTestApp } from "./helpers";
 
 /**
- * Skeleton contract: every DDS §8 route is mounted, staff routes fail closed
+ * Route contract: every Design §8 route is mounted, staff routes fail closed
  * without a session, and unbuilt modules answer 501 NOT_IMPLEMENTED.
  * Replace these with real behaviour tests as each module is implemented.
  */
@@ -12,20 +12,27 @@ describe("skeleton routing", () => {
 
   it.each([
     ["get", "/api/v1/products"],
-    ["post", "/api/v1/stores/store-montclair/receipts"],
+    ["post", "/api/v1/stores/store-montclair/delivery-checks"],
+    ["post", "/api/v1/stores/store-montclair/delivery-checks/dc-1/confirm"],
     ["get", "/api/v1/stores/store-montclair/inventory"],
     ["post", "/api/v1/adjustments"],
     ["post", "/api/v1/adjustments/adj-1/approve"],
     ["get", "/api/v1/stores/store-montclair/expiring"],
+    ["post", "/api/v1/stores/store-montclair/inventory-issues"],
+    ["get", "/api/v1/suppliers"],
     ["post", "/api/v1/orders"],
     ["post", "/api/v1/orders/po-1/approve"],
+    ["post", "/api/v1/orders/po-1/send"],
+    ["post", "/api/v1/orders/po-1/purchase-invoices"],
     ["get", "/api/v1/forecast/sp-montclair-amox"],
+    ["get", "/api/v1/stores/store-montclair/recommendations"],
     ["post", "/api/v1/recommendations/rec-1/review"],
     ["get", "/api/v1/stores/store-montclair/dashboard"],
     ["get", "/api/v1/stores/store-montclair/reports"],
     ["get", "/api/v1/audit"],
+    ["get", "/api/v1/admin/users"],
     ["post", "/api/v1/admin/users"],
-    ["post", "/api/v1/chat"],
+    ["post", "/api/v1/assistant/questions"],
   ] as const)("%s %s requires a staff session (401)", async (method, path) => {
     const res = await request(app)[method](path).send({});
     expect(res.status).toBe(401);

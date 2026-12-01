@@ -45,15 +45,17 @@ function renderAt(path: string) {
   );
 }
 
-const actor = (role: ActorView["roles"][number]["role"], displayName: string): ActorView => ({
-  userId: `u-${role}`,
-  email: `${role.toLowerCase()}@redhawk.test`,
+const actor = (role: ActorView["role"], username: string, displayName: string): ActorView => ({
+  userId: `u-${username}`,
+  username,
+  email: `${username}@redhawk.test`,
   displayName,
-  roles: [{ role, storeId: role === "SYSTEM_ADMIN" ? null : "store-montclair" }],
+  role,
+  pharmacyId: role === "SYSTEM_ADMIN" ? null : "store-montclair",
 });
-const manager = actor("PHARMACIST_MANAGER", "Morgan Manager");
-const technician = actor("TECHNICIAN", "Taylor Technician");
-const admin = actor("SYSTEM_ADMIN", "Avery Admin");
+const manager = actor("PHARMACIST_MANAGER", "manager", "Morgan Manager");
+const technician = actor("TECHNICIAN", "tech", "Taylor Technician");
+const admin = actor("SYSTEM_ADMIN", "admin", "Avery Admin");
 
 /** Simulate a session restored from sessionStorage. */
 function signedInAs(who: ActorView) {
@@ -83,22 +85,30 @@ describe("public portal", () => {
   });
 });
 
-describe("staff sign-in (F1)", () => {
+describe("staff sign-in (F1, UC-02)", () => {
   it("redirects to sign-in when there is no session", async () => {
     renderAt("/staff/products");
     expect(await screen.findByRole("heading", { name: "Staff sign-in" })).toBeTruthy();
   });
 
-  it("signs in with password + one-time code and returns to the requested page", async () => {
+  it("asks for the emailed code only after the password step succeeds, then opens the requested page", async () => {
     routes["POST /auth/login"] = (body) => {
-      expect(body).toEqual({ email: "manager@redhawk.test", password: "ChangeMe!123", otp: "123456" });
-      return [200, { token: "tok", expiresAt: "2026-11-19T23:00:00Z", actor: manager }];
+      expect(body).toEqual({ username: "manager", password: "ChangeMe!123" });
+      return [200, { challengeId: "ch-1", expiresAt: "2026-11-28T17:10:00Z", sentTo: "m***@redhawk.test" }];
+    };
+    routes["POST /auth/verify"] = (body) => {
+      expect(body).toEqual({ challengeId: "ch-1", code: "123456" });
+      return [200, { token: "tok", expiresAt: "2026-11-29T01:00:00Z", actor: manager }];
     };
     routes["GET /products"] = [200, { items: [amox], nextCursor: null }];
     renderAt("/staff/products");
 
-    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "manager@redhawk.test" } });
+    fireEvent.change(await screen.findByLabelText("Username"), { target: { value: "manager" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "ChangeMe!123" } });
+    expect(screen.queryByLabelText("One-time code")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect((await screen.findByRole("status")).textContent).toContain("m***@redhawk.test");
     fireEvent.change(screen.getByLabelText("One-time code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
@@ -107,14 +117,27 @@ describe("staff sign-in (F1)", () => {
     expect(sessionStorage.getItem("redhawk.session")).toBe("tok");
   });
 
-  it("shows the server's message when sign-in fails", async () => {
-    routes["POST /auth/login"] = [401, { code: "UNAUTHENTICATED", message: "Invalid email, password or one-time code" }];
+  it("keeps the password step and shows the server's message when the pair is wrong (T01 C2)", async () => {
+    routes["POST /auth/login"] = [401, { code: "UNAUTHENTICATED", message: "Username or password is incorrect" }];
     renderAt("/staff/login");
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "x@redhawk.test" } });
-    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "nope" } });
-    fireEvent.change(screen.getByLabelText("One-time code"), { target: { value: "000000" } });
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "tech.a" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Manager!234" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Username or password is incorrect");
+    expect(screen.queryByLabelText("One-time code")).toBeNull();
+  });
+
+  it("shows the server's message when the code is wrong (T01 C3)", async () => {
+    routes["POST /auth/login"] = [200, { challengeId: "ch-1", expiresAt: "x", sentTo: "t***@example.test" }];
+    routes["POST /auth/verify"] = [401, { code: "UNAUTHENTICATED", message: "The one-time code is incorrect or has expired." }];
+    renderAt("/staff/login");
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "tech.a" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Tech!234" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(await screen.findByLabelText("One-time code"), { target: { value: "123455" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Invalid email, password or one-time code");
+    expect((await screen.findByRole("alert")).textContent).toContain("incorrect or has expired");
+    expect(sessionStorage.getItem("redhawk.session")).toBeNull();
   });
 
   it("signing out clears the session and revokes it on the server", async () => {
@@ -135,8 +158,8 @@ describe("staff sign-in (F1)", () => {
   });
 });
 
-describe("role-aware staff navigation (N6, DDS §9.1)", () => {
-  it("pharmacy staff see every operations screen, but not Administration", async () => {
+describe("role-aware staff navigation (N6, Design Table 9.1.1)", () => {
+  it("managers see every operations screen, but not Administration", async () => {
     signedInAs(manager);
     renderAt("/staff");
     const nav = await screen.findByRole("navigation", { name: "Staff" });
@@ -144,6 +167,16 @@ describe("role-aware staff navigation (N6, DDS §9.1)", () => {
       expect(within(nav).getByRole("link", { name: s.title })).toBeTruthy();
     }
     expect(within(nav).queryByRole("link", { name: "Administration" })).toBeNull();
+  });
+
+  it("technicians don't see purchase orders, suppliers or forecasts", async () => {
+    signedInAs(technician);
+    renderAt("/staff");
+    const nav = await screen.findByRole("navigation", { name: "Staff" });
+    expect(within(nav).getByRole("link", { name: "Deliveries" })).toBeTruthy();
+    for (const hidden of ["Purchase orders", "Suppliers", "Forecasts & recommendations", "Administration"]) {
+      expect(within(nav).queryByRole("link", { name: hidden })).toBeNull();
+    }
   });
 
   it("administrators land on Administration", async () => {

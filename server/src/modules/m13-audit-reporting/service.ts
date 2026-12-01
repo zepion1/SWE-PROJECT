@@ -1,30 +1,17 @@
 /**
- * M13 Reporting and Audit (F3, F25)
- * Subparts: AuditWriter, ReportQueries, ExportSerializer
- * Tests: T16, T24, T49 · Iteration 1 (audit writer + audit log), Iteration 3 (reports)
+ * M13 Reporting and Audit (F3, F25; Test Plan T13, D16)
+ * Subparts: AuditWriter (implements the Audit Port), ReportQueries, ExportSerializer
  *
- * INVARIANT: `record` must be called INSIDE the caller's db.transaction(...)
- * so the audit row and the change it describes commit or roll back together
- * (DDS §4.1). If the audit insert throws, the caller's transaction aborts and
- * the change is not committed (fail closed, T16).
+ * Command modules call `record` through the injected AuditPort INSIDE their own
+ * db.transaction(...). If the audit insert throws, the command's transaction rolls
+ * back and nothing is committed (fail closed, D16).
  */
 import type { AuditEventView } from "@pharma/shared";
+import type { AuditEntry, AuditPort } from "../../core/audit-port";
 import { notImplemented } from "../../core/errors";
 import { newId } from "../../core/ids";
-import { actorId, type Actor } from "../../core/types";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
-import { assertAuthorized } from "../m01-identity/rbac";
-
-export interface AuditEntry {
-  actor: Actor;
-  storeId: string | null;
-  action: string; // e.g. "RECEIPT", "SALE", "ADJUSTMENT_APPROVED", "PRODUCT_UPDATED"
-  entityType: string; // e.g. "lot", "product", "purchase_order"
-  entityId: string;
-  before?: unknown;
-  after?: unknown;
-  requestId?: string;
-}
 
 export const REPORT_TYPES = ["INVENTORY_VALUE", "STOCK_MOVEMENT", "EXPIRATION_LOSS", "FORECAST_ACCURACY"] as const;
 export type ReportType = (typeof REPORT_TYPES)[number];
@@ -53,8 +40,8 @@ interface AuditRow {
   at: string;
 }
 
-/** Keys that must never be written to the audit trail, whatever the caller passes. */
-const SENSITIVE_KEY = /password|secret|token|otp/i;
+/** Keys that must never reach the audit trail, whatever the caller passes. */
+const SENSITIVE_KEY = /password|secret|token|otp|code_?hash/i;
 
 /** Defensive redaction: drop sensitive keys at any depth before serializing. */
 export function redact(value: unknown): unknown {
@@ -69,11 +56,12 @@ export function redact(value: unknown): unknown {
   return value;
 }
 
-export class AuditService {
+export class AuditService implements AuditPort {
   constructor(private readonly infra: Infra) {}
 
-  /** DDS: recordAudit(event) -> void. Append-only (DB triggers reject UPDATE/DELETE). */
+  /** Design M13: AuditPort.record(event) -> void. Append-only (triggers reject UPDATE and DELETE). */
   record(entry: AuditEntry): void {
+    const { context } = entry;
     this.infra.db
       .prepare(
         `INSERT INTO audit_events
@@ -82,23 +70,21 @@ export class AuditService {
       )
       .run(
         newId(),
-        entry.actor.kind,
-        actorId(entry.actor),
-        entry.storeId,
+        context.actorType,
+        context.actorId,
+        entry.storeId === undefined ? context.pharmacyId : entry.storeId,
         entry.action,
         entry.entityType,
         entry.entityId,
         entry.before === undefined ? null : JSON.stringify(redact(entry.before)),
         entry.after === undefined ? null : JSON.stringify(redact(entry.after)),
-        entry.requestId ?? null,
+        context.correlationId,
         this.infra.clock.now().toISOString(),
       );
   }
 
-  /** Q7 (proposed): the System Administrator reviews audit logs. Newest first. */
-  list(actor: Actor, query: AuditQuery): AuditEventView[] {
-    assertAuthorized(actor, "VIEW_AUDIT", null);
-
+  /** The System Administrator reviews audit logs (SRS Table 2.1.1). Newest first. */
+  list(_context: RequestContext, query: AuditQuery): AuditEventView[] {
     const where: string[] = [];
     const params: (string | number)[] = [];
     if (query.storeId) {
@@ -146,15 +132,15 @@ export class AuditService {
     }));
   }
 
-  /** DDS: exportReport(type, period) -> File. Returns CSV text; cells escaped by escapeCsvCell (T49). */
-  exportReport(actor: Actor, storeId: string, input: { type: ReportType; from: string; to: string }): string {
+  /** Design M13: exportReport(context, type, period) -> File. CSV for the context's pharmacy (T13). */
+  exportReport(context: RequestContext, input: { type: ReportType; from: string; to: string }): string {
     throw notImplemented("M13 report export");
   }
 }
 
 /**
- * Neutralise CSV/spreadsheet formula injection: prefix cells starting with
- * = + - @ (or tab / carriage return) with a single quote, and quote as needed (T49).
+ * Neutralize spreadsheet formula injection: prefix cells that start with
+ * = + - @ (or tab / carriage return) with a single quote, and quote as needed (T13 C5).
  */
 export function escapeCsvCell(value: unknown): string {
   throw notImplemented("M13 CSV escaping");

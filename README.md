@@ -121,7 +121,7 @@ Stage = Test Plan integration stage. Status: ✅ done · 🔄 built, needs chang
 
 | Module | Name | Stage | Test | Status | Code location |
 |---|---|---|---|---|---|
-| M01 | Identity and Authorization | I2 | T01 | 🔄 Sign-in uses an authenticator code in one step; needs username + emailed code, access gate and RequestContext | `server/src/modules/m01-identity` |
+| M01 | Identity and Authorization | I2 | T01 | ✅ Username + password, then an emailed code; sessions; lockout; access gate and RequestContext; staff accounts | `server/src/modules/m01-identity` |
 | M02 | Product Catalog | I2 | T02 | ✅ Catalog. Pharmacy-level price and reorder settings ⬜ | `server/src/modules/m02-catalog` |
 | M03 | Stock Receiving and Lot Registry | I4 | T03 | ⬜ | `server/src/modules/m03-receiving` |
 | M04 | Inventory Documents and Sales | I3 | T04 | ⬜ | `server/src/modules/m04-stock-ledger` |
@@ -133,7 +133,7 @@ Stage = Test Plan integration stage. Status: ✅ done · 🔄 built, needs chang
 | M10 | Public Catalog and Availability | I4 | T10 | ⬜ | `server/src/modules/m10-public-catalog` |
 | M11 | Pharmacy Proximity | I5 | T11 | ⬜ | `server/src/modules/m11-proximity` |
 | M12 | Dashboard and Alerts | I2 | T12 | ⬜ | `server/src/modules/m12-dashboard` |
-| M13 | Reporting and Audit | I1 | T13 | ✅ Audit writer and audit log; 🔄 becomes the Audit Port; reports ⬜ | `server/src/modules/m13-audit-reporting` |
+| M13 | Reporting and Audit | I1 | T13 | ✅ Audit Port implementation and audit log; reports ⬜ | `server/src/modules/m13-audit-reporting` |
 | M14 | POS and Offline Synchronization Adapter | I4 | T14 | ⬜ | `server/src/modules/m14-pos-adapter` |
 | M15 | Customer Accounts and Notices | I5 | T15 | ⬜ | `server/src/modules/m15-customers` |
 | M16 | AI Chat Interface (optional) | I5 | T16 | ⬜ | `server/src/modules/m16-ai-chat` |
@@ -238,29 +238,33 @@ The Vite dev server forwards `/api` requests to the backend.
 | `npm run db:migrate` / `npm run db:seed` | Apply schema migrations / load synthetic data |
 | `npm run drivers` | Run the module drivers |
 | `npm run worker` | Run the daily background jobs once (expiry alerts, forecasts, notices) |
-| `npm run mfa:code -- <email>` | Print a seeded user's current authenticator code (`MFA_MODE=totp`; removed with the emailed-code change) |
 
 ### Signing in (staff)
 
-> **Current build vs. design.** Today's build signs staff in with **email, password and a 6-digit authenticator code in one step**. Design v0.2 (UC-02, T01) changes this to two steps: **username and password**, then a **code emailed to the registered address** (`POST /auth/login` → `POST /auth/verify`). The instructions below describe the current build until that change lands (see [Roadmap](#roadmap)).
+Staff sign in at **http://localhost:5173/staff/login** in two steps (UC-02):
+1. Enter a **username and password**. If the pair is wrong, the page says so and no code is sent.
+2. The server **emails a 6-digit code** to the account's address. The code field appears only after the email is sent.
+3. Enter the code to start a session for the account's pharmacy.
 
-Staff sign in at **http://localhost:5173/staff/login**.
-
-| Seeded user | Role | Pharmacy |
+| Seeded username | Role | Pharmacy |
 |---|---|---|
-| `admin@redhawk.test` | System Administrator | all pharmacies |
-| `manager@redhawk.test` | Pharmacist / Manager | Montclair |
-| `tech@redhawk.test` | Technician | Montclair |
-| `tech.clifton@redhawk.test` | Technician | Clifton |
+| `admin` | System Administrator | all pharmacies |
+| `manager` | Pharmacist / Manager | Montclair |
+| `tech` | Technician | Montclair |
+| `tech.clifton` | Technician | Clifton |
 
-All seeded users share the dev-only password `ChangeMe!123`. All seed data is synthetic.
+All seeded accounts share the dev-only password `ChangeMe!123`. All seed data is synthetic.
 
-**One-time codes** depend on `MFA_MODE`:
+**Emailed codes.** The prototype has no real email provider, so the server prints every email to its console. `MFA_MODE` decides the code:
 - `dev` (the default in development and tests): the code is always `123456`.
-- `totp` (the default in production; `dev` is refused there): real authenticator codes (RFC 6238).
-  - Seeded users have fixed, public demo secrets. `npm run mfa:code -- manager@redhawk.test` prints the current code.
+- `email` (the default in production; `dev` is refused there): a random code, read from the printed email.
 
-Five consecutive failed sign-ins lock the account until a System Administrator unlocks it. Sessions last 8 hours.
+**Limits** (Iteration 2 defaults; see `TODO.md` › Design questions):
+- A code expires after **10 minutes**, works once, and starting a new sign-in cancels it.
+- **Five** consecutive failures (wrong passwords or wrong codes) lock the account until a System Administrator unlocks it.
+- Sessions last **8 hours** and end if the account is locked or moved to another pharmacy.
+
+**Upgrading an older local database:** migration `002` replaces the old stock tables, so run `npm run db:migrate` and then `npm run db:seed`. Previously seeded accounts get usernames from their email addresses.
 
 ### Environment variables (server)
 
@@ -269,7 +273,7 @@ Five consecutive failed sign-ins lock the account until a System Administrator u
 | `PORT` | `3000` | API port |
 | `DATABASE_PATH` | `./data/pharmacy.db` | SQLite file (relative to `server/`) |
 | `NODE_ENV` | `development` | `test` uses an in-memory database |
-| `MFA_MODE` | `dev` (`totp` in production) | `dev` accepts `123456`; `totp` requires authenticator codes |
+| `MFA_MODE` | `dev` (`email` in production) | Emailed sign-in code: `dev` always `123456`; `email` random |
 
 ## API conventions
 
@@ -322,7 +326,10 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 9. **Pharmacy isolation.** Staff never see or change another pharmacy's data.
 10. **Public privacy.** Customers never see exact quantities or Schedule II availability, and their location is never stored.
 
-> **Status:** today's code enforces rule 5 for catalog and staff-account changes, and rule 9 at the route level. The other rules arrive with their modules. The current schema (migration `001`) predates rules 1–4: it has `lots.qty_on_hand` and a `stock_movements` ledger, though no code writes to them. Migration `002` will replace them in Iteration 2.
+> **Status:**
+> - **Database:** migration `002` enforces rules 1–4. The `lot_stock` view calculates stock, triggers keep GRNs and GINs immutable, and a trigger rejects any GIN line that would make stock negative.
+> - **Code:** rule 5 is enforced for catalog and staff-account changes, and rule 9 by the API access gate.
+> - Rules 6–8 and 10 arrive with their modules.
 
 ## Roadmap
 
@@ -331,7 +338,7 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 | Stage | Modules | Status |
 |---|---|---|
 | I1 | M13, M09 | M13 audit writer ✅ (reports ⬜) · M09 ⬜ |
-| I2 | M01, M02, M12 | M01 🔄 · M02 ✅ · M12 ⬜ |
+| I2 | M01, M02, M12 | M01 ✅ · M02 ✅ · M12 ⬜ |
 | I3 | M04, M07 | ⬜ |
 | I4 | M03, M05, M06, M08, M10, M14 | ⬜ |
 | I5 | M11, M15, M16 | ⬜ (M16 optional) |
@@ -343,7 +350,7 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 |---|---|---|
 | **0** | ✅ PR #4 | Monorepo, schema, route stubs, module drivers, CI |
 | **1** | ✅ PR #5 | M13 audit writer and audit log; M01 sign-in (authenticator code), sessions, lockout, roles, staff accounts; M02 catalog; staff sign-in, Products and Administration pages |
-| **2** | proposed | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permission table per Design §9.1; migration `002` (GRN/GIN, invoices, delivery checks, `lot_stock` view, offline tables); test names moved to Test Plan v1.0 IDs (T01, T02, T13) |
+| **2** | ✅ this PR | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permissions per Design Table 9.1.1; migration `002` (GRN/GIN, invoices, delivery checks, count requests, `lot_stock` view); stub routes renamed to Design §8 paths; tests named after Test Plan v1.0 (T01, T02) and Design examples (D16, D18). Offline-sync tables move to Iteration 4 with M14. |
 | **3** | proposed | **I3:** M04 calculated stock, sales with first-expired-first-out allocation, GIN + sales invoice (T04); M07 orders, approval, dispatch, purchase invoices, receipt status from GRNs (T07) |
 | **4** | proposed | **I4 inventory:** M03 delivery inspection (T03); M05 count corrections (T05); M06 expiry alerts and disposals (T06); M14 POS and offline sync with the POS simulator (T14) |
 | **5** | proposed | **I4 and I1–I2 remainder:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12) |
@@ -367,7 +374,7 @@ This order builds the T18 acceptance path first. Each module is still integratio
 - **Integration tests** call the real Express app against an in-memory SQLite database (`NODE_ENV=test`).
 - **Module drivers** (`server/src/drivers/`) call each module's exports with representative inputs and print a structured result.
 - **Coverage:** `npm run test:coverage` fails if line or statement coverage falls below 70% in either workspace (N9).
-- **Old test IDs:** existing tests still use IDs from Test Plan draft 0.2 (for example T21 and T25). Iteration 2 renames them to Test Plan v1.0 cases.
+- **Implemented so far:** T01 C1–C4 (`server/tests/t01-identity.test.ts`), T02 C1–C5 (`t02-catalog.test.ts`), D16 and D18 (`access-gate.test.ts`), Design Table 9.1.1 (`permissions.test.ts`), and the T06 expiration boundaries (`domain.test.ts`).
 
 ## Development workflow
 
@@ -385,8 +392,11 @@ Decisions the documents settled, with the code that applies them. Open questions
 | Topic | Decision | Source | In code |
 |---|---|---|---|
 | Stack | TypeScript, React + Vite, Express, SQLite (better-sqlite3), Zod, Vitest | Design §2.3 | ✅ |
-| Stock model | Calculated from immutable GRN and GIN lines; invoices don't affect stock | SRS F3, F7; Design §5 | Iteration 2 |
-| Staff sign-in | Username + password, then an emailed one-time code | SRS UC-02; Design M01 | Iteration 2 |
+| Stock model | Calculated from immutable GRN and GIN lines; invoices don't affect stock | SRS F3, F7; Design §5 | ✅ schema (migration `002`); posting documents from Iteration 3 |
+| Staff sign-in | Username + password, then an emailed one-time code | SRS UC-02; Design M01 | ✅ |
+| Sign-in limits | Code valid 10 minutes, single use; 5 failures lock the account | Iteration 2 default; needs team sign-off (`TODO.md`) | ✅ |
+| Role scope | One role and one pharmacy per staff account | Design §4.1; UC-03 | ✅ (DB unique index) |
+| Access control | API access gate builds an immutable RequestContext; modules write audit through the Audit Port | Design §3.2, §4.1 | ✅ |
 | Expiration | Unsellable from 00:00 pharmacy-local time on the expiration date | Design §4; T06 | ✅ `m06-expiration/service.ts` |
 | Low Stock | Positive and at or below the pharmacy's low-stock threshold; Out of Stock at 0 | Design §4 | ⬜ (M10) |
 | Self-approval | A manager can't approve their own correction | Design M05 | ⬜ (M05; the `ALLOW_SELF_APPROVAL = false` default is set) |

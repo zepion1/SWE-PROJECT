@@ -19,7 +19,7 @@ export interface ScreenSpec {
 const PHARMACY_STAFF: Role[] = ["TECHNICIAN", "PHARMACIST_MANAGER"];
 
 export function canSee(spec: ScreenSpec, actor: ActorView): boolean {
-  return !spec.roles || actor.roles.some((r) => spec.roles!.includes(r.role));
+  return !spec.roles || spec.roles.includes(actor.role);
 }
 
 export const staffScreens: ScreenSpec[] = [
@@ -28,8 +28,8 @@ export const staffScreens: ScreenSpec[] = [
     title: "Dashboard",
     module: "M12",
     requirements: ["F24", "F9", "F10", "F13"],
-    iteration: 3,
-    summary: "Low-stock items, expiring lots, pending orders and AI alerts for your store.",
+    iteration: 5,
+    summary: "Low-stock items, expiring lots, pending orders and AI alerts for your pharmacy.",
     roles: PHARMACY_STAFF,
   },
   {
@@ -37,26 +37,26 @@ export const staffScreens: ScreenSpec[] = [
     title: "Stock on hand",
     module: "M04",
     requirements: ["F7"],
-    iteration: 2,
-    summary: "Real-time quantity per product, broken down by lot, with search and filters.",
+    iteration: 3,
+    summary: "Stock on hand per lot, calculated from goods received notes minus goods issue notes, with search and filters.",
     roles: PHARMACY_STAFF,
   },
   {
     path: "/staff/receive",
-    title: "Receive stock",
+    title: "Deliveries",
     module: "M03",
     requirements: ["F5"],
-    iteration: 2,
-    summary: "Scan a barcode or type lot number, expiration date, quantity and supplier.",
+    iteration: 4,
+    summary: "Technicians inspect each delivery against its purchase order and invoice. A correct delivery creates a GRN at once; a Pharmacist / Manager confirms the kept quantities of an incorrect one.",
     roles: PHARMACY_STAFF,
   },
   {
     path: "/staff/adjustments",
-    title: "Adjustments & counts",
+    title: "Counts & corrections",
     module: "M05",
     requirements: ["F6", "F8"],
-    iteration: 2,
-    summary: "Record discrepancies and cycle counts; pharmacists approve or reject pending corrections.",
+    iteration: 4,
+    summary: "Enter a physical count. A difference becomes a correction request; when a manager approves it, a correction GRN or GIN updates stock.",
     roles: PHARMACY_STAFF,
   },
   {
@@ -64,8 +64,8 @@ export const staffScreens: ScreenSpec[] = [
     title: "Expiring items",
     module: "M06",
     requirements: ["F9", "F10", "F11"],
-    iteration: 2,
-    summary: "Expired and soon-to-expire lots (30 / 60 / 90 days), first-expired-first-out advice, disposals.",
+    iteration: 4,
+    summary: "Expired and soon-to-expire lots (30 / 60 / 90 days), first-expired-first-out advice, and disposals or supplier returns recorded as GINs.",
     roles: PHARMACY_STAFF,
   },
   {
@@ -83,8 +83,8 @@ export const staffScreens: ScreenSpec[] = [
     module: "M07",
     requirements: ["F13", "F14"],
     iteration: 3,
-    summary: "Draft, approve, send and receive purchase orders; delivery discrepancies are flagged.",
-    roles: PHARMACY_STAFF,
+    summary: "Draft, approve and send purchase orders and record purchase invoices. Received status comes from linked GRNs.",
+    roles: ["PHARMACIST_MANAGER"],
   },
   {
     path: "/staff/suppliers",
@@ -92,24 +92,24 @@ export const staffScreens: ScreenSpec[] = [
     module: "M07",
     requirements: ["F12"],
     iteration: 3,
-    summary: "Supplier contacts, lead times, minimum orders, prices and product reorder points.",
-    roles: PHARMACY_STAFF,
+    summary: "Supplier contacts, lead times, minimum orders and prices.",
+    roles: ["PHARMACIST_MANAGER"],
   },
   {
     path: "/staff/forecasts",
     title: "Forecasts & recommendations",
     module: "M08 / M09",
     requirements: ["F15", "F16", "F17", "F18"],
-    iteration: 4,
-    summary: "7 / 30 / 90-day demand forecasts and reorder suggestions to accept, edit or reject. Advisory only.",
-    roles: PHARMACY_STAFF,
+    iteration: 5,
+    summary: "7 / 30 / 90-day demand forecasts, warnings and reorder suggestions to accept, change or reject. Advisory only.",
+    roles: ["PHARMACIST_MANAGER"],
   },
   {
     path: "/staff/reports",
     title: "Reports",
     module: "M13",
     requirements: ["F25"],
-    iteration: 3,
+    iteration: 6,
     summary: "Inventory value, stock movement, expiration losses and forecast accuracy, exportable as CSV.",
     roles: PHARMACY_STAFF,
   },

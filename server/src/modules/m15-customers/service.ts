@@ -1,11 +1,11 @@
 /**
  * M15 Customer Accounts and Notices (F2, F23)
  * Subparts: CustomerAuth, SubscriptionService, NotificationWorker
- * Tests: T20, T23, T47 · Iteration 5
+ * Test Plan T15, D20 · planned for Iteration 6
  *
  * - Search never requires an account (F2); registration only unlocks subscriptions.
- * - Notices contain the product name and store only: no health details, no quantities (T47).
- * - Unsubscribed -> no further notices (T20). Guests cannot subscribe (T47).
+ * - Notices contain the product name and store only: no health details, no quantities (T15).
+ * - Unsubscribed -> no further notices (T15 C5). Guests cannot subscribe.
  */
 import { notImplemented } from "../../core/errors";
 import type { Infra } from "../../context";

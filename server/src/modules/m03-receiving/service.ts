@@ -1,40 +1,48 @@
 /**
- * M03 Stock Receiving and Lot Registry (F5, F7)
- * Subparts: ReceiptValidator, LotMatcher, ReceiptCommand
- * Tests: T01, T02, T27, T28 · Iteration 2
+ * M03 Stock Receiving and Lot Registry (F5, F7; UC-01; Test Plan T03, D01, D02) · planned for Iteration 4
+ * Subparts: DeliveryCheckValidator, PurchaseLineMatcher, GRNGenerator
  *
- * Flow (ARCHITECTURE.md UC-01): check idempotency key -> validate -> M04.applyReceipt
- * - same key + same payload  -> return the original receipt, no second increase (T02)
- * - same key + other payload -> CONFLICT
- * - existing lot number with a different expiry -> CONFLICT "inconsistent lot" (T27)
- * - qty <= 0 -> VALIDATION_ERROR; already-expired lot -> QUARANTINED, never sellable (T28)
+ * inspectDelivery compares each entered package (NDC, lot, expiration date,
+ * physical count) with the purchase order and its linked purchase invoice:
+ * - every entry matches                  -> delivery check CORRECT and one GRN at once (T03 C1)
+ * - extra, missing or expired product, or a confirmed quantity difference
+ *                                        -> delivery check INCORRECT with named discrepancies (T03 C2–C5)
+ * confirmDelivery (Pharmacist / Manager) records the kept quantities and an
+ * explanation, then generates one GRN for the kept, ordered, unexpired quantities.
+ * The same idempotency key and payload return the original result and create no
+ * second check or GRN (T03 C6). The order must belong to the context pharmacy and
+ * be APPROVED, SENT or PARTIALLY_RECEIVED. Check, GRN, lots and audit commit together.
  */
-import type { ReceiptResult } from "@pharma/shared";
+import type { DeliveryCheckResult, DeliveryEntry } from "@pharma/shared";
+import type { AuditPort } from "../../core/audit-port";
 import { notImplemented } from "../../core/errors";
-import type { Actor } from "../../core/types";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
-import type { StockLedgerService } from "../m04-stock-ledger/service";
 
-export interface ReceiveStockInput {
-  storeId: string;
-  productId: string;
-  supplierId: string;
-  lotNumber: string;
-  /** Store-local calendar date, YYYY-MM-DD. */
-  expiresOn: string;
-  quantity: number;
-  /** Raw scanned barcode, when received by scan rather than manual entry. */
-  barcode?: string;
+export interface InspectDeliveryInput {
+  purchaseOrderId: string;
+  purchaseInvoiceId: string;
+  entries: DeliveryEntry[];
+}
+
+export interface ConfirmDeliveryInput {
+  kept: { deliveryCheckLineId: string; keptQuantity: number }[];
+  explanation: string;
 }
 
 export class ReceivingService {
   constructor(
     private readonly infra: Infra,
-    private readonly ledger: StockLedgerService,
+    private readonly audit: AuditPort,
   ) {}
 
-  /** DDS: receiveStock(storeId, productId, lot, expiry, qty, supplier, idempotencyKey) -> Receipt */
-  receiveStock(actor: Actor, input: ReceiveStockInput, idempotencyKey: string): ReceiptResult {
-    throw notImplemented("M03 receive stock");
+  /** Design M03: inspectDelivery(purchaseOrderId, purchaseInvoiceId, entries, technicianId, idempotencyKey). */
+  inspectDelivery(context: RequestContext, input: InspectDeliveryInput, idempotencyKey: string): DeliveryCheckResult {
+    throw notImplemented("M03 delivery inspection");
+  }
+
+  /** UC-01 completion of an incorrect delivery (Pharmacist / Manager). */
+  confirmDelivery(context: RequestContext, deliveryCheckId: string, input: ConfirmDeliveryInput): DeliveryCheckResult {
+    throw notImplemented("M03 delivery confirmation");
   }
 }

@@ -2,47 +2,38 @@ import { Router } from "express";
 import { z } from "zod";
 import { ok, param, parse } from "../../core/http";
 import type { AppContext } from "../../context";
-import { requirePermission, requireStaff } from "../m01-identity/middleware";
+import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 import { ADJUSTMENT_REASON_CODES } from "./service";
 
+/**
+ * Follows the M05 signature and T05 (a counted quantity). Design §8 lists
+ * "lot, delta, reason"; that mismatch is an open question in TODO.md.
+ */
 const adjustmentBody = z.object({
   lotId: z.string().min(1),
-  delta: z.number().int().refine((d) => d !== 0, "delta must not be zero"),
+  countedQuantity: z.number().int().min(0, "The physical count must be a nonnegative whole number"),
   reasonCode: z.enum(ADJUSTMENT_REASON_CODES),
-  note: z.string().max(500).optional(),
+  explanation: z.string().trim().min(1, "A reason is required").max(500),
 });
 
-/** DDS Appendix A: { "decision": "APPROVE", "expectedVersion": 3 } */
-const reviewBody = z.object({
+/** Design Appendix A: { "decision": "APPROVE", "expectedVersion": 3 } */
+const decisionBody = z.object({
   decision: z.enum(["APPROVE", "REJECT"]),
   expectedVersion: z.number().int().positive(),
 });
 
-const cycleCountBody = z.object({
-  lotId: z.string().min(1),
-  countedQty: z.number().int().min(0),
-});
-
 export function adjustmentsRouter(ctx: AppContext): Router {
   const r = Router();
+  const gate = createAccessGate(ctx.identity);
 
-  // Store scope is derived from the lot inside the service.
-  r.post("/adjustments", requireStaff, (req, res) => {
-    ok(req, res, ctx.adjustments.requestAdjustment(req.actor!, parse(adjustmentBody, req.body)), 201);
+  // The lot's pharmacy must be the context pharmacy; the service filters by it.
+  r.post("/adjustments", gate("RECORD_COUNT"), (req, res) => {
+    ok(req, res, ctx.adjustments.requestAdjustment(requestContext(req), parse(adjustmentBody, req.body)), 201);
   });
 
-  r.post("/adjustments/:id/approve", requireStaff, (req, res) => {
-    ok(req, res, ctx.adjustments.reviewAdjustment(req.actor!, param(req, "id"), parse(reviewBody, req.body)));
+  r.post("/adjustments/:id/approve", gate("APPROVE_ADJUSTMENT"), (req, res) => {
+    ok(req, res, ctx.adjustments.decideAdjustment(requestContext(req), param(req, "id"), parse(decisionBody, req.body)));
   });
-
-  r.post(
-    "/stores/:storeId/cycle-counts",
-    requirePermission("REQUEST_ADJUSTMENT", { storeParam: "storeId" }),
-    (req, res) => {
-      const body = parse(cycleCountBody, req.body);
-      ok(req, res, ctx.adjustments.recordCycleCount(req.actor!, { ...body, storeId: param(req, "storeId") }));
-    },
-  );
 
   return r;
 }

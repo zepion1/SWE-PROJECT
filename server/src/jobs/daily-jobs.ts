@@ -1,13 +1,15 @@
 /**
  * Background jobs (DDS §3: "Background worker: alerts/forecasts/notifications").
- * Jobs act under the WORKER service identity and call application services only;
+ * Jobs act under the WORKER service context and call application services only;
  * they never write tables directly.
  */
 import { AppError } from "../core/errors";
-import type { Actor } from "../core/types";
+import { serviceContext, type RequestContext } from "../core/request-context";
 import type { AppContext } from "../context";
 
-export const WORKER_ACTOR: Actor = { kind: "SERVICE", serviceName: "WORKER" };
+export function workerContext(runId: string): RequestContext {
+  return serviceContext("WORKER", `daily-jobs:${runId}`);
+}
 
 export interface JobOutcome {
   job: string;

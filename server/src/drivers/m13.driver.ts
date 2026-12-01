@@ -1,10 +1,9 @@
-// M13 Reporting and Audit: driver for recordAudit(event) -> void
-import type { AuditEntry } from "../modules/m13-audit-reporting/service";
+// M13 Reporting and Audit: driver for AuditPort.record(event) -> void
+import type { AuditEntry } from "../core/audit-port";
 import { defineDriver, fixtures } from "./harness";
 
 const sampleInput: AuditEntry = {
-  actor: fixtures.manager,
-  storeId: "store-montclair",
+  context: fixtures.manager,
   action: "PRODUCT_UPDATED",
   entityType: "product",
   entityId: "prod-amox",

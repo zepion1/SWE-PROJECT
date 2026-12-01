@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ROLES, type AuditEventView, type Role, type StaffUserCreated, type StaffUserView, type StoreView } from "@pharma/shared";
+import { ROLES, type AuditEventView, type Role, type StaffUserView, type StoreView } from "@pharma/shared";
 import { api, describeError } from "../../api/client";
+import { ROLE_LABELS } from "../../auth/AuthContext";
 
-const ROLE_LABELS: Record<Role, string> = {
-  TECHNICIAN: "Technician",
-  PHARMACIST_MANAGER: "Pharmacist / Manager",
-  SYSTEM_ADMIN: "System Administrator",
-};
-
-/** System Administrator console (M01: F1 staff accounts; M13: F3 audit log, Q7). */
+/** System Administrator console (M01: F1, UC-03 staff accounts; M13: F3 audit log). */
 export function AdminPage() {
   const [users, setUsers] = useState<StaffUserView[]>([]);
   const [stores, setStores] = useState<StoreView[]>([]);
   const [audit, setAudit] = useState<AuditEventView[]>([]);
-  const [created, setCreated] = useState<StaffUserCreated | null>(null);
+  const [created, setCreated] = useState<StaffUserView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -44,7 +39,7 @@ export function AdminPage() {
     }
   }
 
-  const storeName = (id: string | null) => (id === null ? "All stores" : (stores.find((s) => s.id === id)?.name ?? id));
+  const storeName = (id: string | null) => (id === null ? "All pharmacies" : (stores.find((s) => s.id === id)?.name ?? id));
 
   return (
     <section aria-labelledby="page-title">
@@ -65,15 +60,9 @@ export function AdminPage() {
 
       {created ? (
         <div className="rh-card rh-secret" role="status">
-          <h2>Account created for {created.user.email}</h2>
           <p>
-            Give this authenticator setup to the user now. <strong>It is shown only once.</strong>
-          </p>
-          <p>
-            Secret: <code>{created.mfaSetup.secret}</code>
-          </p>
-          <p className="rh-break">
-            Setup link: <code>{created.mfaSetup.otpauthUri}</code>
+            Account <strong>{created.username}</strong> created for {created.email}. They sign in with their username
+            and the temporary password, then a code emailed to that address.
           </p>
           <button type="button" className="rh-button rh-button--secondary" onClick={() => setCreated(null)}>
             Done
@@ -86,9 +75,11 @@ export function AdminPage() {
         <table className="rh-table">
           <thead>
             <tr>
+              <th scope="col">Username</th>
               <th scope="col">Name</th>
               <th scope="col">Email</th>
-              <th scope="col">Roles</th>
+              <th scope="col">Role</th>
+              <th scope="col">Pharmacy</th>
               <th scope="col">Status</th>
               <th scope="col">Actions</th>
             </tr>
@@ -96,9 +87,11 @@ export function AdminPage() {
           <tbody>
             {users.map((u) => (
               <tr key={u.userId}>
+                <td>{u.username}</td>
                 <td>{u.displayName}</td>
                 <td>{u.email}</td>
-                <td>{u.roles.map((r) => `${ROLE_LABELS[r.role]} · ${storeName(r.storeId)}`).join("; ")}</td>
+                <td>{ROLE_LABELS[u.role]}</td>
+                <td>{storeName(u.pharmacyId)}</td>
                 <td>{u.status}</td>
                 <td>
                   {u.status === "LOCKED" ? (
@@ -128,7 +121,7 @@ export function AdminPage() {
             {audit.map((e) => (
               <tr key={e.id}>
                 <td>{e.at.replace("T", " ").slice(0, 19)}</td>
-                <td>{users.find((u) => u.userId === e.actorId)?.email ?? e.actorId}</td>
+                <td>{users.find((u) => u.userId === e.actorId)?.username ?? e.actorId}</td>
                 <td>{e.action}</td>
                 <td>
                   {e.entityType} <code>{e.entityId}</code>
@@ -142,7 +135,7 @@ export function AdminPage() {
   );
 }
 
-function CreateUserForm({ stores, onCreated }: { stores: StoreView[]; onCreated: (r: StaffUserCreated) => void }) {
+function CreateUserForm({ stores, onCreated }: { stores: StoreView[]; onCreated: (u: StaffUserView) => void }) {
   const [role, setRole] = useState<Role>("TECHNICIAN");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -154,11 +147,13 @@ function CreateUserForm({ stores, onCreated }: { stores: StoreView[]; onCreated:
     setBusy(true);
     setError(null);
     try {
-      const result = await api.post<StaffUserCreated>("/admin/users", {
+      const result = await api.post<StaffUserView>("/admin/users", {
+        username: String(form.get("username") ?? ""),
         email: String(form.get("email") ?? ""),
         displayName: String(form.get("displayName") ?? ""),
         password: String(form.get("password") ?? ""),
-        roles: [{ role, storeId: role === "SYSTEM_ADMIN" ? null : String(form.get("storeId") ?? "") }],
+        role,
+        pharmacyId: role === "SYSTEM_ADMIN" ? null : String(form.get("pharmacyId") ?? ""),
       });
       formEl.reset();
       setRole("TECHNICIAN");
@@ -175,7 +170,12 @@ function CreateUserForm({ stores, onCreated }: { stores: StoreView[]; onCreated:
       <summary>Create staff account</summary>
       <form onSubmit={onSubmit} className="rh-form-grid">
         <div className="rh-field">
-          <label htmlFor="new-email">Email</label>
+          <label htmlFor="new-username">Username</label>
+          <input id="new-username" name="username" autoComplete="off" autoCapitalize="none" pattern="[a-z0-9][a-z0-9._\-]{2,31}" aria-describedby="new-username-help" required />
+          <small id="new-username-help" className="rh-muted">3–32 lowercase letters, digits, dots, dashes or underscores.</small>
+        </div>
+        <div className="rh-field">
+          <label htmlFor="new-email">Email (receives sign-in codes)</label>
           <input id="new-email" name="email" type="email" autoComplete="off" required />
         </div>
         <div className="rh-field">
@@ -198,8 +198,8 @@ function CreateUserForm({ stores, onCreated }: { stores: StoreView[]; onCreated:
         </div>
         {role !== "SYSTEM_ADMIN" ? (
           <div className="rh-field">
-            <label htmlFor="new-store">Store</label>
-            <select id="new-store" name="storeId" required>
+            <label htmlFor="new-store">Pharmacy</label>
+            <select id="new-store" name="pharmacyId" required>
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}

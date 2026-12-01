@@ -140,7 +140,7 @@ Public routes skip the gate and carry no staff context. Jobs, the POS adapter an
 | Adapters | Published ports only | Write stock directly |
 | Jobs | Application-service commands under a service context, audited | Bypass audit |
 
-> **Status:** today's code authenticates in `m01-identity/middleware.ts` and checks the store from the route parameter. Services call `assertAuthorized` themselves and import `AuditService` directly. Iteration 2 replaces this with the access gate, RequestContext and Audit Port.
+> **Status:** implemented in Iteration 2. The gate is in `server/src/modules/m01-identity/access-gate.ts`, the context in `server/src/core/request-context.ts`, and the port in `server/src/core/audit-port.ts`. M01's own admin operations also re-check `rbac.ts`.
 
 ## 4. Module map (M01–M16)
 
@@ -238,7 +238,7 @@ The data model implements Design §5:
 
 Tables whose `id` is marked "not in Design 5" aren't in Design §5. The implementation needs them: sessions and sign-in challenges (M01), supplier prices (F12), and idempotency keys (M03 replay, T03 C6).
 
-> **Status:** migration `001_initial.sql` predates this model. It still has `lots.qty_on_hand` and a `stock_movements` ledger, though no code writes to them. Migration `002` will replace them with the tables below.
+> **Status:** migration `002_document_model.sql` implements §5.1 and §5.2 and the constraints below. In §5.3, `OFFLINE_TRANSACTION` and `SYNCHRONIZATION_CONFLICT` come later with M14, because the queue location and the meaning of a conflict are open questions in `TODO.md`.
 
 ### 5.1 Pharmacies, identity, catalog and customers
 
@@ -289,9 +289,11 @@ erDiagram
     SIGN_IN_CHALLENGE {
         string id PK "not in Design 5"
         string user_id FK
-        string code_hash
-        string expires_at
+        string code_hash "never the code itself"
+        string created_at
+        string expires_at "10 minutes"
         int attempts
+        string consumed_at "used or superseded"
     }
     PRODUCT {
         string id PK
@@ -526,20 +528,21 @@ erDiagram
     }
 ```
 
-The `LotStock` view (planned for migration `002`):
+The `lot_stock` view (migration `002`). It lists every lot, including lots with zero stock:
 
 ```sql
 CREATE VIEW lot_stock AS
-SELECT store_id, product_id, lot_id, SUM(quantity) AS on_hand
-FROM (
-  SELECT g.store_id, l.product_id, l.lot_id, l.quantity
-  FROM grn_lines l JOIN grns g ON g.id = l.grn_id
-  UNION ALL
-  SELECT g.store_id, l.product_id, l.lot_id, -l.quantity
-  FROM gin_lines l JOIN gins g ON g.id = l.gin_id
-)
-GROUP BY store_id, product_id, lot_id;
+SELECT
+  sp.store_id   AS store_id,
+  sp.product_id AS product_id,
+  l.id          AS lot_id,
+  COALESCE((SELECT SUM(quantity) FROM grn_lines WHERE lot_id = l.id), 0)
+    - COALESCE((SELECT SUM(quantity) FROM gin_lines WHERE lot_id = l.id), 0) AS on_hand
+FROM lots l
+JOIN store_products sp ON sp.id = l.store_product_id;
 ```
+
+Triggers check that each GRN or GIN line matches its lot's product, pharmacy and expiration date. They also reject a GIN line larger than the lot's `on_hand`.
 
 ### 5.3 Analytics, alerts, audit and synchronization
 
@@ -696,7 +699,12 @@ sequenceDiagram
     Note over UI,M01: Later requests pass the access gate, which builds the RequestContext. Another pharmacy's data returns 403 (T01 C4, D18).
 ```
 
-> **Status:** the code on `main` signs in with email, password and an authenticator-app (TOTP) code in a single request. Iteration 2 replaces it with this flow.
+> **Status:** implemented in Iteration 2.
+> - **Code limits:** a code lives 10 minutes and works once; starting a new sign-in cancels older codes.
+> - **Lockout:** wrong passwords and wrong codes both count toward a 5-failure lockout.
+> - **Email failure:** if the code can't be emailed, the server returns `503` and leaves no usable code.
+>
+> These limits are defaults pending team sign-off (`TODO.md`).
 
 ### UC-05 POS sale with first-expired-first-out allocation (F6, F10, T04)
 
@@ -1012,13 +1020,13 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | Method | Path | Owner | Caller | Source | Status and notes |
 |---|---|---|---|---|---|
 | GET | `/health` | core | public | proposed | ✅ |
-| POST | `/auth/login` | M01 | public | §8 | 🔄 Today: email + password + code in one request. Design: username + password, then an emailed code; returns a challenge ID |
-| POST | `/auth/verify` | M01 | public | §8 | ⬜ Challenge ID + emailed code → session |
+| POST | `/auth/login` | M01 | public | §8 | ✅ Username + password → emails a code, returns challenge ID and masked address |
+| POST | `/auth/verify` | M01 | public | §8 | ✅ Challenge ID + emailed code → session scoped to the account's pharmacy |
 | POST | `/auth/logout` | M01 | staff | proposed | ✅ |
 | GET | `/auth/me` | M01 | staff | proposed | ✅ |
 | GET | `/stores` | M01 | staff | proposed | ✅ |
 | GET | `/admin/users` | M01 | admin | proposed | ✅ |
-| POST | `/admin/users` | M01 | admin | proposed (UC-03) | 🔄 Will take username and email, and stop returning an authenticator setup link |
+| POST | `/admin/users` | M01 | admin | proposed (UC-03) | ✅ Username, email, name, password, one role and pharmacy |
 | POST | `/admin/users/:id/unlock` | M01 | admin | proposed | ✅ Lockout isn't in the design (see `TODO.md`) |
 | GET | `/products` | M02 | staff | §8 | ✅ |
 | GET | `/products/:id` | M02 | staff | proposed | ✅ |
@@ -1026,14 +1034,14 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | PATCH | `/products/:id` | M02 | manager | proposed (UC-04) | ✅ |
 | PATCH | `/stores/:id/products/:productId` | M02, M08 | manager | proposed (UC-04) | ⬜ Cash price, reorder point, low-stock threshold |
 | GET, POST | `/suppliers` | M07 | manager | proposed (UC-04) | ⬜ |
-| POST | `/stores/:id/delivery-checks` | M03 | technician | §8 | ⬜ `Idempotency-Key` header. Today's stub path: `/stores/:storeId/receipts` |
+| POST | `/stores/:id/delivery-checks` | M03 | technician | §8 | ⬜ `Idempotency-Key` header |
 | POST | `/stores/:id/delivery-checks/:checkId/confirm` | M03 | manager | proposed (UC-01) | ⬜ Kept quantities + explanation for an incorrect delivery |
 | GET | `/stores/:id/inventory` | M04 | staff | §8 | ⬜ Per-lot LotStock with filters |
 | POST | `/stores/:id/sales-events` | M14 | POS service | §8 | ⬜ Signed; idempotent by external event ID |
 | POST | `/sync/events` | M14 | POS / store application | §8 | ⬜ Event ID, type, payload, expected version |
-| POST | `/adjustments` | M05 | staff | §8 | ⬜ §8 says "lot, delta, reason"; M05 and T05 use a counted quantity (see `TODO.md`). Today's stubs also include `/stores/:storeId/cycle-counts` |
+| POST | `/adjustments` | M05 | staff | §8 | ⬜ §8 says "lot, delta, reason"; M05 and T05 use a counted quantity. The stub follows M05: `lotId`, `countedQuantity`, `reasonCode`, `explanation` (see `TODO.md`) |
 | POST | `/adjustments/:id/approve` | M05 | manager | §8 | ⬜ `{ decision, expectedVersion }` |
-| POST | `/stores/:id/inventory-issues` | M06, M04 | staff | §8 | ⬜ Disposal or supplier return → GIN. Today's stub path: `/stores/:storeId/disposals` |
+| POST | `/stores/:id/inventory-issues` | M06, M04 | staff | §8 | ⬜ Disposal or supplier return → GIN |
 | GET | `/stores/:id/expiring?days=30` | M06 | staff | §8 | ⬜ days ∈ {30, 60, 90} |
 | POST | `/orders` | M07 | manager | §8 | ⬜ Creates DRAFT |
 | POST | `/orders/:id/approve` | M07 | manager | §8 | ⬜ |
@@ -1048,13 +1056,13 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | GET | `/audit` | M13 | admin | proposed (SRS Table 2.1.1) | ✅ |
 | GET | `/public/search?q=` | M10 | public | §8 | ⬜ No quantities; Schedule II masked |
 | GET | `/public/nearby` | M11 | public | §8 | ⬜ Product + ZIP or consented coordinates; origin never stored |
-| POST | `/customers/register` | M15 | public | §8 | ⬜ Today's stub path: `/public/customers` |
+| POST | `/customers/register` | M15 | public | §8 | ⬜ |
 | POST | `/customers/verify` | M15 | public | proposed (UC-12, T15) | ⬜ Email verification code |
-| POST | `/subscriptions` | M15 | verified customer | §8 | ⬜ Today's stub path: `/public/subscriptions` |
+| POST | `/subscriptions` | M15 | verified customer | §8 | ⬜ |
 | DELETE | `/subscriptions/:id` | M15 | verified customer | proposed (T15 C5, D20) | ⬜ |
-| POST | `/assistant/questions` | M16 | manager | §8 | ⬜ Optional (E2). Today's stub path: `/chat` |
+| POST | `/assistant/questions` | M16 | manager | §8 | ⬜ Optional (E2) |
 
-Stubs that the design no longer needs, such as `/orders/:id/receipts` (receipt status now comes from GRNs), will be removed when their modules are implemented.
+Iteration 2 renamed the old stub routes to these paths. It removed `/stores/:storeId/cycle-counts` and `/orders/:id/receipts`: counts go through `/adjustments`, and receipt status now comes from GRNs.
 
 ## 9. Security and privacy boundaries
 
@@ -1097,11 +1105,12 @@ flowchart LR
 | Manage users and stores | ❌ | ❌ | ✅ | ❌ |
 | Review forecasts and recommendations | ❌ | ✅ own | ❌ | ❌ |
 
-> **Status:** `server/src/modules/m01-identity/rbac.ts` still follows the earlier matrix: Technicians can read forecasts, and Managers inherit `RECEIVE_STOCK`. It will be aligned in Iteration 2.
+> **Status:** `server/src/modules/m01-identity/rbac.ts` follows this matrix (Iteration 2). `server/tests/permissions.test.ts` checks it row by row. Both pharmacy roles also record counts and stock removals (UC-06, UC-07). Assistant use follows the forecast row (manager only); UC-15 also lists Technicians, which is an open question.
 
 **Implementation notes**
 - **Passwords:** hashed with `scrypt` (Node `crypto`) and a per-user salt.
-- **Sign-in codes:** emailed one-time codes; the challenge stores only a hash of the code. The code lifetime and attempt limit are open questions (`TODO.md`).
+- **Sign-in codes:** emailed 6-digit codes; the challenge stores only a hash. Codes expire after 10 minutes, work once, and are cancelled by a newer sign-in or a lockout. These are Iteration 2 defaults pending team sign-off (`TODO.md`).
+- **Email in the prototype:** printed to the server console (`ConsoleMail`). A production deployment must plug a real provider into `MailPort`.
 - **Sessions:** tokens are random, and only their hash is stored.
 - **Errors:** the error envelope never returns stack traces. `INTERNAL_ERROR` carries the correlation `requestId`.
 - **Logs:** request logs drop `lat`, `lng` and `zip` (F21, T11 C5).

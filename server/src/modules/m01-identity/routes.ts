@@ -3,51 +3,65 @@ import { z } from "zod";
 import { ROLES } from "@pharma/shared";
 import { ok, param, parse } from "../../core/http";
 import type { AppContext } from "../../context";
-import { requirePermission, requireStaff } from "./middleware";
+import { bearerToken, createAccessGate, requestContext } from "./access-gate";
 
+/** UC-02 step 1. Every field is required; a missing one is VALIDATION_ERROR. */
 const loginBody = z.object({
-  email: z.string().trim().email(),
+  username: z.string().trim().min(1).max(64),
   password: z.string().min(1).max(200),
-  otp: z.string().regex(/^\d{6}$/, "One-time code must be 6 digits"),
 });
 
+/** UC-02 step 3. */
+const verifyBody = z.object({
+  challengeId: z.string().min(1).max(64),
+  code: z.string().regex(/^\d{6}$/, "The one-time code is 6 digits"),
+});
+
+/** UC-03: name, unique username, email, role and pharmacy. */
 const createUserBody = z.object({
+  username: z.string().trim().min(1).max(32),
   email: z.string().trim().email(),
   displayName: z.string().trim().min(1).max(100),
   password: z.string().min(12, "Password must be at least 12 characters").max(200),
-  roles: z.array(z.object({ role: z.enum(ROLES), storeId: z.string().min(1).nullable() })).min(1),
+  role: z.enum(ROLES),
+  pharmacyId: z.string().min(1).nullable(),
 });
 
 export function identityRouter(ctx: AppContext): Router {
   const r = Router();
+  const gate = createAccessGate(ctx.identity);
 
-  r.post("/auth/login", (req, res) => {
-    ok(req, res, ctx.identity.login(parse(loginBody, req.body)));
+  r.post("/auth/login", async (req, res) => {
+    ok(req, res, await ctx.identity.beginSignIn(parse(loginBody, req.body), req.requestId));
   });
 
-  r.post("/auth/logout", requireStaff, (req, res) => {
-    ctx.identity.logout(req.actor!, req.header("authorization")?.slice("Bearer ".length) ?? "");
+  r.post("/auth/verify", (req, res) => {
+    ok(req, res, ctx.identity.verifyCode(parse(verifyBody, req.body), req.requestId));
+  });
+
+  r.post("/auth/logout", gate("SIGNED_IN"), (req, res) => {
+    ctx.identity.logout(requestContext(req), bearerToken(req) ?? "");
     ok(req, res, { loggedOut: true });
   });
 
-  r.get("/auth/me", requireStaff, (req, res) => {
-    ok(req, res, ctx.identity.me(req.actor!));
+  r.get("/auth/me", gate("SIGNED_IN"), (req, res) => {
+    ok(req, res, ctx.identity.me(requestContext(req)));
   });
 
-  r.get("/stores", requireStaff, (req, res) => {
-    ok(req, res, ctx.identity.listStores(req.actor!));
+  r.get("/stores", gate("SIGNED_IN"), (req, res) => {
+    ok(req, res, ctx.identity.listStores(requestContext(req)));
   });
 
-  r.get("/admin/users", requirePermission("MANAGE_USERS"), (req, res) => {
-    ok(req, res, ctx.identity.listStaffUsers(req.actor!));
+  r.get("/admin/users", gate("MANAGE_USERS"), (req, res) => {
+    ok(req, res, ctx.identity.listStaffUsers(requestContext(req)));
   });
 
-  r.post("/admin/users", requirePermission("MANAGE_USERS"), (req, res) => {
-    ok(req, res, ctx.identity.createStaffUser(req.actor!, parse(createUserBody, req.body)), 201);
+  r.post("/admin/users", gate("MANAGE_USERS"), (req, res) => {
+    ok(req, res, ctx.identity.createStaffUser(requestContext(req), parse(createUserBody, req.body)), 201);
   });
 
-  r.post("/admin/users/:id/unlock", requirePermission("MANAGE_USERS"), (req, res) => {
-    ok(req, res, ctx.identity.unlockUser(req.actor!, param(req, "id")));
+  r.post("/admin/users/:id/unlock", gate("MANAGE_USERS"), (req, res) => {
+    ok(req, res, ctx.identity.unlockUser(requestContext(req), param(req, "id")));
   });
 
   return r;

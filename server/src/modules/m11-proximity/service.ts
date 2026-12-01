@@ -1,13 +1,13 @@
 /**
  * M11 Pharmacy Proximity (F21)
  * Subparts: LocationResolver, DistanceSorter, MapAdapter
- * Tests: T14, T45, T46, T57 · Iteration 5
+ * Test Plan T11, D14 · planned for Iteration 6
  *
  * PRIVACY: the customer's coordinates or ZIP are used in memory for this request
- * only. Never store them, log them, or pass them to analytics (N5, T57).
- * Sort by distance ascending with a stable tie-break (store id) (T45).
- * Map provider down -> still return the list, with directionsUrl = null (T45).
- * Schedule II -> no store-level availability revealed (T46).
+ * only. Never store them, log them, or pass them to analytics (N5, T11 C5).
+ * Sort by distance ascending with a stable tie-break (store id) (T11 C1, C2).
+ * The list never depends on a map: no map or directions provider -> directionsUrl = null.
+ * Schedule II -> no store-level availability revealed (F22).
  */
 import type { NearbyPharmacy } from "@pharma/shared";
 import { notImplemented } from "../../core/errors";

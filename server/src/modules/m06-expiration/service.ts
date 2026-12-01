@@ -1,21 +1,18 @@
 /**
- * M06 Expiration Management (F9, F10, F11)
+ * M06 Expiration Management (F9, F10, F11; UC-07; Test Plan T06, D08) · lists, alerts and removal in Iteration 4
  * Subparts: ExpiryClassifier, AlertScheduler, FEFOAdvisor
- * Tests: T08, T32, T34, T35 (related T03, T15) · Iteration 2
  *
- * The date rules below ARE implemented in the skeleton because every module
- * that touches stock must agree on them. Change Q2 in one place only.
+ * The date rules below are implemented already because every module that touches
+ * stock must agree on them (Design §4: a lot is unsellable from 00:00
+ * pharmacy-local time on its expiration date; T06 C1–C3).
  */
 import type { ExpiryBucket, ExpiryWindow, LotView } from "@pharma/shared";
 import { daysBetween, localDate } from "../../core/clock";
 import { errors, notImplemented } from "../../core/errors";
-import type { Actor } from "../../core/types";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
 
-/**
- * Q2 (open): is a lot sellable ON its expires_on date?
- * Skeleton default: NO. A lot expiring today is already unsellable (fail safe).
- */
+/** Design §4 and T06 C2: a lot expiring today is already unsellable. */
 export const EXPIRES_ON_IS_SELLABLE = false;
 
 /** DDS: isSellable(lot, date) -> bool. `today` is the store-local date (YYYY-MM-DD). */
@@ -49,21 +46,25 @@ export class ExpirationService {
     return localDate(this.infra.clock.now(), row.timezone);
   }
 
-  /** DDS: listExpiring(storeId, days) -> Lots (expired + within `days`). */
-  listExpiring(storeId: string, days: ExpiryWindow): LotView[] {
+  /** Design M06: listExpiring(storeId, days) -> Lots (expired, or within `days`) for the context pharmacy. */
+  listExpiring(context: RequestContext, days: ExpiryWindow): LotView[] {
     throw notImplemented("M06 list expiring lots");
   }
 
-  /** DDS: recommendFEFO(product, store) -> Lots, earliest-expiring sellable lot first (T34). */
-  recommendFefo(storeId: string, productId: string): LotView[] {
+  /** Design M06: recommendFEFO(product, store) -> Lots, earliest-expiring sellable lot first. */
+  recommendFefo(context: RequestContext, productId: string): LotView[] {
     throw notImplemented("M06 first-expired-first-out advice");
   }
 
-  /** F11: record disposal/return through M04 and compute the dollar loss in cents (T35, Q11). */
-  recordDisposal(
-    actor: Actor,
-    input: { storeId: string; lotId: string; qty: number; type: "DISPOSAL" | "RETURN"; reason: string },
-  ): { movementId: string; lossCents: number } {
-    throw notImplemented("M06 record disposal");
+  /**
+   * F11, UC-07: remove lot quantity as a DISPOSAL or SUPPLIER_RETURN GIN through M04.
+   * A quantity above calculated lot stock is rejected and creates no GIN.
+   * Valuation (unit cost or cash price) is an open question in TODO.md.
+   */
+  removeStock(
+    context: RequestContext,
+    input: { lotId: string; quantity: number; source: "DISPOSAL" | "SUPPLIER_RETURN"; reason: string },
+  ): { ginId: string; lostValueCents: number } {
+    throw notImplemented("M06 stock removal");
   }
 }

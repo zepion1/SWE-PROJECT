@@ -22,12 +22,13 @@ export interface GeocoderPort {
 }
 
 export interface MailPort {
+  /** Deliver an email. Rejects when the provider cannot accept it. */
   send(message: { to: string; subject: string; text: string }): Promise<void>;
 }
 
-export interface MfaPort {
-  /** Verify a one-time code for a user's MFA secret at the given time. */
-  verify(secret: string | null, code: string, at: Date): boolean;
+/** Generates the 6-digit one-time code emailed at staff sign-in (UC-02). */
+export interface OneTimeCodePort {
+  generate(): string;
 }
 
 /** POS events are HMAC-signed by the store's POS system (M14, T17). */
@@ -39,6 +40,6 @@ export interface Adapters {
   supplier: SupplierPort;
   geocoder: GeocoderPort;
   mail: MailPort;
-  mfa: MfaPort;
+  oneTimeCodes: OneTimeCodePort;
   posSignature: PosSignaturePort;
 }

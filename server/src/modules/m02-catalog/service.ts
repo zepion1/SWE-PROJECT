@@ -1,10 +1,10 @@
 /**
  * M02 Product Catalog (F4, F19, F22)
  * Subparts: ProductValidator, ProductRepository
- * Tests: T25, T26 · Iteration 1
+ * Test Plan T02 · Iteration 1
  *
- * Rules: NDC is a non-empty unique STRING (leading zeros preserved, T25);
- * duplicate NDC -> CONFLICT, missing dosage form -> VALIDATION_ERROR (T26);
+ * Rules: NDC is a non-empty unique STRING (leading zeros preserved, T02 C1);
+ * duplicate NDC -> CONFLICT, missing dosage form -> VALIDATION_ERROR (T02 C2–C4);
  * schedule class is validated on save, never inferred from free text (DDS §5.2);
  * deactivation hides the product from normal listings (and from public search, M10).
  * Every write is audited in the same transaction (fail closed).
@@ -12,11 +12,10 @@
 import type { Page, ProductView, ScheduleClass } from "@pharma/shared";
 import { errors } from "../../core/errors";
 import { newId } from "../../core/ids";
-import type { Actor } from "../../core/types";
+import type { AuditPort } from "../../core/audit-port";
+import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
 import { isUniqueViolation } from "../../db/connection";
-import type { AuditService } from "../m13-audit-reporting/service";
-import { assertAuthorized } from "../m01-identity/rbac";
 
 export interface ProductInput {
   ndc: string;
@@ -64,12 +63,11 @@ const PATCH_COLUMNS: Record<keyof ProductPatch, keyof ProductRow> = {
 export class CatalogService {
   constructor(
     private readonly infra: Infra,
-    private readonly audit: AuditService,
+    private readonly audit: AuditPort,
   ) {}
 
-  /** DDS: createProduct(dto) -> Product */
-  createProduct(actor: Actor, input: ProductInput): ProductView {
-    assertAuthorized(actor, "MANAGE_PRODUCTS", null);
+  /** Design M02: createProduct(dto) -> Product. The access gate has already checked MANAGE_PRODUCTS. */
+  createProduct(context: RequestContext, input: ProductInput): ProductView {
     const { db, clock } = this.infra;
     const id = newId();
     const now = clock.now().toISOString();
@@ -93,7 +91,7 @@ export class CatalogService {
           now,
         );
         this.audit.record({
-          actor,
+          context,
           storeId: null,
           action: "PRODUCT_CREATED",
           entityType: "product",
@@ -109,8 +107,7 @@ export class CatalogService {
   }
 
   /** DDS: updateProduct(id, patch) -> Product. `active: false` deactivates, `active: true` reactivates. */
-  updateProduct(actor: Actor, productId: string, patch: ProductPatch): ProductView {
-    assertAuthorized(actor, "MANAGE_PRODUCTS", null);
+  updateProduct(context: RequestContext, productId: string, patch: ProductPatch): ProductView {
     const entries = Object.entries(patch).filter(([, v]) => v !== undefined) as [keyof ProductPatch, unknown][];
     if (entries.length === 0) throw errors.validation("Nothing to update");
 
@@ -131,7 +128,7 @@ export class CatalogService {
           productId,
         );
         this.audit.record({
-          actor,
+          context,
           storeId: null,
           action,
           entityType: "product",
