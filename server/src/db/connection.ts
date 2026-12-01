@@ -11,6 +11,15 @@ export function isUniqueViolation(err: unknown): boolean {
 }
 
 /**
+ * Run `fn` in a write transaction: BEGIN IMMEDIATE at top level, so competing writers
+ * are serialized before they read; a savepoint when already inside a transaction
+ * (e.g. M04 joining M05's approval).
+ */
+export function writeTransaction<T>(db: Db, fn: () => T): T {
+  return db.inTransaction ? db.transaction(fn)() : db.transaction(fn).immediate();
+}
+
+/**
  * Open the SQLite database with the pragmas the design relies on:
  * - foreign_keys: enforce relationships (off by default in SQLite)
  * - WAL: readers don't block the single writer (file databases only)
