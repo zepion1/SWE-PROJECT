@@ -33,6 +33,16 @@ describe("RolePolicy follows Design Table 9.1.1", () => {
     expect(isPermitted(technician, "APPROVE_ADJUSTMENT")).toBe(false);
   });
 
+  it("both pharmacy roles read purchase orders; only the manager drafts, sends and invoices them (UC-01, UC-08)", () => {
+    expect(isPermitted(technician, "VIEW_ORDERS")).toBe(true);
+    expect(isPermitted(manager, "VIEW_ORDERS")).toBe(true);
+    expect(isPermitted(admin, "VIEW_ORDERS")).toBe(false);
+    for (const permission of ["DRAFT_ORDER", "SEND_ORDER", "RECORD_PURCHASE_INVOICE", "MANAGE_SUPPLIERS"] as const) {
+      expect(isPermitted(technician, permission)).toBe(false);
+      expect(isPermitted(manager, permission)).toBe(true);
+    }
+  });
+
   it("limits every pharmacy operation to the session's pharmacy", () => {
     expect(authorize(manager, "APPROVE_ADJUSTMENT", "PH-A")).toEqual({ allowed: true });
     expect(authorize(manager, "APPROVE_ADJUSTMENT", "PH-B")).toEqual({ allowed: false, reason: "FORBIDDEN" });

@@ -16,6 +16,7 @@ import type { AuditPort } from "../../core/audit-port";
 import type { RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
 import { isUniqueViolation } from "../../db/connection";
+import { decodeCursor, encodeCursor, productSearchClause } from "../../core/pagination";
 
 export interface ProductInput {
   ndc: string;
@@ -152,15 +153,9 @@ export class CatalogService {
 
     const q = query.q?.trim();
     if (q) {
-      const like = `%${escapeLike(q)}%`;
-      const clauses = ["brand_name LIKE ? ESCAPE '\\'", "generic_name LIKE ? ESCAPE '\\'", "ndc LIKE ? ESCAPE '\\'"];
-      params.push(like, like, like);
-      const digits = q.replace(/-/g, "");
-      if (/^\d{3,}$/.test(digits)) {
-        clauses.push("replace(ndc, '-', '') LIKE ?");
-        params.push(`%${digits}%`);
-      }
-      where.push(`(${clauses.join(" OR ")})`);
+      const search = productSearchClause("products", q);
+      where.push(search.clause);
+      params.push(...search.params);
     }
 
     const offset = decodeCursor(query.cursor);
@@ -202,22 +197,3 @@ function toView(row: ProductRow): ProductView {
   };
 }
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-/** Opaque pagination cursor (DDS §4: cursor or bounded page). */
-function encodeCursor(offset: number): string {
-  return Buffer.from(JSON.stringify({ o: offset })).toString("base64url");
-}
-
-function decodeCursor(cursor: string | undefined): number {
-  if (!cursor) return 0;
-  try {
-    const { o } = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { o: unknown };
-    if (typeof o === "number" && Number.isInteger(o) && o >= 0) return o;
-  } catch {
-    // fall through
-  }
-  throw errors.validation("Invalid cursor");
-}

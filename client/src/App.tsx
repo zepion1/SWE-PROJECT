@@ -6,13 +6,19 @@ import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
 import { SearchPage } from "./pages/public/SearchPage";
 import { AdminPage } from "./pages/staff/AdminPage";
+import { InventoryPage } from "./pages/staff/InventoryPage";
 import { LoginPage } from "./pages/staff/LoginPage";
+import { OrdersPage } from "./pages/staff/OrdersPage";
 import { ProductsPage } from "./pages/staff/ProductsPage";
+import { SuppliersPage } from "./pages/staff/SuppliersPage";
 import { publicScreens, staffScreens } from "./routes";
 
 /** Screens that are built. Every other screen in routes.ts renders its <Placeholder>. */
 const BUILT_STAFF_PAGES: Record<string, ComponentType> = {
+  "/staff/inventory": InventoryPage,
   "/staff/products": ProductsPage,
+  "/staff/orders": OrdersPage,
+  "/staff/suppliers": SuppliersPage,
   "/staff/admin": AdminPage,
 };
 

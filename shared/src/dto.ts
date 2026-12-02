@@ -94,10 +94,19 @@ export interface LotView {
   expiryBucket: ExpiryBucket | null;
 }
 
+/** Stock on hand for one product at one pharmacy (F7, GET /stores/{id}/inventory). */
 export interface StockView {
   storeId: string;
   productId: string;
+  ndc: string;
+  name: string;
+  strength: string;
+  dosageForm: string;
+  scheduleClass: ScheduleClass;
+  /** Units in ACTIVE, unexpired lots: what a sale may take. */
   sellableQty: number;
+  /** Units in every lot, including expired and quarantined ones. */
+  onHand: number;
   lots: LotView[];
   asOf: string;
 }
@@ -121,17 +130,66 @@ export interface DeliveryCheckResult {
 export interface SaleResult {
   externalEventId: string;
   salesInvoiceId: string;
+  salesInvoiceNumber: string;
   ginId: string;
+  ginNumber: string;
+  totalCents: number;
+  /** First-expired-first-out allocation of each sale line across lots. */
   allocations: { productId: string; lotId: string; quantity: number }[];
+  /** True when this event ID was already recorded and the original result is returned. */
   replayed: boolean;
 }
 
 export interface PurchaseOrderView {
   id: string;
+  number: string;
   storeId: string;
   supplierId: string;
+  supplierName: string;
+  /** PARTIALLY_RECEIVED and RECEIVED are derived from the linked GRNs (F14). */
   status: PurchaseOrderStatus;
-  lines: { productId: string; qty: number; unitPriceCents: number; receivedQty: number }[];
+  createdAt: string;
+  approvedAt: string | null;
+  sentAt: string | null;
+  supplierConfirmation: string | null;
+  totalCents: number;
+  lines: {
+    productId: string;
+    ndc: string;
+    productName: string;
+    quantity: number;
+    unitPriceCents: number;
+    /** Sum of GRN line quantities for this product on GRNs linked to the order. */
+    receivedQuantity: number;
+  }[];
+  invoices: { id: string; number: string; invoiceDate: string; totalCents: number }[];
+}
+
+export interface SupplierView {
+  id: string;
+  name: string;
+  contactName: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  leadDays: number;
+  minimumOrderCents: number;
+  active: boolean;
+  /** Supplier unit costs per product (F12 "prices"). */
+  prices: { productId: string; unitCostCents: number }[];
+}
+
+export interface PurchaseInvoiceView {
+  id: string;
+  number: string;
+  purchaseOrderId: string;
+  supplierId: string;
+  invoiceDate: string;
+  currency: string;
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  /** F14: invoice prices that differ from the order. Flagged, not rejected. */
+  priceDifferences: { productId: string; orderedUnitPriceCents: number; invoicedUnitPriceCents: number }[];
 }
 
 export interface ForecastView {

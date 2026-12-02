@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { runDailyJobs } from "../src/jobs/daily-jobs";
+import m03 from "../src/drivers/m03.driver";
 import m04 from "../src/drivers/m04.driver";
 import m06 from "../src/drivers/m06.driver";
+import m07 from "../src/drivers/m07.driver";
 import { createTestApp } from "./helpers";
 
 describe("worker and module drivers", () => {
@@ -13,7 +15,9 @@ describe("worker and module drivers", () => {
   });
 
   it("drivers run against the mocked context and return a structured result", async () => {
-    expect(await m04.run()).toMatchObject({ status: "ERROR", errorCode: "NOT_IMPLEMENTED" });
-    expect(await m06.run()).toMatchObject({ status: "OK", errorCode: null });
+    expect(await m03.run()).toMatchObject({ status: "ERROR", errorCode: "NOT_IMPLEMENTED" }); // Iteration 4
+    for (const driver of [m04, m06, m07]) {
+      expect(await driver.run(), driver.module).toMatchObject({ status: "OK", errorCode: null });
+    }
   });
 });

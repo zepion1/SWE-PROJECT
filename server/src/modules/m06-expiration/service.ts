@@ -39,11 +39,16 @@ export class ExpirationService {
 
   /** Today's calendar date in the store's own timezone (DDS §4 "Time"). */
   todayForStore(storeId: string): string {
+    return this.localDateAt(storeId, this.infra.clock.now());
+  }
+
+  /** The pharmacy-local calendar date of an instant, e.g. the date on a sales invoice. */
+  localDateAt(storeId: string, instant: Date): string {
     const row = this.infra.db.prepare("SELECT timezone FROM stores WHERE id = ?").get(storeId) as
       | { timezone: string }
       | undefined;
     if (!row) throw errors.notFound("Store");
-    return localDate(this.infra.clock.now(), row.timezone);
+    return localDate(instant, row.timezone);
   }
 
   /** Design M06: listExpiring(storeId, days) -> Lots (expired, or within `days`) for the context pharmacy. */
