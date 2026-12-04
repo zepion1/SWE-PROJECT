@@ -152,10 +152,12 @@
 \item When stock reaches the product's reorder point, the system will create an alert and draft purchase order.
 \item The Pharmacist / Manager checks the supplier, products, quantities and prices and approves the order.
 \item The system will send the approved purchase order to the supplier and record it as Sent.
-\item The system will derive Partially Received or Received from the quantities on GRNs linked to the purchase order.
+\item The system will derive Partially Received or Received from the quantities on GRNs linked to the purchase order and display invoiced quantities separately.
 \end{enumerate}
 
 \textbf{Order rejected.} The system will record the rejection and send nothing to the supplier.
+
+\textbf{Supplier bills a partial shipment.} The manager records the products and quantities billed. The system matches billed quantities to accepted receipts as either document arrives, shows any billed quantities awaiting receipt, and flags unit-price differences. The remaining order quantities stay open for later shipments and invoices. The system rejects unordered products and cumulative billing beyond the ordered quantities less cancellations. Invoice entry leaves stock unchanged.
 
 \textbf{Supplier cancels an undelivered remainder.} The Pharmacist / Manager records the cancelled quantity and supplier reference. The system will close that remainder without generating a GRN or increasing stock.
 

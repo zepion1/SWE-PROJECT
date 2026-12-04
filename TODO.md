@@ -27,8 +27,8 @@ Write requirements as observable system behavior. Name the actor, input, conditi
 - [x] Replace stored lot balances and the independent movement ledger with a live SQL view: sum GRN quantities minus GIN quantities per pharmacy, product and lot. Check availability and post issues atomically.
   - Iteration 2: migration `002` added the `lot_stock` view, immutable GRN/GIN tables, and a trigger that rejects a GIN line exceeding stock.
   - Iteration 3: M04 posts each sale, correction or removal in one `BEGIN IMMEDIATE` transaction. The transaction re-reads `lot_stock`, writes the documents and writes the audit event. T04 C5 checks two competing sales in separate threads.
-- [ ] Link commercial notes to invoices. Allow multiple GRNs for one purchase invoice. Keep invoice entry and physical count observations out of the stock calculation.
-- [ ] Inspect the delivery against its purchase order and invoice. Generate an immutable GRN for quantities kept after inspection and any required manager confirmation. Post any later delivery on a separate GRN.
+- [x] Match accepted GRN quantities to supplier invoices in either arrival order. Keep invoice entry and physical count observations out of the stock calculation.
+- [x] Inspect the delivery against its purchase order and any selected shipment invoice. Generate an immutable GRN for quantities kept after inspection and any required manager confirmation. Post later deliveries on separate GRNs.
 - [ ] Implement cycle-count corrections through manager approval. Write a correction GRN or GIN and its audit entry in the same transaction as approval. An equal count will produce no stock document.
 - [ ] Run the receiving, issue, and correction cases in the Test Plan, including the receiving replay with the original request ID and payload.
 
@@ -63,13 +63,7 @@ These come from the December 1 review of the SRS, Design v0.2 and Test Plan v1.0
 - [ ] **Purchase-order states.** UC-08 records a rejected draft and lets the supplier cancel an undelivered remainder. Design Table 7.2.1 has no state for either.
   - Iteration 3 default: `POST /orders/:id/reject` moves a DRAFT to CANCELED and stores the reason in the audit event. Supplier cancellation of a remainder is still open; it will come with M03 receiving in Iteration 4.
   - Iteration 3 default: PARTIALLY_RECEIVED and RECEIVED are computed on read from the order's DELIVERY GRNs. The stored status stops at SENT.
-- [ ] **Purchase-invoice matching.** T07 C3 rejects a 9-unit invoice for a 10-unit order. State the matching rule M07 applies, for example "every invoice line must equal an order line's product and quantity".
-  - Iteration 3 default:
-    - The invoice must list exactly the order's products and quantities.
-    - Price differences are accepted and returned as `priceDifferences` (F14 "flag differences").
-    - An optional printed total must equal the sum of the lines.
-    - One invoice per order; later deliveries link their GRNs to the same invoice.
-    - An invoice can be linked once the order is APPROVED.
+- [x] **Purchase-invoice matching.** Accept multiple invoices for ordered products. Reject cumulative invoice quantities above the ordered quantities less cancellations. Keep unit-price differences and unmatched billed quantities visible. Match to accepted GRN quantities in either arrival order without changing stock when the invoice is recorded.
 - [ ] **Sales-invoice prices.** State whether line prices come from the POS event or from the pharmacy's cash price.
   - Iteration 3 default: from the POS event lines (unit price and tax). The invoice date is the pharmacy-local date of the sale.
 - [ ] **Rejected sales.** A sale rejected for stock (INSUFFICIENT_STOCK or EXPIRED_LOT) currently stores nothing, so a retry with the same event ID re-checks stock. T14's conflict handling may need rejected sales kept as visible conflicts (see "Synchronization conflicts").

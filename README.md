@@ -411,7 +411,7 @@ Decisions the documents settled, with the code that applies them. Open questions
 | Access control | API access gate builds an immutable RequestContext; modules write audit through the Audit Port | Design §3.2, §4.1 | ✅ |
 | Expiration | Unsellable from 00:00 pharmacy-local time on the expiration date | Design §4; T06 | ✅ `m06-expiration/service.ts`; enforced by M04 sales |
 | Sale allocation | First-expired-first-out across sellable lots; the whole sale is rejected if any line can't be filled | SRS F6, F11; Design M04 | ✅ |
-| Purchase invoice | Must list the order's products and quantities exactly; price differences are flagged, not rejected | Design M07; T07 C3 | ✅ (exact match is an Iteration 3 default, `TODO.md`) |
+| Purchase invoice | Partial invoices may bill ordered products up to the remaining quantity; price differences and unmatched billed units are shown | Design M07; T07 C3–C7 | ✅ |
 | Receipt status | Partially Received / Received derived from the GRNs linked to the order | SRS F14; Design §6 M03 | ✅ derived on read |
 | Low Stock | Positive and at or below the pharmacy's low-stock threshold; Out of Stock at 0 | Design §4 | ⬜ (M10) |
 | Self-approval | A manager can't approve their own correction | Design M05 | ⬜ (M05; the `ALLOW_SELF_APPROVAL = false` default is set) |

@@ -34,7 +34,7 @@
 
 \subsubsection*{UC-01. Receive stock}
 \sdparticipants{UC-01 Receive stock}{Pharmacy Technician}{Receiving Interface}{M03 Receiving Service}{Purchase Order and Stock Repositories}
-\sdflow{submit NDC, lot, expiration date and count}{inspectDelivery(orderId, entries)}{load order, invoice and prior GRNs}{expected and previously received quantities}{delivery entries accepted}{GRN number and received quantities}{delivery entries not accepted}{specific discrepancy and retained entries}
+\sdflow{submit NDC, lot, expiration date and count}{inspectDelivery(orderId, entries)}{load order, prior GRNs and any selected invoice}{outstanding order and shipment quantities}{delivery entries accepted}{GRN number and received quantities}{delivery entries not accepted}{specific discrepancy and retained entries}
 
 \subsubsection*{UC-02. Staff sign in}
 \sdparticipants{UC-02 Staff sign in}{Staff Member}{Sign-in Interface}{M01 Identity Service}{Account Repository and Email Provider}

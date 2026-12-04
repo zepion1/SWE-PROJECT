@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ActorView, ProductView, PurchaseOrderView, StockView, SupplierView } from "@pharma/shared";
 import { App } from "./App";
 import { staffScreens } from "./routes";
@@ -24,11 +24,11 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      const path = url.replace("/api/v1", "").split("?")[0];
+      const path = url.replace("/api/v1", "");
       const key = `${init?.method ?? "GET"} ${path}`;
-      calls.push(key);
+      calls.push(key.split("?")[0]!);
       urls.push(url);
-      const route = routes[key];
+      const route = routes[key] ?? routes[key.split("?")[0]!];
       if (!route) return envelope([404, { code: "NOT_FOUND", message: `no mock for ${key}` }]);
       return envelope(typeof route === "function" ? route(init?.body ? JSON.parse(String(init.body)) : undefined) : route);
     }),
@@ -209,6 +209,27 @@ describe("products page (M02, F4)", () => {
     renderAt("/staff/products");
     expect(await screen.findByText("09999-0201-50")).toBeTruthy();
     expect(screen.queryByText("Add product")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deactivate Amoxicillin" })).toBeNull();
+  });
+
+  it("deactivates and reactivates a product from its list row", async () => {
+    signedInAs(manager);
+    routes["GET /products"] = [200, { items: [amox], nextCursor: null }];
+    routes["PATCH /products/prod-amox"] = (body) => [200, { ...amox, ...body as { active: boolean } }];
+    renderAt("/staff/products");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Show inactive" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate Amoxicillin" }));
+    expect(await screen.findByText("Amoxicillin deactivated.")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Reactivate Amoxicillin" }));
+    expect(await screen.findByText("Amoxicillin reactivated.")).toBeTruthy();
+    expect(calls).not.toContain("GET /products/prod-amox");
+  });
+
+  it("keeps the direct add-product route restricted to managers", async () => {
+    signedInAs(technician);
+    renderAt("/staff/products/new");
+    expect(await screen.findByText("You don't have access to add products.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save product" })).toBeNull();
   });
 
   it("managers can add a product, keeping NDC leading zeros (T25)", async () => {
@@ -216,11 +237,13 @@ describe("products page (M02, F4)", () => {
     routes["GET /products"] = [200, { items: [], nextCursor: null }];
     routes["POST /products"] = (body) => {
       expect(body).toMatchObject({ ndc: "00999-0701-30", brandName: null, scheduleClass: "NONE" });
-      return [201, { ...amox, id: "new", ndc: "00999-0701-30", genericName: "Levothyroxine" }];
+      const product = { ...amox, id: "prod-levo", ndc: "00999-0701-30", genericName: "Levothyroxine" };
+      routes["GET /products/prod-levo"] = [200, product];
+      return [201, product];
     };
     renderAt("/staff/products");
 
-    fireEvent.click(await screen.findByText("Add product"));
+    fireEvent.click(await screen.findByRole("link", { name: "Add product" }));
     const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fill("NDC", "00999-0701-30");
     fill("Generic name", "Levothyroxine");
@@ -231,6 +254,27 @@ describe("products page (M02, F4)", () => {
 
     expect(await screen.findByText("00999-0701-30")).toBeTruthy();
     expect(screen.getByText("Levothyroxine added.")).toBeTruthy();
+  });
+});
+
+describe("administration screens", () => {
+  it("opens account creation and audit events on separate pages", async () => {
+    signedInAs(admin);
+    routes["GET /admin/users"] = [200, []];
+    routes["GET /stores"] = [200, []];
+    routes["GET /audit"] = [200, []];
+    renderAt("/staff/admin");
+
+    expect(screen.queryByLabelText("Temporary password")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Recent audit events" })).toBeNull();
+    fireEvent.click(await screen.findByRole("link", { name: "Create staff account" }));
+    expect(await screen.findByLabelText("Temporary password")).toBeTruthy();
+    expect(calls).not.toContain("GET /audit");
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to administration" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Audit log" }));
+    expect(await screen.findByRole("heading", { name: "Recent audit events" })).toBeTruthy();
+    expect(await screen.findByText("No audit events.")).toBeTruthy();
   });
 });
 
@@ -279,8 +323,10 @@ const draftOrder: PurchaseOrderView = {
   approvedAt: null,
   sentAt: null,
   supplierConfirmation: null,
+  subtotalCents: 4000,
+  estimatedTaxCents: 0,
   totalCents: 4000,
-  lines: [{ productId: "prod-amox", ndc: "09999-0201-50", productName: "Amoxicillin 500 mg", quantity: 10, unitPriceCents: 400, receivedQuantity: 0 }],
+  lines: [{ productId: "prod-amox", ndc: "09999-0201-50", productName: "Amoxicillin 500 mg", quantity: 10, unitPriceCents: 400, estimatedTaxCents: 0, receivedQuantity: 0, invoicedQuantity: 0 }],
   invoices: [],
 };
 
@@ -309,27 +355,95 @@ describe("stock on hand (M04, F7)", () => {
 });
 
 describe("purchase orders (M07, UC-08)", () => {
+  it.each(["new", "po-1"])("blocks technicians from the direct order route %s", async (page) => {
+    signedInAs(technician);
+    renderAt(`/staff/orders/${page}`);
+    expect((await screen.findByRole("alert")).textContent).toContain("You don't have access to Purchase orders");
+    expect(calls).not.toContain("GET /orders/po-1");
+    expect(calls).not.toContain("GET /suppliers");
+  });
+
+  it("shows only the list on the orders page and opens an order at its own URL", async () => {
+    signedInAs(manager);
+    orderingRoutes([draftOrder]);
+    routes["GET /orders/po-1"] = [200, draftOrder];
+    renderAt("/staff/orders");
+
+    const orderLink = await screen.findByRole("link", { name: "PO-000001" });
+    expect(orderLink.getAttribute("href")).toBe("/staff/orders/po-1");
+    expect(screen.queryByLabelText("Supplier")).toBeNull();
+    expect(calls).not.toContain("GET /suppliers");
+    fireEvent.click(orderLink);
+    expect(await screen.findByRole("heading", { name: "PO-000001 · Acme Pharma Distribution" })).toBeTruthy();
+    expect(screen.queryByLabelText("Status")).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "Back to purchase orders" }));
+    expect(await screen.findByRole("link", { name: "PO-000001" })).toBeTruthy();
+  });
+
+  it.each([true, false])("creates and approves an order with Send now (dispatch succeeds: %s)", async (succeeds) => {
+    signedInAs(manager);
+    orderingRoutes();
+    const approved = { ...draftOrder, status: "APPROVED" };
+    const sent = { ...approved, status: "SENT" };
+    routes["POST /orders"] = [201, draftOrder];
+    routes["POST /orders/po-1/approve"] = [200, approved];
+    routes["POST /orders/po-1/send"] = succeeds
+      ? [200, sent]
+      : [503, { code: "DEPENDENCY_UNAVAILABLE", message: "Supplier dispatch is unavailable" }];
+    routes["GET /orders/po-1"] = [200, succeeds ? sent : approved];
+
+    renderAt("/staff/orders");
+    fireEvent.click(await screen.findByRole("link", { name: "New purchase order" }));
+    await screen.findByRole("option", { name: /Acme Pharma Distribution/ });
+    fireEvent.change(screen.getByLabelText("Supplier"), { target: { value: "sup-acme" } });
+    fireEvent.change(screen.getByLabelText("Product 1"), { target: { value: "prod-amox" } });
+    fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send now" }));
+
+    if (succeeds) {
+      expect(await screen.findByText("PO-000001 sent to Acme Pharma Distribution.")).toBeTruthy();
+    } else {
+      expect(await screen.findByText("Supplier dispatch is unavailable")).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Send to supplier" })).toBeTruthy();
+    }
+    expect(calls.filter((call) => call.startsWith("POST /orders"))).toEqual([
+      "POST /orders", "POST /orders/po-1/approve", "POST /orders/po-1/send",
+    ]);
+  });
+
   it("drafts an order at the supplier's price, approves it, sends it and links the invoice", async () => {
     signedInAs(manager);
     orderingRoutes();
-    routes["POST /orders"] = (body) => {
-      expect(body).toEqual({ supplierId: "sup-acme", lines: [{ productId: "prod-amox", quantity: 10 }] }); // blank price: supplier's
-      return [201, draftOrder];
+    const taxedOrder = {
+      ...draftOrder,
+      estimatedTaxCents: 200,
+      totalCents: 4200,
+      lines: draftOrder.lines.map((line) => ({ ...line, estimatedTaxCents: 200 })),
     };
+    routes["POST /orders"] = (body) => {
+      expect(body).toEqual({ supplierId: "sup-acme", lines: [{ productId: "prod-amox", quantity: 10, estimatedTaxCents: 200 }] }); // blank price: supplier's
+      return [201, taxedOrder];
+    };
+    routes["GET /orders/po-1"] = [200, taxedOrder];
     renderAt("/staff/orders");
 
-    fireEvent.click(await screen.findByText("New purchase order"));
+    fireEvent.click(await screen.findByRole("link", { name: "New purchase order" }));
     await screen.findByRole("option", { name: /Acme Pharma Distribution/ });
     fireEvent.change(screen.getByLabelText("Supplier"), { target: { value: "sup-acme" } });
     fireEvent.change(await screen.findByLabelText("Product 1"), { target: { value: "prod-amox" } });
     expect((screen.getByLabelText("Unit price 1 ($)") as HTMLInputElement).placeholder).toBe("4.00");
     fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "10" } });
+    expect(screen.getByText("Order total").parentElement?.nextElementSibling?.textContent).toBe("$40.00");
+    fireEvent.change(screen.getByLabelText("Estimated line tax 1 ($)"), { target: { value: "2.00" } });
+    expect(screen.getByText("Estimated tax", { exact: true }).nextElementSibling?.textContent).toBe("$2.00");
+    expect(screen.getByText("Order total").parentElement?.nextElementSibling?.textContent).toBe("$42.00");
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
 
     expect(await screen.findByRole("heading", { name: "PO-000001 · Acme Pharma Distribution" })).toBeTruthy();
     expect(screen.getByText(/PO-000001 drafted/)).toBeTruthy();
 
-    const approved = { ...draftOrder, status: "APPROVED" as const, approvedAt: "2026-11-28T17:05:00.000Z" };
+    const approved = { ...taxedOrder, status: "APPROVED" as const, approvedAt: "2026-11-28T17:05:00.000Z" };
     routes["POST /orders/po-1/approve"] = [200, approved];
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(await screen.findByText("PO-000001 approved.")).toBeTruthy();
@@ -343,33 +457,86 @@ describe("purchase orders (M07, UC-08)", () => {
       expect(body).toMatchObject({
         number: "PI-100",
         invoiceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        totalCents: 4200,
-        lines: [{ productId: "prod-amox", quantity: 10, unitPriceCents: 420, taxCents: 0 }],
+        totalCents: 4500,
+        lines: [{ productId: "prod-amox", quantity: 10, unitPriceCents: 420, taxCents: 300 }],
       });
       return [201, { id: "pi-1", number: "PI-100", priceDifferences: [{ productId: "prod-amox", orderedUnitPriceCents: 400, invoicedUnitPriceCents: 420 }] }];
     };
-    routes["GET /orders/po-1"] = [200, { ...sent, invoices: [{ id: "pi-1", number: "PI-100", invoiceDate: "2026-11-27", totalCents: 4200 }] }];
+    routes["GET /orders/po-1"] = [200, {
+      ...sent,
+      lines: sent.lines.map((line) => ({ ...line, invoicedQuantity: 10 })),
+      invoices: [{
+        id: "pi-1", number: "PI-100", invoiceDate: "2026-11-27", currency: "USD", subtotalCents: 4200, taxCents: 300, totalCents: 4500,
+        lines: [{ productId: "prod-amox", quantity: 10, matchedQuantity: 0, unitPriceCents: 420, taxCents: 300, totalCents: 4500 }],
+      }],
+    }];
     fireEvent.click(screen.getByText("Record purchase invoice"));
     fireEvent.change(screen.getByLabelText("Supplier invoice number"), { target: { value: "PI-100" } });
     fireEvent.change(screen.getByLabelText("Unit price ($)"), { target: { value: "4.20" } });
-    expect(screen.getByText("$42.00")).toBeTruthy(); // live invoice total
+    expect(screen.getByText(/\$0\.20 higher/)).toBeTruthy();
+    expect(screen.getByText("Invoice total").parentElement?.nextElementSibling?.textContent).toBe("$42.00");
+    fireEvent.change(screen.getByLabelText("Invoice line tax ($)"), { target: { value: "3.00" } });
+    expect(screen.getByText("Invoice tax").nextElementSibling?.textContent).toBe("$3.00");
+    expect(screen.getByText("Invoice total").parentElement?.nextElementSibling?.textContent).toBe("$45.00");
     fireEvent.click(screen.getByRole("button", { name: "Link invoice" }));
 
     expect((await screen.findByText(/Invoice PI-100 linked/)).textContent).toContain("1 price differs from the order");
-    expect(screen.getByText("PI-100")).toBeTruthy();
-    expect(screen.queryByText("Record purchase invoice")).toBeNull(); // one invoice per order
+    expect(screen.getByRole("heading", { name: "Purchase invoice PI-100" })).toBeTruthy();
+    const comparison = screen.getByRole("table", { name: "Invoice and purchase order price comparison" });
+    const orderLines = screen.getByRole("table", { name: "Order lines" });
+    const headers = ["Product", "Quantity", "Unit price", "Tax", "Line total"];
+    for (const table of [orderLines, comparison]) {
+      expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual(headers);
+    }
+    expect(within(orderLines).getByText(/0 received · 0 canceled · 10 remaining/)).toBeTruthy();
+    expect(within(comparison).getByRole("cell", { name: /\$4\.20 PO \$4\.00 · \$0\.20 higher/ })).toBeTruthy();
+    for (const amount of ["$3.00", "$45.00"]) {
+      expect(within(comparison).getByRole("cell", { name: amount })).toBeTruthy();
+    }
+    expect(screen.queryByText("Record purchase invoice")).toBeNull(); // all ordered units have been invoiced
+  });
+
+  it("records an invoice for the received units and offers the unbilled remainder separately", async () => {
+    signedInAs(manager);
+    const partiallyReceived = {
+      ...draftOrder, status: "PARTIALLY_RECEIVED",
+      lines: draftOrder.lines.map((line) => ({ ...line, receivedQuantity: 8 })),
+    };
+    routes["GET /orders/po-1"] = [200, partiallyReceived];
+    routes["POST /orders/po-1/purchase-invoices"] = (body) => {
+      expect(body).toMatchObject({ number: "PI-800", lines: [{ productId: "prod-amox", quantity: 8 }], totalCents: 3200 });
+      routes["GET /orders/po-1"] = [200, {
+        ...partiallyReceived,
+        lines: partiallyReceived.lines.map((line) => ({ ...line, invoicedQuantity: 8 })),
+        invoices: [{ id: "pi-8", number: "PI-800", invoiceDate: "2026-11-28", currency: "USD", subtotalCents: 3200,
+          taxCents: 0, totalCents: 3200, lines: [{ productId: "prod-amox", quantity: 8, matchedQuantity: 8,
+            unitPriceCents: 400, taxCents: 0, totalCents: 3200 }] }],
+      }];
+      return [201, { id: "pi-8", number: "PI-800", priceDifferences: [] }];
+    };
+    renderAt("/staff/orders/po-1");
+    fireEvent.click(await screen.findByText("Record purchase invoice"));
+    expect(screen.getByLabelText<HTMLInputElement>("Invoiced quantity").value).toBe("8");
+    fireEvent.change(screen.getByLabelText("Supplier invoice number"), { target: { value: "PI-800" } });
+    fireEvent.click(screen.getByRole("button", { name: "Link invoice" }));
+    expect(await screen.findByText("Quantity matched")).toBeTruthy();
+    fireEvent.click(screen.getByText("Record purchase invoice"));
+    const remainder = screen.getByLabelText<HTMLInputElement>("Invoiced quantity");
+    expect(remainder.value).toBe("2");
+    expect(remainder.max).toBe("2");
   });
 
   it("rejecting a draft needs a reason and sends nothing", async () => {
     signedInAs(manager);
     orderingRoutes([draftOrder]);
+    routes["GET /orders/po-1"] = [200, draftOrder];
     routes["POST /orders/po-1/reject"] = (body) => {
       expect(body).toEqual({ reason: "Overstocked" });
       return [200, { ...draftOrder, status: "CANCELED" }];
     };
     renderAt("/staff/orders");
-    fireEvent.click(await screen.findByRole("button", { name: "PO-000001" }));
-    const reject = screen.getByRole("button", { name: "Reject" }) as HTMLButtonElement;
+    fireEvent.click(await screen.findByRole("link", { name: "PO-000001" }));
+    const reject = await screen.findByRole<HTMLButtonElement>("button", { name: "Reject" });
     expect(reject.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Reason for rejecting"), { target: { value: "Overstocked" } });
     fireEvent.click(reject);
@@ -381,15 +548,29 @@ describe("purchase orders (M07, UC-08)", () => {
   it("shows the server's reason when an action is refused", async () => {
     signedInAs(manager);
     orderingRoutes([{ ...draftOrder, status: "APPROVED" }]);
+    routes["GET /orders/po-1"] = [200, { ...draftOrder, status: "APPROVED" }];
     routes["POST /orders/po-1/send"] = [503, { code: "DEPENDENCY_UNAVAILABLE", message: "The supplier system is unavailable" }];
     renderAt("/staff/orders");
-    fireEvent.click(await screen.findByRole("button", { name: "PO-000001" }));
-    fireEvent.click(screen.getByRole("button", { name: "Send to supplier" }));
+    fireEvent.click(await screen.findByRole("link", { name: "PO-000001" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send to supplier" }));
     expect((await screen.findByRole("alert")).textContent).toContain("supplier system is unavailable");
   });
 });
 
 describe("suppliers (M07, F12)", () => {
+  it("deactivates a supplier from its list row", async () => {
+    signedInAs(manager);
+    orderingRoutes();
+    routes["PATCH /suppliers/sup-acme"] = (body) => {
+      expect(body).toEqual({ active: false });
+      return [200, { ...acme, active: false }];
+    };
+    renderAt("/staff/suppliers");
+    fireEvent.click(await screen.findByRole("button", { name: "Deactivate Acme Pharma Distribution" }));
+    expect(await screen.findByRole("button", { name: "Reactivate Acme Pharma Distribution" })).toBeTruthy();
+    expect(calls).not.toContain("GET /stores/store-montclair/inventory");
+  });
+
   it("adds a supplier", async () => {
     signedInAs(manager);
     orderingRoutes();
@@ -402,16 +583,19 @@ describe("suppliers (M07, F12)", () => {
         leadDays: 4,
         minimumOrderCents: 5000,
       });
-      return [201, { ...acme, id: "sup-gsw", name: "Garden State Wholesale", prices: [] }];
+      const supplier = { ...acme, id: "sup-gsw", name: "Garden State Wholesale", prices: [] };
+      routes["GET /suppliers"] = [200, [acme, supplier]];
+      return [201, supplier];
     };
     renderAt("/staff/suppliers");
-    fireEvent.click(await screen.findByText("Add supplier"));
+    fireEvent.click(await screen.findByRole("link", { name: "Add supplier" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Garden State Wholesale" } });
     fireEvent.change(screen.getByLabelText("Order email"), { target: { value: "orders@gsw.example" } });
     fireEvent.change(screen.getByLabelText("Lead time (days)"), { target: { value: "4" } });
     fireEvent.change(screen.getByLabelText("Minimum order ($)"), { target: { value: "50" } });
     fireEvent.click(screen.getByRole("button", { name: "Save supplier" }));
     expect(await screen.findByText("Garden State Wholesale added.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Garden State Wholesale" })).toBeTruthy();
   });
 
   it("edits this pharmacy's prices and keeps prices for products sold elsewhere", async () => {
@@ -427,7 +611,7 @@ describe("suppliers (M07, F12)", () => {
       return [200, { ...acme, prices: [{ productId: "prod-amox", unitCostCents: 410 }, acme.prices[1]] }];
     };
     renderAt("/staff/suppliers");
-    fireEvent.click(await screen.findByRole("button", { name: "Prices for Acme Pharma Distribution" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Acme Pharma Distribution" }));
     await screen.findByLabelText("Amoxicillin 500 mg");
     expect(screen.getByText(/1 more price for products sold at other pharmacies/)).toBeTruthy();
     expect((screen.getByLabelText("Amoxicillin 500 mg") as HTMLInputElement).value).toBe("4.00");
@@ -440,5 +624,107 @@ describe("suppliers (M07, F12)", () => {
     signedInAs(technician);
     renderAt("/staff/suppliers");
     expect((await screen.findByRole("alert")).textContent).toContain("don't have access to Suppliers");
+  });
+});
+
+describe("deliveries (M03)", () => {
+  const path = "/stores/store-montclair/delivery-checks";
+  const entry = { ndc: amox.ndc, lotNumber: "AMX-200", expiresOn: "2027-06-30", physicalQuantity: 8 };
+  const line = { ...entry, id: "line-1", discrepancyType: "QUANTITY_DIFFERENCE", keptQuantity: null };
+
+  it.each([false, true])("explains the delivery outcome after editing counts (exact delivery: %s)", async (exact) => {
+    // jsdom does not implement the native modal methods.
+    const dialogPrototype = HTMLDialogElement.prototype;
+    const modalMethods = {
+      showModal: function (this: HTMLDialogElement) { this.setAttribute("open", ""); },
+      close: function (this: HTMLDialogElement) { this.removeAttribute("open"); },
+    };
+    for (const [name, value] of Object.entries(modalMethods)) {
+      const previous = Object.getOwnPropertyDescriptor(dialogPrototype, name);
+      Object.defineProperty(dialogPrototype, name, { value, configurable: true });
+      onTestFinished(() => {
+        if (previous) Object.defineProperty(dialogPrototype, name, previous);
+        else Reflect.deleteProperty(dialogPrototype, name);
+      });
+    }
+    signedInAs(technician);
+    routes["GET /orders?status=APPROVED"] = [200, []];
+    routes["GET /orders?status=PARTIALLY_RECEIVED"] = [200, []];
+    const sentOrder = {
+      ...draftOrder,
+      status: "SENT",
+      invoices: [{
+        id: "pi-1", number: "PI-100", invoiceDate: "2026-11-28", currency: "USD", subtotalCents: 4000, taxCents: 0, totalCents: 4000,
+        lines: [{ productId: "prod-amox", quantity: 10, matchedQuantity: 0, unitPriceCents: 400, taxCents: 0, totalCents: 4000 }],
+      }],
+    };
+    routes["GET /orders?status=SENT"] = [200, [sentOrder]];
+    routes["GET /orders/po-1"] = [200, sentOrder];
+    let expectedCount = 8;
+    routes[`POST ${path}/preview`] = (body) => {
+      expect(body).toEqual({ purchaseOrderId: "po-1", purchaseInvoiceId: "pi-1", entries: [{ ...entry, physicalQuantity: expectedCount }] });
+      return [200, [{ ...line, physicalQuantity: expectedCount, discrepancyType: expectedCount === 10 ? null : line.discrepancyType }]];
+    };
+    routes[`POST ${path}`] = (body) => {
+      expect(body).toEqual({ purchaseOrderId: "po-1", purchaseInvoiceId: "pi-1", entries: [{ ...entry, physicalQuantity: exact ? 10 : 9 }] });
+      return [201, { deliveryCheckId: "check-1", result: exact ? "CORRECT" : "INCORRECT", grnId: exact ? "grn-1" : null, discrepancies: [] }];
+    };
+    renderAt("/staff/receive");
+    const orderLink = await screen.findByRole("link", { name: "PO-000001" });
+    expect(screen.queryByLabelText("NDC")).toBeNull();
+    fireEvent.click(orderLink);
+    fireEvent.change(await screen.findByLabelText("NDC"), { target: { value: entry.ndc } });
+    fireEvent.change(screen.getByLabelText("Lot number"), { target: { value: entry.lotNumber } });
+    fireEvent.change(screen.getByLabelText("Expiration date"), { target: { value: entry.expiresOn } });
+    const physicalCount = screen.getByLabelText<HTMLInputElement>("Physical count");
+    fireEvent.change(physicalCount, { target: { value: entry.physicalQuantity } });
+    fireEvent.click(screen.getByRole("button", { name: "Review delivery" }));
+    const summary = await screen.findByRole("dialog", { name: "Manager review required" });
+    expect(within(summary).getByText(/Stock stays unchanged/)).toBeTruthy();
+    expect(within(summary).getByRole("cell", { name: "8" })).toBeTruthy();
+    expect(within(summary).getByText("Expected 10")).toBeTruthy();
+    expect(summary.closest("form")).toBeNull();
+    expect(calls).not.toContain(`POST ${path}`);
+    fireEvent.click(within(summary).getByRole("button", { name: "Edit counts" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Physical count")).toBe(physicalCount);
+    expect(physicalCount.value).toBe("8");
+    expect(calls.filter((call) => call === `POST ${path}/preview`)).toHaveLength(1);
+    expect(calls).not.toContain(`POST ${path}`);
+    expectedCount = exact ? 10 : 9;
+    fireEvent.change(physicalCount, { target: { value: expectedCount } });
+    fireEvent.click(screen.getByRole("button", { name: "Review delivery" }));
+    const updatedSummary = await screen.findByRole("dialog", { name: exact ? "Ready to receive" : "Manager review required" });
+    expect(within(updatedSummary).getByRole("cell", { name: String(expectedCount) })).toBeTruthy();
+    expect(within(updatedSummary).getByText(exact ? /adds 10 units to Stock on hand/ : /Stock stays unchanged/)).toBeTruthy();
+    fireEvent.click(within(updatedSummary).getByRole("button", { name: exact ? "Confirm and receive" : "Send for manager review" }));
+    expect(await screen.findByText(exact ? "Delivery recorded. The GRN was posted to stock." : "Delivery saved for manager confirmation.")).toBeTruthy();
+    const submit = vi.mocked(fetch).mock.calls.find(([url, init]) => url === `/api/v1${path}` && init?.method === "POST");
+    expect(new Headers(submit?.[1]?.headers).get("Idempotency-Key")).toBeTruthy();
+  });
+
+  it("lets a manager post kept quantities with an explanation", async () => {
+    signedInAs(manager);
+    routes[`GET ${path}/pending`] = [200, [{
+      deliveryCheckId: "check-1", purchaseOrderId: "po-1", purchaseInvoiceId: "pi-1",
+      orderNumber: "PO-000001", invoiceNumber: "PI-100", lines: [line],
+    }]];
+    routes[`POST ${path}/check-1/confirm`] = (body) => {
+      expect(body).toEqual({
+        explanation: "Supplier will deliver the balance later",
+        kept: [{ deliveryCheckLineId: "line-1", keptQuantity: 8 }],
+      });
+      routes[`GET ${path}/pending`] = [200, []];
+      return [200, { deliveryCheckId: "check-1", result: "INCORRECT", grnId: "grn-1", discrepancies: [] }];
+    };
+    renderAt("/staff/receive");
+    const pendingLink = await screen.findByRole("link", { name: "PO-000001" });
+    expect(screen.queryByLabelText(/Quantity kept/)).toBeNull();
+    fireEvent.click(pendingLink);
+    fireEvent.change(await screen.findByLabelText(/Quantity kept/), { target: { value: 8 } });
+    fireEvent.change(screen.getByLabelText("Explanation"), { target: { value: "Supplier will deliver the balance later" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm kept quantities" }));
+    expect(await screen.findByText("Delivery confirmed. The GRN was posted to stock.")).toBeTruthy();
+    expect(await screen.findByText("No deliveries awaiting confirmation.")).toBeTruthy();
   });
 });

@@ -26,7 +26,9 @@ export function StaffLayout() {
 
   const { actor } = state;
   const visible = staffScreens.filter((s) => canSee(s, actor));
-  const current = staffScreens.find((s) => s.path === location.pathname);
+  const current = staffScreens.find((s) =>
+    s.path === location.pathname || (s.path !== "/staff" && location.pathname.startsWith(`${s.path}/`)),
+  );
 
   // Land each role on its first available screen (e.g. administrators go to Administration).
   if (location.pathname === "/staff" && current && !canSee(current, actor) && visible[0]) {

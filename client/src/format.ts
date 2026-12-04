@@ -28,6 +28,7 @@ export const ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
   APPROVED: "Approved",
   SENT: "Sent",
   PARTIALLY_RECEIVED: "Partially received",
+  CLOSED_FOR_RECEIVING: "Closed for receiving",
   RECEIVED: "Received",
   CANCELED: "Rejected",
 };

@@ -10,7 +10,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD");
 /** Design Appendix A: POST /stores/{storeId}/delivery-checks. */
 const deliveryCheckBody = z.object({
   purchaseOrderId: z.string().min(1),
-  purchaseInvoiceId: z.string().min(1),
+  purchaseInvoiceId: z.string().min(1).nullish(),
   entries: z
     .array(
       z.object({
@@ -20,7 +20,7 @@ const deliveryCheckBody = z.object({
         physicalQuantity: z.number().int().min(0, "Physical count must be a nonnegative whole number"),
       }),
     )
-    .min(1),
+    .max(500),
 });
 
 const confirmBody = z.object({
@@ -31,6 +31,14 @@ const confirmBody = z.object({
 export function receivingRouter(ctx: AppContext): Router {
   const r = Router();
   const gate = createAccessGate(ctx.identity);
+
+  r.get("/stores/:storeId/delivery-checks/pending", gate("CONFIRM_DELIVERY", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.receiving.listPending(requestContext(req)));
+  });
+
+  r.post("/stores/:storeId/delivery-checks/preview", gate("INSPECT_DELIVERY", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.receiving.previewDelivery(requestContext(req), parse(deliveryCheckBody, req.body)));
+  });
 
   r.post("/stores/:storeId/delivery-checks", gate("INSPECT_DELIVERY", { pharmacyParam: "storeId" }), (req, res) => {
     const idempotencyKey = req.header("idempotency-key");

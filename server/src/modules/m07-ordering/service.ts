@@ -7,14 +7,13 @@
  * - Only an APPROVED order is sent (T07 C1, D09). The order ID is the idempotency key,
  *   so a retry after a failed or lost response never dispatches twice. A failed send
  *   leaves the order APPROVED and returns DEPENDENCY_UNAVAILABLE, so the manager can retry.
- * - A purchase invoice references its order and supplier, and never changes stock. Its
- *   lines must match the order's products and quantities exactly (T07 C3). Price
- *   differences are flagged, not rejected. A duplicate supplier invoice number is CONFLICT.
+ * - Partial invoices bill ordered products within the remaining billable quantity.
+ *   Receipt matching tracks accepted units and leaves stock unchanged. Unit-price
+ *   differences are flagged and a duplicate supplier invoice number is CONFLICT.
  * - PARTIALLY_RECEIVED and RECEIVED are derived on read from the DELIVERY GRNs linked to
  *   the order (T07 C4, C5; D19). There is no "receive order" command.
  *
  * Iteration 3 defaults (open questions in TODO.md):
- * - one purchase invoice per order (later deliveries link GRNs to the same invoice);
  * - a manager's rejection of a draft (UC-08 "Order rejected") is DRAFT -> CANCELED with a reason;
  * - a draft line without a price takes the supplier's unit cost (supplier_products).
  */
@@ -32,6 +31,7 @@ import { newId } from "../../core/ids";
 import { contextPharmacy, type RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
 import { isUniqueViolation, writeTransaction } from "../../db/connection";
+import { matchPurchaseReceipts } from "../../db/purchase-invoice-matching";
 import { nextDocumentNumber } from "../../db/document-numbers";
 
 export interface SupplierPrice {
@@ -55,7 +55,7 @@ export type SupplierPatch = Partial<SupplierInput> & { active?: boolean };
 export interface DraftOrderInput {
   supplierId: string;
   /** A line without unitPriceCents takes the supplier's unit cost for that product. */
-  lines: { productId: string; quantity: number; unitPriceCents?: number }[];
+  lines: { productId: string; quantity: number; unitPriceCents?: number; estimatedTaxCents?: number }[];
   sourceRecommendationId?: string;
 }
 
@@ -102,7 +102,7 @@ const ORDER_SELECT = `
   FROM purchase_orders o JOIN suppliers s ON s.id = o.supplier_id`;
 
 /** Invoices can be linked once the manager has approved the order (it may arrive before dispatch is confirmed). */
-const INVOICEABLE: readonly PurchaseOrderStatus[] = ["APPROVED", "SENT", "PARTIALLY_RECEIVED", "RECEIVED"];
+const INVOICEABLE: readonly PurchaseOrderStatus[] = ["APPROVED", "SENT", "PARTIALLY_RECEIVED", "RECEIVED", "CLOSED_FOR_RECEIVING"];
 
 const MAX_LIST = 200;
 
@@ -279,6 +279,37 @@ export class OrderingService {
     return (filter.status ? views.filter((v) => v.status === filter.status) : views).slice(0, MAX_LIST);
   }
 
+  cancelRemainder(context: RequestContext, orderId: string, supplierReference: string): PurchaseOrderView {
+    const storeId = contextPharmacy(context);
+    if (context.role !== "PHARMACIST_MANAGER") throw errors.forbidden();
+    const reference = supplierReference.trim();
+    if (!reference || reference.length > 200) throw errors.validation("Enter a supplier reference");
+    const { db, clock } = this.infra;
+    return writeTransaction(db, () => {
+      const order = this.toOrderView(this.orderRow(storeId, orderId));
+      if (order.status === "CLOSED_FOR_RECEIVING") {
+        const saved = db.prepare("SELECT supplier_reference FROM purchase_order_cancellations WHERE order_id = ?")
+          .get(orderId) as { supplier_reference: string };
+        if (saved.supplier_reference === reference) return order;
+      }
+      this.requireTransition(order.status, "CLOSED_FOR_RECEIVING");
+      db.prepare("INSERT INTO purchase_order_cancellations VALUES (?, ?, ?, ?)")
+        .run(orderId, reference, context.actorId, clock.now().toISOString());
+      const insert = db.prepare("INSERT INTO purchase_order_cancellation_lines VALUES (?, ?, ?)");
+      const canceled = [];
+      for (const line of order.lines) {
+        const quantity = line.quantity - line.receivedQuantity;
+        if (quantity > 0) {
+          insert.run(orderId, line.productId, quantity);
+          canceled.push({ productId: line.productId, quantity });
+        }
+      }
+      this.audit.record({ context, action: "ORDER_REMAINDER_CANCELED", entityType: "purchase_order", entityId: orderId,
+        before: { status: order.status }, after: { status: "CLOSED_FOR_RECEIVING", supplierReference: reference, canceled } });
+      return this.toOrderView(this.orderRow(storeId, orderId));
+    });
+  }
+
   /** Another pharmacy's order is NOT_FOUND, so IDs can't be probed across pharmacies. */
   getOrder(context: RequestContext, orderId: string): PurchaseOrderView {
     return this.toOrderView(this.orderRow(contextPharmacy(context), orderId));
@@ -292,6 +323,7 @@ export class OrderingService {
     for (const line of input.lines) {
       positiveInteger(line.quantity, "Order quantity");
       if (line.unitPriceCents !== undefined) nonNegativeInteger(line.unitPriceCents, "Unit price");
+      nonNegativeInteger(line.estimatedTaxCents ?? 0, "Estimated tax");
       if (seen.has(line.productId)) throw errors.validation("Each product can appear only once on an order", { productId: line.productId });
       seen.add(line.productId);
     }
@@ -318,7 +350,7 @@ export class OrderingService {
           if (!cost) throw errors.validation(`No supplier price for ${line.productId}; enter a unit price`, { productId: line.productId });
           unitPriceCents = cost.unit_cost_cents;
         }
-        return { productId: line.productId, quantity: line.quantity, unitPriceCents };
+        return { productId: line.productId, quantity: line.quantity, unitPriceCents, estimatedTaxCents: line.estimatedTaxCents ?? 0 };
       });
 
       const id = newId();
@@ -335,8 +367,10 @@ export class OrderingService {
         context.actorType === "USER" ? context.actorId : null, // NULL when drafted by the worker (M08)
         clock.now().toISOString(),
       );
-      const insertLine = db.prepare("INSERT INTO purchase_order_lines (id, order_id, product_id, qty, unit_price_cents) VALUES (?, ?, ?, ?, ?)");
-      for (const l of lines) insertLine.run(newId(), id, l.productId, l.quantity, l.unitPriceCents);
+      const insertLine = db.prepare(
+        "INSERT INTO purchase_order_lines (id, order_id, product_id, qty, unit_price_cents, estimated_tax_cents) VALUES (?, ?, ?, ?, ?, ?)",
+      );
+      for (const l of lines) insertLine.run(newId(), id, l.productId, l.quantity, l.unitPriceCents, l.estimatedTaxCents);
 
       const view = this.getOrder(context, id);
       this.audit.record({ context, action: "ORDER_DRAFTED", entityType: "purchase_order", entityId: id, after: { number, supplierId: input.supplierId, lines } });
@@ -408,8 +442,9 @@ export class OrderingService {
       throw errors.validation("The supplier has no contact email or phone; add one before sending", { supplierId: supplier.id });
     }
     const lines = db
-      .prepare("SELECT product_id AS productId, qty FROM purchase_order_lines WHERE order_id = ? ORDER BY rowid")
-      .all(orderId) as { productId: string; qty: number }[];
+      .prepare(`SELECT product_id AS productId, qty, unit_price_cents AS unitPriceCents,
+                       estimated_tax_cents AS estimatedTaxCents FROM purchase_order_lines WHERE order_id = ? ORDER BY rowid`)
+      .all(orderId) as Parameters<typeof adapters.supplier.sendOrder>[0]["lines"];
 
     let confirmationId: string;
     try {
@@ -471,9 +506,9 @@ export class OrderingService {
       if (!INVOICEABLE.includes(order.status)) {
         throw errors.conflict(`A purchase invoice can't be linked to a ${order.status} order`, { status: order.status });
       }
-      if (order.invoices.length > 0) {
-        throw errors.conflict("This order already has a purchase invoice", { purchaseInvoiceId: order.invoices[0]?.id });
-      }
+      const duplicate = db.prepare("SELECT id FROM purchase_invoices WHERE supplier_id = ? AND number = ?")
+        .get(order.supplierId, number);
+      if (duplicate) throw errors.conflict(`Invoice ${number} from this supplier was already recorded`, { number });
       this.requireMatchingLines(order, input.lines);
 
       const ordered = new Map(order.lines.map((l) => [l.productId, l.unitPriceCents]));
@@ -500,6 +535,7 @@ export class OrderingService {
         insertLine.run(newId(), id, l.productId, l.quantity, l.unitPriceCents, l.taxCents, l.quantity * l.unitPriceCents + l.taxCents);
       }
 
+      matchPurchaseReceipts(db, orderId);
       const view: PurchaseInvoiceView = {
         id,
         number,
@@ -517,28 +553,20 @@ export class OrderingService {
     });
   }
 
-  /** T07 C3: the invoice must list exactly the ordered products and quantities. */
   private requireMatchingLines(order: PurchaseOrderView, lines: PurchaseInvoiceInput["lines"]): void {
-    const ordered = new Map<string, number>();
-    for (const l of order.lines) ordered.set(l.productId, (ordered.get(l.productId) ?? 0) + l.quantity);
-    const invoiced = new Map<string, number>();
-    const duplicateProducts: string[] = [];
-    for (const l of lines) {
-      if (invoiced.has(l.productId)) duplicateProducts.push(l.productId);
-      invoiced.set(l.productId, (invoiced.get(l.productId) ?? 0) + l.quantity);
-    }
-    const missingProducts = [...ordered.keys()].filter((p) => !invoiced.has(p));
-    const unexpectedProducts = [...invoiced.keys()].filter((p) => !ordered.has(p));
-    const quantityMismatches = [...invoiced]
-      .filter(([p, qty]) => ordered.has(p) && ordered.get(p) !== qty)
-      .map(([productId, invoicedQuantity]) => ({ productId, orderedQuantity: ordered.get(productId)!, invoicedQuantity }));
-    if (duplicateProducts.length || missingProducts.length || unexpectedProducts.length || quantityMismatches.length) {
-      throw errors.validation("The invoice lines don't match the purchase order", {
-        duplicateProducts,
-        missingProducts,
-        unexpectedProducts,
-        quantityMismatches,
-      });
+    const ordered = new Map(order.lines.map((line) => [line.productId, line]));
+    const seen = new Set<string>();
+    for (const line of lines) {
+      const poLine = ordered.get(line.productId);
+      if (!poLine) throw errors.validation("The invoice contains a product absent from the purchase order", { productId: line.productId });
+      if (seen.has(line.productId)) throw errors.validation("List each product only once per invoice", { productId: line.productId });
+      seen.add(line.productId);
+      const available = Math.max(0, poLine.quantity - (poLine.canceledQuantity ?? 0) - poLine.invoicedQuantity);
+      if (line.quantity > available) {
+        throw errors.validation("The invoice exceeds the quantity still available to bill", {
+          productId: line.productId, availableQuantity: available, invoicedQuantity: line.quantity,
+        });
+      }
     }
   }
 
@@ -561,11 +589,11 @@ export class OrderingService {
     const lines = db
       .prepare(
         `SELECT l.product_id AS productId, p.ndc, coalesce(p.brand_name, p.generic_name) || ' ' || p.strength AS productName,
-                l.qty AS quantity, l.unit_price_cents AS unitPriceCents
+                l.qty AS quantity, l.unit_price_cents AS unitPriceCents, l.estimated_tax_cents AS estimatedTaxCents
          FROM purchase_order_lines l JOIN products p ON p.id = l.product_id
          WHERE l.order_id = ? ORDER BY l.rowid`,
       )
-      .all(row.id) as Omit<PurchaseOrderView["lines"][number], "receivedQuantity">[];
+      .all(row.id) as Omit<PurchaseOrderView["lines"][number], "receivedQuantity" | "invoicedQuantity">[];
     const receivedRows = db
       .prepare(
         `SELECT gl.product_id AS productId, SUM(gl.quantity) AS quantity
@@ -574,14 +602,32 @@ export class OrderingService {
       )
       .all(row.id) as { productId: string; quantity: number }[];
     const received = new Map(receivedRows.map((r) => [r.productId, r.quantity]));
+    const canceledRows = db.prepare("SELECT product_id AS productId, quantity FROM purchase_order_cancellation_lines WHERE order_id = ?")
+      .all(row.id) as { productId: string; quantity: number }[];
+    const canceled = new Map(canceledRows.map((line) => [line.productId, line.quantity]));
     const ordered = new Map<string, number>();
     for (const l of lines) ordered.set(l.productId, (ordered.get(l.productId) ?? 0) + l.quantity);
-    const invoices = db
-      .prepare(
-        `SELECT id, number, invoice_date AS invoiceDate, total_cents AS totalCents
-         FROM purchase_invoices WHERE purchase_order_id = ? ORDER BY created_at, id`,
-      )
-      .all(row.id) as PurchaseOrderView["invoices"];
+    const invoiceHeaders = db.prepare(
+      `SELECT id, number, invoice_date AS invoiceDate, currency, subtotal_cents AS subtotalCents,
+              tax_cents AS taxCents, total_cents AS totalCents
+       FROM purchase_invoices WHERE purchase_order_id = ? ORDER BY created_at, rowid`,
+    ).all(row.id) as Omit<PurchaseOrderView["invoices"][number], "lines">[];
+    const invoiceLines = db.prepare(
+      `SELECT product_id AS productId, quantity, unit_price_cents AS unitPriceCents, tax_cents AS taxCents,
+              line_total_cents AS totalCents, COALESCE((SELECT SUM(m.quantity) FROM purchase_invoice_receipt_matches m
+                WHERE m.purchase_invoice_line_id = purchase_invoice_lines.id), 0) AS matchedQuantity
+       FROM purchase_invoice_lines WHERE purchase_invoice_id = ? ORDER BY rowid`,
+    );
+    const invoices = invoiceHeaders.map((invoice) => ({
+      ...invoice,
+      lines: invoiceLines.all(invoice.id) as PurchaseOrderView["invoices"][number]["lines"],
+    }));
+    const invoiced = new Map<string, number>();
+    for (const invoice of invoices) {
+      for (const line of invoice.lines) invoiced.set(line.productId, (invoiced.get(line.productId) ?? 0) + line.quantity);
+    }
+    const subtotalCents = lines.reduce((sum, line) => sum + line.quantity * line.unitPriceCents, 0);
+    const estimatedTaxCents = lines.reduce((sum, line) => sum + line.estimatedTaxCents, 0);
 
     return {
       id: row.id,
@@ -589,13 +635,20 @@ export class OrderingService {
       storeId: row.store_id,
       supplierId: row.supplier_id,
       supplierName: row.supplier_name,
-      status: deriveOrderStatus(row.status, ordered, received),
+      status: canceled.size ? "CLOSED_FOR_RECEIVING" : deriveOrderStatus(row.status, ordered, received),
       createdAt: row.created_at,
       approvedAt: row.approved_at,
       sentAt: row.sent_at,
       supplierConfirmation: row.supplier_confirmation,
-      totalCents: lines.reduce((sum, l) => sum + l.quantity * l.unitPriceCents, 0),
-      lines: lines.map((l) => ({ ...l, receivedQuantity: received.get(l.productId) ?? 0 })),
+      subtotalCents,
+      estimatedTaxCents,
+      totalCents: subtotalCents + estimatedTaxCents,
+      lines: lines.map((l) => ({
+        ...l,
+        receivedQuantity: received.get(l.productId) ?? 0,
+        invoicedQuantity: invoiced.get(l.productId) ?? 0,
+        ...(canceled.size ? { canceledQuantity: canceled.get(l.productId) ?? 0 } : {}),
+      })),
       invoices,
     };
   }

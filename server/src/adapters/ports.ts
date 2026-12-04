@@ -9,7 +9,7 @@ export interface SupplierPort {
   sendOrder(input: {
     orderId: string;
     supplierId: string;
-    lines: { productId: string; qty: number }[];
+    lines: { productId: string; qty: number; unitPriceCents: number; estimatedTaxCents: number }[];
     idempotencyKey: string;
   }): Promise<{ confirmationId: string }>;
 }

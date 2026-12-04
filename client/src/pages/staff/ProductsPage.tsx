@@ -1,6 +1,9 @@
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { SCHEDULE_CLASSES, type Page, type ProductView } from "@pharma/shared";
 import { api, describeError } from "../../api/client";
+import { ActivationButton } from "../../components/ActivationButton";
+import { BackLink } from "../../components/BackLink";
 import { hasRole, useSignedInActor } from "../../auth/AuthContext";
 
 /**
@@ -15,9 +18,9 @@ export function ProductsPage() {
   const [includeInactive, setIncludeInactive] = useState(false);
   const [items, setItems] = useState<ProductView[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
 
   const load = useCallback(
     async (cursor?: string) => {
@@ -46,22 +49,22 @@ export function ProductsPage() {
 
   async function toggleActive(product: ProductView) {
     setError(null);
+    setStatus(null);
     try {
-      const updated = await api.patch<ProductView>(`/products/${product.id}`, { active: !product.active });
-      setItems((prev) =>
-        includeInactive || updated.active
-          ? prev.map((p) => (p.id === updated.id ? updated : p))
-          : prev.filter((p) => p.id !== updated.id),
-      );
+      const updated = await api.patch<ProductView>(`/products/${encodeURIComponent(product.id)}`, { active: !product.active });
+      setItems((current) => current.map((item) => item.id === updated.id ? updated : item));
       setStatus(`${productName(updated)} ${updated.active ? "reactivated" : "deactivated"}.`);
     } catch (err) {
       setError(describeError(err));
     }
   }
 
+  const visibleItems = includeInactive ? items : items.filter((item) => item.active);
+
   return (
     <section aria-labelledby="page-title">
       <h1 id="page-title">Products</h1>
+      {canManage && <Link className="rh-button" to="new">Add product</Link>}
 
       <form
         className="rh-search"
@@ -84,11 +87,7 @@ export function ProductsPage() {
         </label>
       </form>
 
-      {canManage ? <AddProductForm onCreated={(p) => { setItems((prev) => [p, ...prev]); setStatus(`${productName(p)} added.`); }} /> : null}
-
-      <p role="status" className="rh-muted">
-        {status}
-      </p>
+      {status && <p role="status">{status}</p>}
       {error ? (
         <div className="rh-alert" role="alert">
           {error}
@@ -103,39 +102,29 @@ export function ProductsPage() {
               <th scope="col">NDC</th>
               <th scope="col">Product</th>
               <th scope="col">Strength</th>
-              <th scope="col">Form</th>
-              <th scope="col">Category</th>
-              <th scope="col">Schedule</th>
               <th scope="col">Status</th>
-              {canManage ? <th scope="col">Actions</th> : null}
             </tr>
           </thead>
           <tbody>
-            {items.map((p) => (
+            {visibleItems.map((p) => (
               <tr key={p.id}>
                 <td>
                   <code>{p.ndc}</code>
                 </td>
-                <td>{productName(p)}</td>
+                <td><Link to={encodeURIComponent(p.id)}>{productName(p)}</Link></td>
                 <td>{p.strength}</td>
-                <td>{p.dosageForm}</td>
-                <td>{p.category}</td>
-                <td>{p.scheduleClass === "NONE" ? "—" : <span className="rh-tag">C-{p.scheduleClass}</span>}</td>
-                <td>{p.active ? "Active" : "Inactive"}</td>
-                {canManage ? (
-                  <td>
-                    <button type="button" className="rh-button rh-button--secondary" onClick={() => void toggleActive(p)}>
-                      {p.active ? "Deactivate" : "Reactivate"}
-                      <span className="rh-visually-hidden"> {productName(p)}</span>
-                    </button>
-                  </td>
-                ) : null}
+                <td>
+                  <div className="rh-status-cell">
+                    <span>{p.active ? "Active" : "Inactive"}</span>
+                    {canManage && <ActivationButton name={productName(p)} active={p.active} onToggle={() => toggleActive(p)} />}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {!loading && items.length === 0 ? <p className="rh-muted">No products found.</p> : null}
+      {!loading && visibleItems.length === 0 ? <p className="rh-muted">No products found.</p> : null}
       {nextCursor ? (
         <button type="button" className="rh-button rh-button--secondary" disabled={loading} onClick={() => void load(nextCursor)}>
           Load more
@@ -149,7 +138,60 @@ function productName(p: ProductView): string {
   return p.brandName ? `${p.brandName} (${p.genericName})` : p.genericName;
 }
 
-function AddProductForm({ onCreated }: { onCreated: (p: ProductView) => void }) {
+export function NewProductPage() {
+  const actor = useSignedInActor();
+  if (!hasRole(actor, "PHARMACIST_MANAGER")) {
+    return <p className="rh-alert" role="alert">You don't have access to add products.</p>;
+  }
+  return <AddProductForm />;
+}
+
+export function ProductDetailPage() {
+  const { productId } = useParams();
+  const { state } = useLocation();
+  const [product, setProduct] = useState<ProductView | null>(null);
+  const message = (state as { message?: string } | null)?.message;
+  const [error, setError] = useState<string | null>(null);
+  const path = `/products/${encodeURIComponent(productId ?? "")}`;
+
+  useEffect(() => {
+    let active = true;
+    setProduct(null);
+    setError(null);
+    api.get<ProductView>(path).then(
+      (result) => { if (active) setProduct(result); },
+      (err: unknown) => { if (active) setError(describeError(err)); },
+    );
+    return () => { active = false; };
+  }, [path]);
+
+  return (
+    <section className="rh-card">
+      <header className="rh-card-heading">
+        <BackLink to="/staff/products" label="Back to products" />
+        <h1>{product ? productName(product) : "Product details"}</h1>
+      </header>
+      {message && <p role="status">{message}</p>}
+      {error && <p className="rh-alert" role="alert">{error}</p>}
+      {!product && !error && <p role="status">Loading product…</p>}
+      {product && (
+        <div>
+          <dl className="rh-record-details">
+            <dt>NDC</dt><dd><code>{product.ndc}</code></dd>
+            <dt>Strength</dt><dd>{product.strength}</dd>
+            <dt>Dosage form</dt><dd>{product.dosageForm}</dd>
+            <dt>Category</dt><dd>{product.category}</dd>
+            <dt>Schedule</dt><dd>{product.scheduleClass === "NONE" ? "Not controlled" : `Schedule ${product.scheduleClass}`}</dd>
+            <dt>Status</dt><dd>{product.active ? "Active" : "Inactive"}</dd>
+          </dl>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AddProductForm() {
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -170,8 +212,10 @@ function AddProductForm({ onCreated }: { onCreated: (p: ProductView) => void }) 
         category: text("category"),
         scheduleClass: text("scheduleClass"),
       });
-      formEl.reset();
-      onCreated(created);
+      navigate(`/staff/products/${encodeURIComponent(created.id)}`, {
+        replace: true,
+        state: { message: `${productName(created)} added.` },
+      });
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -180,8 +224,11 @@ function AddProductForm({ onCreated }: { onCreated: (p: ProductView) => void }) 
   }
 
   return (
-    <details className="rh-card rh-details">
-      <summary>Add product</summary>
+    <section className="rh-card">
+      <header className="rh-card-heading">
+        <BackLink to="/staff/products" label="Back to products" />
+        <h1>Add product</h1>
+      </header>
       <form onSubmit={onSubmit} className="rh-form-grid">
         <Field name="ndc" label="NDC" hint="Keep leading zeros, e.g. 00999-0701-30" pattern="[0-9]+(-[0-9]+)*" required />
         <Field name="genericName" label="Generic name" required />
@@ -210,7 +257,7 @@ function AddProductForm({ onCreated }: { onCreated: (p: ProductView) => void }) 
           </div>
         ) : null}
       </form>
-    </details>
+    </section>
   );
 }
 

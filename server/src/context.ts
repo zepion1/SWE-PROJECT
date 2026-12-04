@@ -60,9 +60,9 @@ export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapter
   const catalog = new CatalogService(infra, audit);
   const expiration = new ExpirationService(infra);
   const ledger = new StockLedgerService(infra, audit, expiration);
-  const receiving = new ReceivingService(infra, audit);
   const adjustments = new AdjustmentService(infra, ledger, audit);
   const ordering = new OrderingService(infra, audit);
+  const receiving = new ReceivingService(infra, audit, ordering, expiration);
   const forecasting = new ForecastingService(infra);
   const reorder = new ReorderService(infra, forecasting, ordering, audit);
   const publicCatalog = new PublicCatalogService(infra, expiration);

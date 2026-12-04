@@ -353,7 +353,9 @@ erDiagram
     PURCHASE_ORDER ||--o{ DELIVERY_CHECK : "is inspected in"
     DELIVERY_CHECK ||--|{ DELIVERY_CHECK_LINE : records
     DELIVERY_CHECK |o--o| GRN : produces
-    PURCHASE_INVOICE |o--o{ GRN : "is received by"
+    PURCHASE_INVOICE |o--o{ GRN : "is selected at receipt"
+    PURCHASE_INVOICE_LINE ||--o{ INVOICE_RECEIPT_MATCH : "is matched by"
+    GRN_LINE ||--o{ INVOICE_RECEIPT_MATCH : "is allocated by"
     GRN ||--|{ GRN_LINE : contains
     LOT ||--o{ GRN_LINE : "is received in"
     GIN ||--|{ GIN_LINE : contains
@@ -403,6 +405,12 @@ erDiagram
         int tax_cents
         int line_total_cents
     }
+    INVOICE_RECEIPT_MATCH {
+        string purchase_invoice_line_id PK, FK
+        string grn_line_id PK, FK
+        int quantity
+    }
+
     DELIVERY_CHECK {
         string id PK
         string purchase_order_id FK
@@ -430,7 +438,7 @@ erDiagram
         string number
         string store_id FK
         string purchase_order_id FK "delivery only"
-        string purchase_invoice_id FK "delivery only"
+        string purchase_invoice_id FK "optional on delivery"
         string adjustment_request_id FK "correction only"
         string source "DELIVERY CORRECTION"
         string created_by
@@ -623,7 +631,7 @@ erDiagram
 - **Other ranges:** purchase-order quantities are positive; cash price is nonnegative; forecast horizon is 7, 30 or 90.
 - `(store_product_id, lot_number, supplier_id)` is unique for a lot.
 - **GRN references:**
-  - A delivery GRN references its delivery check, purchase order and purchase invoice, and never contains an already-expired product.
+  - A delivery GRN references its delivery check and purchase order. Its shipment-invoice reference is optional, and each invoice-to-receipt match records a quantity separately. A delivery GRN excludes expired product.
   - A correction GRN references its approved adjustment request.
 - **GIN references:**
   - A sale GIN references exactly one sales invoice.
@@ -1059,7 +1067,7 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | POST | `/orders/:id/approve` | M07 | manager | §8 | ✅ DRAFT → APPROVED; a repeat is `409` |
 | POST | `/orders/:id/reject` | M07 | manager | proposed (UC-08 "Order rejected") | ✅ DRAFT → CANCELED with a reason; nothing is sent |
 | POST | `/orders/:id/send` | M07 | manager | proposed (T07) | ✅ Only from APPROVED (`409` otherwise); the order ID is the idempotency key; a supplier outage is `503` and the order stays APPROVED |
-| POST | `/orders/:id/purchase-invoices` | M07 | manager | §8 | ✅ Lines must match the order's products and quantities; price differences flagged; duplicate supplier number `409`; one invoice per order |
+| POST | `/orders/:id/purchase-invoices` | M07 | manager | §8 | ✅ Partial invoices accepted within outstanding billable quantities; unmatched billed quantities and price differences shown; duplicate supplier number `409` |
 | POST | `/orders/:id/cancel-remainder` | M07 | manager | proposed (UC-08) | ⬜ Supplier cancels an undelivered remainder (Iteration 4, with M03 receiving) |
 | GET | `/forecast/:storeProductId?days=30` | M09 | manager | §8 | ⬜ days ∈ {7, 30, 90} |
 | GET | `/stores/:id/recommendations` | M08 | manager | proposed | ⬜ |

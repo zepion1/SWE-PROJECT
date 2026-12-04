@@ -1,6 +1,9 @@
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { PAGE_SIZE_MAX, type Page, type StockView, type SupplierView } from "@pharma/shared";
 import { api, describeError } from "../../api/client";
+import { ActivationButton } from "../../components/ActivationButton";
+import { BackLink } from "../../components/BackLink";
 import { useSignedInActor } from "../../auth/AuthContext";
 import { centsToInput, formatCents, parseDollars } from "../../format";
 
@@ -10,51 +13,40 @@ import { centsToInput, formatCents, parseDollars } from "../../format";
  * a draft order line without a price uses the supplier's price.
  */
 export function SuppliersPage() {
-  const actor = useSignedInActor();
-  const [suppliers, setSuppliers] = useState<SupplierView[]>([]);
-  const [products, setProducts] = useState<StockView[]>([]);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [suppliers, setSuppliers] = useState<SupplierView[] | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api
-      .get<SupplierView[]>("/suppliers")
-      .then(setSuppliers)
-      .catch((err: unknown) => setError(describeError(err)));
-    api
-      .get<Page<StockView>>(`/stores/${actor.pharmacyId}/inventory?includeEmpty=true&limit=${PAGE_SIZE_MAX}`)
-      .then((page) => setProducts(page.items))
-      .catch((err: unknown) => setError(describeError(err)));
-  }, [actor.pharmacyId]);
-
-  function replace(supplier: SupplierView, message: string) {
-    setSuppliers((prev) => (prev.some((s) => s.id === supplier.id) ? prev.map((s) => (s.id === supplier.id ? supplier : s)) : [supplier, ...prev]));
-    setStatus(message);
-  }
+    let active = true;
+    api.get<SupplierView[]>("/suppliers").then(
+      (items) => { if (active) setSuppliers(items); },
+      (err: unknown) => { if (active) setError(describeError(err)); },
+    );
+    return () => { active = false; };
+  }, []);
 
   async function toggleActive(supplier: SupplierView) {
     setError(null);
+    setStatus(null);
     try {
-      const updated = await api.patch<SupplierView>(`/suppliers/${supplier.id}`, { active: !supplier.active });
-      replace(updated, `${updated.name} ${updated.active ? "reactivated" : "deactivated"}.`);
+      const updated = await api.patch<SupplierView>(`/suppliers/${encodeURIComponent(supplier.id)}`, { active: !supplier.active });
+      setSuppliers((current) => current?.map((item) => item.id === updated.id ? updated : item) ?? null);
+      setStatus(`${updated.name} ${updated.active ? "reactivated" : "deactivated"}.`);
     } catch (err) {
       setError(describeError(err));
     }
   }
-
-  const editing = suppliers.find((s) => s.id === editingId) ?? null;
 
   return (
     <section aria-labelledby="page-title">
       <h1 id="page-title">Suppliers</h1>
       <p className="rh-muted">Suppliers are shared by all RedHawk pharmacies.</p>
 
-      <AddSupplierForm onCreated={(s) => replace(s, `${s.name} added.`)} />
-
-      <p role="status" className="rh-muted">
-        {status}
-      </p>
+      <Link className="rh-button" to="new">Add supplier</Link>
+      {!suppliers && !error && <p role="status">Loading suppliers…</p>}
+      {suppliers?.length === 0 && <p>No suppliers.</p>}
+      {status && <p role="status">{status}</p>}
       {error ? (
         <div className="rh-alert" role="alert">
           {error}
@@ -72,32 +64,23 @@ export function SuppliersPage() {
               <th scope="col">Minimum order</th>
               <th scope="col">Prices</th>
               <th scope="col">Status</th>
-              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {suppliers.map((s) => (
+            {suppliers?.map((s) => (
               <tr key={s.id}>
-                <td>{s.name}</td>
+                <td><Link to={encodeURIComponent(s.id)}>{s.name}</Link></td>
                 <td>
                   {[s.contactName, s.contactEmail, s.contactPhone].filter(Boolean).join(" · ") || <span className="rh-muted">No contact</span>}
                 </td>
                 <td className="rh-num">{s.leadDays} days</td>
                 <td className="rh-num">{formatCents(s.minimumOrderCents)}</td>
                 <td className="rh-num">{s.prices.length}</td>
-                <td>{s.active ? "Active" : "Inactive"}</td>
-                <td className="rh-row-actions">
-                  <button type="button" className="rh-button rh-button--secondary" aria-label={`Prices for ${s.name}`} onClick={() => setEditingId(s.id)}>
-                    Prices
-                  </button>
-                  <button
-                    type="button"
-                    className="rh-button rh-button--secondary"
-                    aria-label={`${s.active ? "Deactivate" : "Reactivate"} ${s.name}`}
-                    onClick={() => void toggleActive(s)}
-                  >
-                    {s.active ? "Deactivate" : "Reactivate"}
-                  </button>
+                <td>
+                  <div className="rh-status-cell">
+                    <span>{s.active ? "Active" : "Inactive"}</span>
+                    <ActivationButton name={s.name} active={s.active} onToggle={() => toggleActive(s)} />
+                  </div>
                 </td>
               </tr>
             ))}
@@ -105,22 +88,73 @@ export function SuppliersPage() {
         </table>
       </div>
 
-      {editing ? (
-        <PriceEditor
-          key={editing.id}
-          supplier={editing}
-          products={products}
-          onSaved={(s) => {
-            replace(s, `Prices for ${s.name} saved.`);
-            setEditingId(null);
-          }}
-        />
-      ) : null}
     </section>
   );
 }
 
-function AddSupplierForm({ onCreated }: { onCreated: (s: SupplierView) => void }) {
+export function SupplierDetailPage() {
+  const { supplierId } = useParams();
+  const { state } = useLocation();
+  const actor = useSignedInActor();
+  const [supplier, setSupplier] = useState<SupplierView | null>(null);
+  const [products, setProducts] = useState<StockView[]>([]);
+  const [status, setStatus] = useState<string | null>((state as { message?: string } | null)?.message ?? null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setSupplier(null);
+    setError(null);
+    Promise.all([
+      api.get<SupplierView[]>("/suppliers"),
+      api.get<Page<StockView>>(`/stores/${actor.pharmacyId}/inventory?includeEmpty=true&limit=${PAGE_SIZE_MAX}`),
+    ]).then(
+      ([items, inventory]) => {
+        if (!active) return;
+        const match = items.find((item) => item.id === supplierId);
+        if (!match) {
+          setError("Supplier not found.");
+          return;
+        }
+        setProducts([...new Map(inventory.items.map((item) => [item.productId, item])).values()]);
+        setSupplier(match);
+      },
+      (err: unknown) => { if (active) setError(describeError(err)); },
+    );
+    return () => { active = false; };
+  }, [actor.pharmacyId, supplierId]);
+
+  return (
+    <section className="rh-card">
+      <header className="rh-card-heading">
+        <BackLink to="/staff/suppliers" label="Back to suppliers" />
+        <h1>{supplier?.name ?? "Supplier details"}</h1>
+      </header>
+      {status && <p role="status">{status}</p>}
+      {error && <p className="rh-alert" role="alert">{error}</p>}
+      {!supplier && !error && <p role="status">Loading supplier…</p>}
+      {supplier && (
+        <>
+          <div>
+            <dl className="rh-record-details">
+              <dt>Contact</dt><dd>{[supplier.contactName, supplier.contactEmail, supplier.contactPhone].filter(Boolean).join(" · ") || "No contact"}</dd>
+              <dt>Lead time</dt><dd>{supplier.leadDays} days</dd>
+              <dt>Minimum order</dt><dd>{formatCents(supplier.minimumOrderCents)}</dd>
+              <dt>Status</dt><dd>{supplier.active ? "Active" : "Inactive"}</dd>
+            </dl>
+          </div>
+          <PriceEditor key={supplier.id} supplier={supplier} products={products} onSaved={(updated) => {
+            setSupplier(updated);
+            setStatus(`Prices for ${updated.name} saved.`);
+          }} />
+        </>
+      )}
+    </section>
+  );
+}
+
+export function NewSupplierPage() {
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -145,8 +179,10 @@ function AddSupplierForm({ onCreated }: { onCreated: (s: SupplierView) => void }
         leadDays: Number(text("leadDays")),
         minimumOrderCents,
       });
-      formEl.reset();
-      onCreated(created);
+      navigate(`/staff/suppliers/${encodeURIComponent(created.id)}`, {
+        replace: true,
+        state: { message: `${created.name} added.` },
+      });
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -155,8 +191,11 @@ function AddSupplierForm({ onCreated }: { onCreated: (s: SupplierView) => void }
   }
 
   return (
-    <details className="rh-card rh-details">
-      <summary>Add supplier</summary>
+    <section className="rh-card">
+      <header className="rh-card-heading">
+        <BackLink to="/staff/suppliers" label="Back to suppliers" />
+        <h1>Add supplier</h1>
+      </header>
       <form onSubmit={onSubmit} className="rh-form-grid">
         <div className="rh-field">
           <label htmlFor="sup-name">Name</label>
@@ -194,7 +233,7 @@ function AddSupplierForm({ onCreated }: { onCreated: (s: SupplierView) => void }
           </div>
         ) : null}
       </form>
-    </details>
+    </section>
   );
 }
 
@@ -228,7 +267,7 @@ function PriceEditor(props: { supplier: SupplierView; products: StockView[]; onS
     setBusy(true);
     setError(null);
     try {
-      props.onSaved(await api.patch<SupplierView>(`/suppliers/${supplier.id}`, { prices: [...hidden, ...edited] }));
+      props.onSaved(await api.patch<SupplierView>(`/suppliers/${encodeURIComponent(supplier.id)}`, { prices: [...hidden, ...edited] }));
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -237,7 +276,7 @@ function PriceEditor(props: { supplier: SupplierView; products: StockView[]; onS
   }
 
   return (
-    <article className="rh-card rh-detail" aria-labelledby="prices-title">
+    <article className="rh-detail" aria-labelledby="prices-title">
       <h2 id="prices-title">Prices from {supplier.name}</h2>
       <form onSubmit={onSubmit}>
         <div className="rh-table-wrap">

@@ -231,7 +231,7 @@ F3 & Record of changes (audit log) & The system will record who created each inv
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Inventory Management}} \\ \hline
 F4 & Product records & Staff members will be able to add a product, change its details, or deactivate it. Each product will have a name, National Drug Code (NDC), strength, dosage form, category, and price. \\ \hline
-F5 & Receiving stock & Technicians will only be able to inspect deliveries for their own pharmacy's purchase orders. They will enter each delivered package's NDC, lot number, expiration date and physical count. The system will compare the physical delivery with the purchase order and linked purchase invoice. It will record the delivery as correct or record a named discrepancy for an extra product, missing product, expired product or quantity difference. After the check, the system will generate an immutable GRN containing the quantities the pharmacy keeps. Each later delivery will generate another GRN linked to the same purchase order and purchase invoice. \\ \hline
+F5 & Receiving stock & Technicians will only be able to inspect deliveries for their own pharmacy's purchase orders. They will enter each delivered package's NDC, lot number, expiration date and physical count. The system will compare the physical delivery with the outstanding purchase order and, when selected, the unmatched quantities on the shipment invoice. It will record the delivery as correct or record a named discrepancy for an extra product, missing product, expired product or quantity difference. After the check, the system will generate an immutable GRN containing the quantities the pharmacy keeps. Each delivery will have its own GRN linked to the purchase order. The system will allow receipt before the supplier invoice arrives. \\ \hline
 F6 & Sales and stock corrections & Each sale recorded at the pharmacy's point-of-sale system (the checkout) will reduce stock on hand automatically. Staff will also be able to correct a quantity by hand and in doing so must select a reason. Manual corrections will take effect only when a Pharmacist/Manager approves them (Section 2). \\ \hline
 F7 & Stock on hand & For each pharmacy, product and lot, calculate on-hand units from the sum of GRN line quantities minus the sum of goods issue note (GIN) line quantities. Staff can search and filter lot balances. Changes appear within five seconds. \\ \hline
 F8 & Physical counts & During a physical count (cycle count), staff members will enter the quantity they counted. The system will compare it with the recorded quantity and flag any difference for a Pharmacist/Manager to review. \\ \hline
@@ -244,7 +244,7 @@ F11 & Use-first advice and disposal records & When a product has more than one l
 \textbf{Reordering and Suppliers}} \\ \hline
 F12 & Supplier records and reorder points & Staff members will keep a record for each supplier (contact details, delivery lead time, minimum order, prices) and set a reorder point for each product: the stock level at which the system will recommend ordering more. \\ \hline
 F13 & Reorder alerts and draft orders & When a product's stock falls to its reorder point, the system will alert staff members and prepare a draft purchase order. A draft will go no further until a Pharmacist/Manager approves it. \\ \hline
-F14 & Sending and tracking orders & An approved purchase order will be sent to the supplier. Staff members will be able to follow its status from Draft through Approved, Sent, Partially Received and Received. The system will derive the received quantity from GRNs linked to the purchase order and flag each difference between the order, purchase invoice and physical delivery. \\ \hline
+F14 & Sending and tracking orders & The system will send approved purchase orders to suppliers and show each order's status as Draft, Approved, Sent, Partially Received, Received, Closed for Receiving, or Rejected. For each product on an order, it will show the quantities ordered, received, and invoiced separately. A Pharmacist/Manager may record more than one supplier invoice for an approved order. Before saving a new invoice, the system will calculate the maximum quantity that can be billed for each product on it. Start with the quantity ordered for that product, subtract the quantity recorded as canceled, and subtract the total quantity for that product on all invoices already recorded against the same order. If the result is negative, the maximum is zero. The system will reject the entire invoice if it lists a product absent from the order or if any line bills more than the calculated maximum. The rejection will identify the affected product and the reason. For example, if the order lists 10 units and earlier invoices already billed 8 units, the next invoice may bill at most 2 units. If the remaining 2 units are recorded as canceled, the next invoice may bill zero units of that product. For an accepted invoice, the system will flag any unit price that differs from the order's unit price and show the billed units that have not yet been matched to accepted receipts. Recording an invoice will leave stock unchanged. \\ \hline
 F15 & Expiration-risk and unusual-activity warnings & The system will point out lots that are likely to expire before they are sold and inventory activity that looks unusual. Each warning or recommendation will come with an explanation of why it was raised. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{AI Chatbot and Machine Learning Analytics}} \\ \hline
@@ -353,17 +353,17 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \textbf{Receive stock: basic course of events}
 \begin{enumerate}
 \item The technician opens the purchase order for the delivery.
-\item The system will display the ordered products and quantities and the linked purchase invoice.
+\item The system will display the outstanding order quantities and allow the technician to select an invoice for the shipment when available.
 \item The technician enters each delivered package's NDC, lot number, expiration date and physical count.
-\item The system will compare the entries with the purchase order and purchase invoice.
+\item The system will compare the entries with the outstanding purchase order and the unmatched quantities on the selected invoice, if any.
 \item The technician confirms that all displayed values match.
-\item The system will record a correct delivery, generate a GRN containing the confirmed physical quantities, link it to the purchase order and purchase invoice, and update stock.
+\item The system will record a correct delivery, generate a GRN containing the confirmed physical quantities, link it to the purchase order and selected invoice, if any, and update stock.
 \end{enumerate}
 
 \textbf{Receive stock -- extra product}
 \begin{enumerate}
 \item The technician opens the purchase order for the delivery.
-\item The system will display the ordered products and quantities and the linked purchase invoice.
+\item The system will display the outstanding order quantities and allow the technician to select an invoice for the shipment when available.
 \item The technician selects Record unlisted package and enters the NDC, lot number, expiration date and physical count printed on or counted from the delivered package.
 \item The system will find no purchase-order line containing the entered NDC and display The purchase order does not list this product, together with Edit entry and Confirm extra product actions.
 \item The technician selects Confirm extra product.
@@ -373,7 +373,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \textbf{Receive stock -- missing product or lot}
 \begin{enumerate}
 \item The technician opens the purchase order for the delivery.
-\item The system will display the ordered products and quantities and the linked purchase invoice.
+\item The system will display the outstanding order quantities and allow the technician to select an invoice for the shipment when available.
 \item The technician selects the expected product and lot that were not delivered and enters a physical count of zero.
 \item The system will display the ordered quantity and entered physical count of zero, together with Edit count and Confirm zero actions.
 \item The technician selects Confirm zero.
@@ -383,7 +383,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \textbf{Receive stock -- delivered product is expired}
 \begin{enumerate}
 \item The technician opens the purchase order for the delivery.
-\item The system will display the ordered products and quantities and the linked purchase invoice.
+\item The system will display the outstanding order quantities and allow the technician to select an invoice for the shipment when available.
 \item The technician enters the NDC, lot number, expiration date and physical count printed on or counted from the delivered package.
 \item The system will determine that the entered expiration date is before the delivery date and will display Edit entry and Confirm expired product actions.
 \item The technician selects Confirm expired product.
@@ -393,7 +393,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \textbf{Receive stock -- technician confirms a quantity difference}
 \begin{enumerate}
 \item The technician opens the purchase order for the delivery.
-\item The system will display the ordered products and quantities and the linked purchase invoice.
+\item The system will display the outstanding order quantities and allow the technician to select an invoice for the shipment when available.
 \item The technician enters a positive physical count that differs from the expected quantity.
 \item The system will display the expected quantity and physical count, together with Edit count and Confirm entered count actions.
 \item The technician recounts the units. The technician may select Edit count, enter another physical count and recount again any number of times.
@@ -401,7 +401,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \item The system will record a quantity discrepancy and an incorrect delivery.
 \end{enumerate}
 
-\textbf{Completion of an incorrect delivery.} The Pharmacist / Manager confirms the physical quantities of ordered, unexpired products that the pharmacy will keep and enters an explanation. Extra and expired products will be returned to the supplier and excluded from the GRN. The system will generate one GRN containing the confirmed kept quantities, link it to the purchase order and purchase invoice, update stock, and derive the purchase-order status from the total quantities on its linked GRNs. A later delivery will generate another GRN linked to the same purchase order and purchase invoice.
+\textbf{Completion of an incorrect delivery.} The Pharmacist / Manager confirms the physical quantities of ordered, unexpired products that the pharmacy will keep and enters an explanation. Extra and expired products will be returned to the supplier and excluded from the GRN. The system will generate one GRN containing the confirmed kept quantities, link it to the purchase order and any selected invoice, update stock, and derive the purchase-order status from the total quantities on its linked GRNs. A later delivery will generate a separate GRN. A later invoice can be matched against accepted quantities without changing the GRN or stock.
 
 \clearpage
 \subsubsection*{UC-01 activity diagram. Receive stock}
@@ -410,7 +410,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
  action/.style={draw,rounded corners,align=center,text width=8cm,inner sep=5pt},
  branch/.style={draw,rounded corners,align=center,text width=4cm,inner sep=4pt}]
 \fill (0,0) circle (3pt);
-\node[action] (open) at (0,-1) {Technician opens the purchase order.\\System will display the order and linked purchase invoice.};
+\node[action] (open) at (0,-1) {Technician opens the purchase order.\\System will display the order and available shipment invoices.};
 \node[action] (enter) at (0,-2.6) {Technician enters each delivered package's NDC, lot number, expiration date and physical count.};
 \draw[->] (0,0) -- (open);
 \draw[->] (open) -- (enter);

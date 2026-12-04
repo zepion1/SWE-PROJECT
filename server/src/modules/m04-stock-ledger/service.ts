@@ -413,16 +413,18 @@ export class StockLedgerService {
     return lot;
   }
 
-  /** Lost-value unit: what the pharmacy paid on the purchase invoice that received the lot, else its cash price. */
+  /** Lost-value unit: the earliest matched supplier invoice price for this lot, else its cash price. */
   private unitValueCents(lot: LotRow): number {
     const paid = this.infra.db
       .prepare(
         `SELECT pil.unit_price_cents AS cents
          FROM grn_lines gl
          JOIN grns g ON g.id = gl.grn_id AND g.source = 'DELIVERY'
-         JOIN purchase_invoice_lines pil ON pil.purchase_invoice_id = g.purchase_invoice_id AND pil.product_id = gl.product_id
+         JOIN purchase_invoice_receipt_matches m ON m.grn_line_id = gl.id
+         JOIN purchase_invoice_lines pil ON pil.id = m.purchase_invoice_line_id
+         JOIN purchase_invoices pi ON pi.id = pil.purchase_invoice_id
          WHERE gl.lot_id = ?
-         ORDER BY g.created_at LIMIT 1`,
+         ORDER BY g.created_at, g.rowid, pi.created_at, pi.rowid LIMIT 1`,
       )
       .get(lot.lot_id) as { cents: number } | undefined;
     if (paid) return paid.cents;

@@ -127,6 +127,19 @@ export interface DeliveryCheckResult {
   discrepancies: { ndc: string; lotNumber: string; type: DiscrepancyType }[];
 }
 
+export interface DeliveryCheckView {
+  deliveryCheckId: string;
+  orderNumber: string;
+  invoiceNumber: string | null;
+  purchaseOrderId: string;
+  purchaseInvoiceId: string | null;
+  lines: (DeliveryEntry & {
+    id: string;
+    discrepancyType: DiscrepancyType | null;
+    keptQuantity: number | null;
+  })[];
+}
+
 export interface SaleResult {
   externalEventId: string;
   salesInvoiceId: string;
@@ -152,6 +165,8 @@ export interface PurchaseOrderView {
   approvedAt: string | null;
   sentAt: string | null;
   supplierConfirmation: string | null;
+  subtotalCents: number;
+  estimatedTaxCents: number;
   totalCents: number;
   lines: {
     productId: string;
@@ -159,10 +174,29 @@ export interface PurchaseOrderView {
     productName: string;
     quantity: number;
     unitPriceCents: number;
+    estimatedTaxCents: number;
     /** Sum of GRN line quantities for this product on GRNs linked to the order. */
     receivedQuantity: number;
+    invoicedQuantity: number;
+    canceledQuantity?: number;
   }[];
-  invoices: { id: string; number: string; invoiceDate: string; totalCents: number }[];
+  invoices: {
+    id: string;
+    number: string;
+    invoiceDate: string;
+    currency: string;
+    subtotalCents: number;
+    taxCents: number;
+    totalCents: number;
+    lines: {
+      productId: string;
+      quantity: number;
+      matchedQuantity: number;
+      unitPriceCents: number;
+      taxCents: number;
+      totalCents: number;
+    }[];
+  }[];
 }
 
 export interface SupplierView {

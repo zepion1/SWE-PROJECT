@@ -5,17 +5,19 @@ import { Placeholder } from "./components/Placeholder";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
 import { SearchPage } from "./pages/public/SearchPage";
-import { AdminPage } from "./pages/staff/AdminPage";
+import { AdminPage, AuditLogPage, NewStaffAccountPage, StaffAccountPage } from "./pages/staff/AdminPage";
+import { DeliveriesPage, InspectDeliveryPage, ReviewDeliveryPage } from "./pages/staff/DeliveriesPage";
 import { InventoryPage } from "./pages/staff/InventoryPage";
 import { LoginPage } from "./pages/staff/LoginPage";
-import { OrdersPage } from "./pages/staff/OrdersPage";
-import { ProductsPage } from "./pages/staff/ProductsPage";
-import { SuppliersPage } from "./pages/staff/SuppliersPage";
+import { NewOrderPage, OrderDetailPage, OrdersPage } from "./pages/staff/OrdersPage";
+import { NewProductPage, ProductDetailPage, ProductsPage } from "./pages/staff/ProductsPage";
+import { NewSupplierPage, SupplierDetailPage, SuppliersPage } from "./pages/staff/SuppliersPage";
 import { publicScreens, staffScreens } from "./routes";
 
 /** Screens that are built. Every other screen in routes.ts renders its <Placeholder>. */
 const BUILT_STAFF_PAGES: Record<string, ComponentType> = {
   "/staff/inventory": InventoryPage,
+  "/staff/receive": DeliveriesPage,
   "/staff/products": ProductsPage,
   "/staff/orders": OrdersPage,
   "/staff/suppliers": SuppliersPage,
@@ -40,6 +42,17 @@ export function App() {
 
         <Route path="/staff/login" element={<LoginPage />} />
         <Route element={<StaffLayout />}>
+          <Route path="/staff/orders/new" element={<NewOrderPage />} />
+          <Route path="/staff/orders/:orderId" element={<OrderDetailPage />} />
+          <Route path="/staff/products/new" element={<NewProductPage />} />
+          <Route path="/staff/products/:productId" element={<ProductDetailPage />} />
+          <Route path="/staff/suppliers/new" element={<NewSupplierPage />} />
+          <Route path="/staff/suppliers/:supplierId" element={<SupplierDetailPage />} />
+          <Route path="/staff/admin/new" element={<NewStaffAccountPage />} />
+          <Route path="/staff/admin/audit" element={<AuditLogPage />} />
+          <Route path="/staff/admin/:userId" element={<StaffAccountPage />} />
+          <Route path="/staff/receive/inspect/:orderId" element={<InspectDeliveryPage />} />
+          <Route path="/staff/receive/review/:checkId" element={<ReviewDeliveryPage />} />
           {staffScreens.map((s) => {
             const Page = BUILT_STAFF_PAGES[s.path];
             return <Route key={s.path} path={s.path} element={Page ? <Page /> : <Placeholder spec={s} />} />;
