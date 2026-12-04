@@ -112,7 +112,9 @@ describe("staff sign-in (F1, UC-02)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect((await screen.findByRole("status")).textContent).toContain("m***@redhawk.test");
-    fireEvent.change(screen.getByLabelText("One-time code"), { target: { value: "123456" } });
+    const codeInput = screen.getByLabelText<HTMLInputElement>("One-time code");
+    expect(codeInput.value).toBe("");
+    fireEvent.change(codeInput, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("heading", { name: "Products" })).toBeTruthy();
