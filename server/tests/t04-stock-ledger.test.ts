@@ -413,3 +413,32 @@ describe("F7 GET /stores/:storeId/inventory", () => {
     expect((await inventory({ limit: "0" })).status).toBe(400);
   });
 });
+
+it("T04 C9: lists the pharmacy's posted sales and movements, with linked documents and lot quantities", async () => {
+  const t = createTestApp({ testPlanFixtures: true });
+  seedInventoryFixtures(t.db);
+  stockOfSeven(t);
+  receiveStock(t.db, "PH-B", [{ lotId: "different-store-lot", productId: EXAMPLE_MED, quantity: 5, expiresOn: "2027-06-30" }]);
+  const sale = sell(t, 2);
+  const headers = bearer(await signIn(t.app, T01.username, T01.password));
+  const get = (path: string) => request(t.app).get(`/api/v1${path}`).set(headers);
+  const sales = await get(`/sales?q=${sale.salesInvoiceNumber}`);
+  expect(sales.status).toBe(200);
+  expect(sales.body.data.items).toEqual([expect.objectContaining({ id: sale.salesInvoiceId, totalCents: 2500 })]);
+  const invoice = await get(`/sales/${sale.salesInvoiceId}`);
+  expect(invoice.body.data).toMatchObject({ ginId: sale.ginId, lines: [{ quantity: 2, unitPriceCents: 1250 }] });
+  const notes = await get("/inventory-movements");
+  expect(notes.body.data.items).toHaveLength(3);
+  const grns = await get("/inventory-movements?kind=GRN");
+  expect(grns.body.data.items).toHaveLength(1);
+  const grn = await get(`/inventory-movements/GRN/${grns.body.data.items[0].id}`);
+  expect(grn.body.data).toMatchObject({ kind: "GRN", source: "DELIVERY", lines: [{ quantity: 10, lotNumber: LOT.toUpperCase() }] });
+  const gin = await get(`/inventory-movements/GIN/${sale.ginId}`);
+  expect(gin.body.data).toMatchObject({ kind: "GIN", source: "SALE", invoiceId: sale.salesInvoiceId, lines: [{ quantity: 2, lotNumber: LOT.toUpperCase() }] });
+
+  const other = bearer(await signIn(t.app, "manager.b", "Manager!234"));
+  expect((await request(t.app).get(`/api/v1/sales/${sale.salesInvoiceId}`).set(other)).status).toBe(404);
+  expect((await request(t.app).get(`/api/v1/inventory-movements/GIN/${sale.ginId}`).set(other)).status).toBe(404);
+  expect(onHand(t.db, LOT)).toBe(5);
+  t.db.close();
+});

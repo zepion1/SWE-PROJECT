@@ -7,6 +7,11 @@ import { StaffLayout } from "./layouts/StaffLayout";
 import { SearchPage } from "./pages/public/SearchPage";
 import { AdminPage, AuditLogPage, NewStaffAccountPage, StaffAccountPage } from "./pages/staff/AdminPage";
 import { DeliveriesPage, InspectDeliveryPage, ReviewDeliveryPage } from "./pages/staff/DeliveriesPage";
+import { AdjustmentDetailPage, AdjustmentsPage, RecordCountPage } from "./pages/staff/AdjustmentsPage";
+import { InventoryMovementDetailPage, InventoryMovementsPage, SaleDetailPage, SalesHistoryPage } from "./pages/staff/StockDocumentsPage";
+import { CheckoutPage } from "./pages/staff/CheckoutPage";
+import { ExpirationPage, StockRemovalPage } from "./pages/staff/ExpirationPage";
+import { PosConflictsPage } from "./pages/staff/PosConflictsPage";
 import { InventoryPage } from "./pages/staff/InventoryPage";
 import { LoginPage } from "./pages/staff/LoginPage";
 import { NewOrderPage, OrderDetailPage, OrdersPage } from "./pages/staff/OrdersPage";
@@ -18,6 +23,12 @@ import { publicScreens, staffScreens } from "./routes";
 const BUILT_STAFF_PAGES: Record<string, ComponentType> = {
   "/staff/inventory": InventoryPage,
   "/staff/receive": DeliveriesPage,
+  "/staff/adjustments": AdjustmentsPage,
+  "/staff/checkout": CheckoutPage,
+  "/staff/sales": SalesHistoryPage,
+  "/staff/inventory-movements": InventoryMovementsPage,
+  "/staff/expiring": ExpirationPage,
+  "/staff/pos-conflicts": PosConflictsPage,
   "/staff/orders": OrdersPage,
   "/staff/suppliers": SuppliersPage,
   "/staff/admin": AdminPage,
@@ -41,6 +52,11 @@ export function App() {
 
         <Route path="/staff/login" element={<LoginPage />} />
         <Route element={<StaffLayout />}>
+          <Route path="/staff/sales/:saleId" element={<SaleDetailPage />} />
+          <Route path="/staff/inventory-movements/:kind/:movementId" element={<InventoryMovementDetailPage />} />
+          <Route path="/staff/adjustments/new" element={<RecordCountPage />} />
+          <Route path="/staff/adjustments/:adjustmentId" element={<AdjustmentDetailPage />} />
+          <Route path="/staff/expiring/remove/:lotId" element={<StockRemovalPage />} />
           <Route path="/staff/orders/new" element={<NewOrderPage />} />
           <Route path="/staff/orders/:orderId" element={<OrderDetailPage />} />
           <Route path="/staff/inventory/products/new" element={<NewProductPage />} />

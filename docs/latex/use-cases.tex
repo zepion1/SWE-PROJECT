@@ -87,22 +87,22 @@
 \compactactivity{UC-04}{Pharmacist / Manager enters product, supplier or reorder-setting values.}{System will check required fields, NDC format and uniqueness, supplier existence, and price and reorder-point ranges.}{Are required fields present, is the NDC well formed and unused by another product, does the supplier exist, is the price nonnegative, and is the reorder point a nonnegative integer?}{System will save the record and audit entry.}{System will identify every failed check and save no change.}
 
 \clearpage
-\subsubsection*{UC-05. Record a point-of-sale sale}
-\textbf{Actors:} Point-of-Sale System.
+\subsubsection*{UC-05. Record a checkout sale}
+\textbf{Actors:} Pharmacy Technician, Pharmacist / Manager.
 
 \textbf{Requirements:} F3, F6, F7, F10, F11.
 
 \textbf{Basic course of events}
 \begin{enumerate}
-\item The point-of-sale system will send the pharmacy, external sale identifier, products, quantities and sale time.
+\item The cashier will search for products by name or NDC, add items to the cart, enter quantities with the touchscreen number pad, review the running total, and select Complete sale.
 \item The system will verify that enough unexpired stock exists and select the lots expiring first.
-\item The system will create a GIN and sales invoice linked to the external sale identifier.
+\item The system will create a GIN and sales invoice linked to the checkout sale identifier.
 \item The stock view will subtract the GIN quantities and the system will acknowledge the sale.
 \end{enumerate}
 
 \textbf{Insufficient or expired stock.} The system will reject the sale event, create no GIN and return the exact reason.
 
-\compactactivity{UC-05}{Point-of-sale system will send a uniquely identified sale.}{System will check unexpired stock and select the earliest-expiring eligible lots.}{Can every sale line be fulfilled?}{System will create the GIN and sales invoice and acknowledge the sale.}{System will reject the event and return the exact stock reason.}
+\compactactivity{UC-05}{The cashier will submit the cart from the store application.}{System will check unexpired stock and select the earliest-expiring eligible lots.}{Can every sale line be fulfilled?}{System will create the GIN and sales invoice and acknowledge the sale.}{System will reject the event and return the exact stock reason.}
 
 \clearpage
 \subsubsection*{UC-06. Perform a physical count and correct stock}
@@ -262,17 +262,17 @@
 
 \textbf{Basic course of events}
 \begin{enumerate}
-\item During an internet outage, the store application will save each permitted transaction locally with a unique event identifier and will display it as pending synchronization.
-\item After connectivity returns, the store application will send pending transactions to the central server in creation order.
+\item During an internet outage, checkout will save each offline sale on the checkout device with a unique event identifier and will display it as pending synchronization.
+\item After connectivity returns, checkout will send pending sales to the central server in creation order.
 \item The central server will record each event identifier and apply each transaction once.
-\item The store application will mark every acknowledged transaction as synchronized and refresh the displayed data.
+\item Checkout will remove each acknowledged sale from pending work and show whether it synchronized or conflicted.
 \end{enumerate}
 
 \textbf{Previously processed event.} The server will return the existing result and will not apply the transaction again.
 
-\textbf{Conflicting event.} The server will reject the event with the current record version and the store application will display the transaction requiring staff action.
+\textbf{Conflicting event.} If sellable stock is insufficient or the product is unavailable at the pharmacy, the server will record a synchronization conflict. The pharmacy staff will see the rejected sale in the Sale sync conflicts list. The server will leave stock unchanged and will create neither a sales invoice nor a GIN.
 
-\compactactivity{UC-14}{Store application will send a queued transaction with its unique event identifier.}{Central server will check the identifier and record version.}{Can the event be applied once without a version conflict?}{Server will apply and acknowledge it; store will mark it synchronized.}{Server will return the existing result or an explicit conflict without duplicating the effect.}
+\compactactivity{UC-14}{Checkout will send a queued sale with its stable event identifier.}{The server will check the identifier and current sellable stock.}{Can the server post the sale?}{The server will post and acknowledge it; checkout will clear it from the pending queue.}{The server will return the prior result for a retry or record a conflict that pharmacy staff will be able to view.}
 
 \clearpage
 \subsubsection*{UC-15. Ask the inventory assistant}

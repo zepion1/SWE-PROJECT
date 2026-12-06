@@ -30,7 +30,7 @@ describe("schema: calculated stock and immutable documents", () => {
   it("applies migrations once", () => {
     expect(runMigrations(t.db)).toEqual([]);
     const names = t.db.prepare("SELECT name FROM schema_migrations ORDER BY name").all() as { name: string }[];
-    expect(names.map((n) => n.name)).toEqual(["001_initial.sql", "002_document_model.sql", "003_receiving.sql", "004_purchase_order_tax.sql", "005_partial_purchase_invoices.sql"]);
+    expect(names.map((n) => n.name)).toEqual(["001_initial.sql", "002_document_model.sql", "003_receiving.sql", "004_purchase_order_tax.sql", "005_partial_purchase_invoices.sql", "006_inventory_workflows.sql"]);
   });
 
   it("calculates seeded stock only from GRN lines (F7)", () => {

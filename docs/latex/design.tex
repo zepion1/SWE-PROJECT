@@ -116,8 +116,6 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \subsection{2.3 Cross-cutting design decisions}\label{cross-cutting-decisions-requiring-team-approval}
 
 \begin{quote}
-· The implementation will use a TypeScript npm workspace: React and Vite for the client, Express for the server, shared TypeScript contracts, SQLite through better-sqlite3 for the prototype database, Zod for request validation and Vitest for automated tests.
-
 · The database will be the source of truth for inventory; the ML/chat layer will not write inventory or authorize purchase orders.
 
 · Every stock-changing command will use a server-side database transaction, and every external event will carry a stable idempotency key.
@@ -139,15 +137,16 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \node[component] (customer) at (-3.6,4.4) {Customer Web UI};
 \node[component] (staff) at (3.6,4.4) {Staff Web UI};
 \node[component] (api) at (0,2.9) {HTTP API\\request validation};
-\node[component] (queue) at (5.0,2.7) {Durable store queue\\pending offline events};
+\node[component] (queue) at (5.0,2.7) {Checkout on the staff device\\durable local queue};
 \node[component] (gate) at (0,1.7) {Access gate\\session, permission and pharmacy scope};
 \node[component] (services) at (0,.3) {M01--M16 application services\\business rules and transactions};
 \node[component] (db) at (-3.6,-.8) {Central relational database\\documents and audit};
 \node[component] (worker) at (3.6,-.8) {Background worker\\alerts, forecasts, notices};
-\node[component] (external) at (0,-2.6) {External adapters\\POS, supplier, mail, directions};
+\node[component] (external) at (0,-2.6) {External adapters\\supplier, mail, directions};
 \draw[link] (customer) -- node[above left]{HTTPS / JSON} (api);
 \draw[link] (staff) -- node[above right]{HTTPS / JSON} (api);
-\draw[link] (staff) -- node[right]{queue offline} (queue);
+
+\draw[link] (staff) -- (queue);
 \draw[link] (queue) -- node[above]{synchronize} (api);
 \draw[link] (api) -- (gate);
 \draw[link] (gate) -- (services);
@@ -161,7 +160,9 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 
 \subsection{3.1 Implementation technology}\label{implementation-technology}
 
-The implementation will use a browser client, a server API, shared request and response contracts, relational storage and automated tests. The staff client will persist offline transactions before displaying them as pending synchronization. Repository interfaces will isolate storage operations from application services. The selected project stack will implement these boundaries without making the module contracts depend on a programming language or framework.
+The implementation will use a browser client, a server API, shared request and response contracts, relational storage and automated tests. Checkout in the staff application will save offline sales to durable local storage before showing them as pending synchronization. Repository interfaces will isolate storage operations from application services. The module contracts will remain independent of the programming language and framework.
+
+The implementation will use a TypeScript npm workspace: React and Vite for the client, Express for the server, shared TypeScript contracts, SQLite through better-sqlite3 for the prototype database, Zod for request validation and Vitest for automated tests.
 
 \subsection{3.2 Separation and dependencies}\label{separation-and-dependencies}
 
@@ -354,8 +355,8 @@ Recommendation & id PK, store\_product\_id FK, suggested\_qty, reason, status, r
 AuditEvent & id PK, actor\_id?, store\_id?, action, entity\_type, entity\_id, before\_json?, after\_json?, at & Audit trail \\ \hline
 Alert & id PK, store\_id, alert\_type, resource\_id, severity, created\_at, viewed\_at? & Expiration / low-stock \\ \hline
 Subscription & id PK, customer\_id, store\_product\_id, status & Optional customer notification \\ \hline
-OfflineTransaction & id PK, store\_id FK, event\_id unique, event\_type, payload, expected\_version, created\_at, synchronization\_status & Durable local event awaiting central acknowledgement \\ \hline
-SynchronizationConflict & id PK, offline\_transaction\_id FK, server\_version, conflict\_code, detected\_at, resolved\_at? & Explicit version conflict requiring staff action \\ \hline
+OfflineTransaction & event\_id PK, store\_id, cashier\_id, payload & Durable event in the checkout device’s local queue \\ \hline
+SynchronizationConflict & (store\_id, event\_id) PK, payload\_hash, code, message, details, detected\_at & Offline sale blocked by current stock or product availability \\ \hline
 \end{longtable}
 }
 
@@ -367,7 +368,7 @@ M03 will compare the technician's physical delivery entries with outstanding ord
 
 An approved physical-count correction will preserve the entered count, calculated quantity, reason and manager decision. If the counted quantity is greater, M05 will create one correction GRN for the difference. If it is lower, M05 will create one correction GIN for the difference. If it is equal, M05 will record the completed count without creating an inventory note. This rule will preserve the SRS stock formula for every correction.
 
-Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N GRNLine and GINLine; Store 1:N PurchaseOrder; PurchaseOrder 1:N PurchaseOrderLine; PurchaseOrder 1:N PurchaseInvoice and GRN; PurchaseInvoice 1:N PurchaseInvoiceLine and 1:N GRN; GRN 1:N GRNLine; GIN 1:N GINLine; DeliveryCheck 1:N DeliveryCheckLine; SalesEvent 1:N SalesEventLine and 1:1 SalesInvoice; SalesInvoice 1:N SalesInvoiceLine and 1:1 GIN for an accepted sale; Customer 1:N Subscription; Store 1:N OfflineTransaction. User N:M Store through RoleAssignment. AuditEvent will refer to its target by type and ID.
+Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N GRNLine and GINLine; Store 1:N PurchaseOrder; PurchaseOrder 1:N PurchaseOrderLine; PurchaseOrder 1:N PurchaseInvoice and GRN; PurchaseInvoice 1:N PurchaseInvoiceLine and 1:N GRN; GRN 1:N GRNLine; GIN 1:N GINLine; DeliveryCheck 1:N DeliveryCheckLine; SalesEvent 1:N SalesEventLine and 1:1 SalesInvoice; SalesInvoice 1:N SalesInvoiceLine and 1:1 GIN for an accepted sale; Customer 1:N Subscription; Store 1:N SynchronizationConflict. The checkout queue will retain its own event identifiers and pharmacy identifiers. User N:M Store through RoleAssignment. AuditEvent will refer to its target by type and ID.
 
 \subsection{5.2 Domain class relationships}\label{domain-class-relationships}
 
@@ -554,7 +555,7 @@ Subparts & FEFOLotSelector, GINService, SalesInvoiceService, LotStockQuery, Idem
 Imports & M02 Product Catalog, GRNRepository, GINRepository, SalesInvoiceRepository, SalesEventRepository, LotRepository, Audit Port \\ \hline
 Exports/signatures & recordSale(storeId,eventId,lines)-\textgreater SaleResult; createCorrectionNote(requestId,lotId,signedDifference,reason)-\textgreater GRN or GIN; createGIN(source,lines,reason)-\textgreater GIN; getLotStock(storeId,filters)-\textgreater LotStockView \\ \hline
 Inputs & uniquely identified sale lines or an authorized issue request \\ \hline
-Outputs & GIN and sales invoice references, calculated stock view, or explicit rejection \\ \hline
+Outputs & GIN and sales invoice references, pharmacy-scoped sales and movement document views, calculated stock view, or explicit rejection \\ \hline
 Preconditions & Every quantity will be positive; every sale product will be active; selected lots will be unexpired and have sufficient calculated stock. \\ \hline
 Postconditions and invariants & A successful sale will create one SalesInvoice and one GIN atomically; LotStock will remain the sum of GRNLine quantities minus GINLine quantities. \\ \hline
 Error handling & Insufficient eligible stock, concurrent document conflict, malformed sale line, or repeated event identifier \\ \hline
@@ -842,7 +843,7 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 \end{longtable}
 }
 
-\subsection{M14 POS and Offline Synchronization Adapter (F6, F10, Reliability)}\label{m14-pos-integration-adapter-f6-f10}
+\subsection{M14 Checkout and Offline Synchronization (F6, F10, Reliability)}\label{m14-pos-integration-adapter-f6-f10}
 \designtabletitle{Table 6.14.1. M14 POS and Offline Synchronization Design}
 
 {\def\LTcaptype{none} % do not increment counter
@@ -862,14 +863,14 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 Abstract & Validate POS sales and synchronize durably queued store transactions after reconnection. \\ \hline
 Subparts & EventValidator, POSMapper, OfflineQueue, SynchronizationService, ConflictRecorder \\ \hline
 Imports & M04 Inventory Documents and Sales, central event repository, Audit Port \\ \hline
-Exports/signatures & ingestSale(externalId,lines)-\textgreater Acknowledgment; queueOffline(event)-\textgreater PendingEvent; synchronize(eventId,payload,expectedVersion)-\textgreater SyncResult \\ \hline
-Inputs & Authenticated sale event or queued store transaction with stable event ID and expected version \\ \hline
+Exports/signatures & postSale(context,sale)-\textgreater Acknowledgment; queueOffline(event)-\textgreater PendingEvent; synchronize(storeId,eventId,payload)-\textgreater SyncResult \\ \hline
+Inputs & Checkout sale or synchronization request with a staff session and stable sale ID \\ \hline
 Outputs & accepted, already processed, synchronized, conflicted or failed result \\ \hline
 Preconditions & The source will be authenticated; schema and event ID will be present; a queued event will remain durable until acknowledged. \\ \hline
-Postconditions and invariants & Each event identifier will affect central state at most once; acknowledgement will precede removal from the local queue. \\ \hline
-Error handling & The adapter will reject a bad signature or malformed event, retry a dependency outage with the same ID, return the prior result for a duplicate, and record an explicit version conflict. \\ \hline
+Postconditions and invariants & Checkout will cache the pharmacy catalog after an online visit. Each sale identifier will affect central state at most once; acknowledgement will precede removal from the local queue. \\ \hline
+Error handling & The application will reject a missing session, a pharmacy mismatch, or a malformed sale, retry a dependency outage with the same ID, return the prior result for a duplicate, and record a conflict when current sellable stock cannot fulfill the offline sale or a product is unavailable at that pharmacy. \\ \hline
 Side effects & OfflineTransaction, optional SynchronizationConflict, downstream inventory documents and audit events \\ \hline
-Representative test cases & Duplicate event; outage before send; timeout after commit; reconnect and synchronize; version conflict; multi-line sale. \\ \hline
+Representative test cases & Duplicate event; outage before send; timeout after commit; reconnect and synchronize; insufficient sellable stock; multi-line sale. \\ \hline
 \end{longtable}
 }
 
@@ -961,7 +962,7 @@ M10 & PublicProjection will join active products with safe availability categori
 M11 & LocationResolver will create a temporary origin from consented coordinates or ZIP code; DistanceSorter will rank only participating pharmacies with safe availability and then discard the origin. & In-memory origin and ranked result list; no persisted location \\ \hline
 M12 & DashboardQuery will combine low-stock, expiration, order and warning projections for the authenticated pharmacy without permitting writes. & Pharmacy-scoped dashboard projection and alert summary \\ \hline
 M13 & AuditWriter will append an event in the same database transaction as each accepted command; ReportQueries will read document-derived aggregates and ExportSerializer will escape spreadsheet formulas. & Append-only audit event and report projection \\ \hline
-M14 & OfflineQueue will retain each event until acknowledgement; SynchronizationService will apply a new ID once, return a prior result for a duplicate and persist a conflict when versions differ. & Durable OfflineTransaction and SynchronizationConflict records \\ \hline
+M14 & OfflineQueue will retain each event until acknowledgement; SynchronizationService will apply a new ID once, return a prior result for a duplicate and persist a conflict when the offline sale cannot be posted because sellable stock or the product is unavailable. & Durable OfflineTransaction and SynchronizationConflict records \\ \hline
 M15 & CustomerAuth will verify email ownership; SubscriptionService will enforce one active customer-product-pharmacy subscription; NotificationWorker will record one delivery per availability transition. & Customer credential, subscription uniqueness key and delivery log \\ \hline
 M16 & IntentRouter will accept inventory questions only; ReadOnlyToolGateway will retrieve pharmacy-scoped facts; Guardrail will reject medical advice and every mutation request. & Read-only tool allow-list and cited-fact collection \\ \hline
 \end{longtable}
@@ -1026,7 +1027,7 @@ M12 will aggregate low-stock items, expiration alerts, pending orders and AI war
 
 \textbf{UC-14 Synchronize transactions after an outage}
 
-The store queue will assign each local transaction a stable event identifier. On reconnection, the server will apply each identifier once, return an existing result for a duplicate and return the current version for a conflict requiring staff action.
+Checkout will assign each local sale a stable event identifier. On reconnection, the server will post each sale once, return the original result on retry, or record a conflict for staff when current sellable stock or product availability prevents the sale. A conflict will create no sales invoice or GIN and will leave stock unchanged.
 
 \textbf{UC-15 Ask the inventory assistant}
 
@@ -1099,9 +1100,9 @@ POST & /auth/verify & challenge ID and emailed code & staff session & M01 \\ \hl
 GET & /products & query, pagination & catalog view & M02 \\ \hline
 POST & /stores/\{id\}/delivery-checks & purchase order, optional shipment invoice, physical entries, idempotency key & delivery result and GRN & M03 \\ \hline
 GET & /stores/\{id\}/inventory & filters & per-lot authorized stock view & M04 \\ \hline
-POST & /stores/\{id\}/sales-events & POS event ID, lines & sale acknowledgment & M14 \\ \hline
-POST & /sync/events & stable event ID, event type, payload, expected version & applied result, prior result, or explicit conflict & M14 \\ \hline
-POST & /adjustments & lot, delta, reason & pending request & M05 \\ \hline
+POST & /stores/\{id\}/sales-events & staff session, sale ID, timestamp, lines & sale acknowledgement or rejection & M14 \\ \hline
+POST & /stores/\{id\}/sync/events & staff session, sale ID, timestamp and lines & applied result, prior result, or stock or product conflict & M14 \\ \hline
+POST & /adjustments & lot, counted quantity, reason code, explanation & count acknowledgement or pending correction & M05 \\ \hline
 POST & /adjustments/\{id\}/approve & version, decision & final adjustment status & M05 \\ \hline
 POST & /stores/\{id\}/inventory-issues & source, lot lines, reason & GIN reference or quantity rejection & M06/M04 \\ \hline
 GET & /stores/\{id\}/expiring?days=30 & expiry threshold & expiry list & M06 \\ \hline
@@ -1236,7 +1237,7 @@ D13 & M10 & Public search standard product & No exact quantity field \\ \hline
 D14 & M11 & Decline GPS, enter ZIP & Location results without saving GPS \\ \hline
 D15 & M12 & Run daily alerts twice & No duplicated alert \\ \hline
 D16 & M13 & Mutation and audit DB failure & Full rollback \\ \hline
-D17 & M14 & Bad POS signature & Request rejected and logged \\ \hline
+D17 & M14 & Missing checkout session or different pharmacy & Request rejected without a stock movement \\ \hline
 D18 & API access gate & Unauthorized pharmacy access & FORBIDDEN before a business module is called \\ \hline
 D19 & M07 & Partial delivery & Order remains partially received \\ \hline
 D20 & M15 & Customer unsubscribes & No further notifications \\ \hline
@@ -1296,7 +1297,7 @@ M10 & Public Catalog and Availability & \\ \hline
 M11 & Pharmacy Proximity & \\ \hline
 M12 & Dashboard and Alerts & \\ \hline
 M13 & Reporting and Audit & \\ \hline
-M14 & POS and Offline Synchronization Adapter & \\ \hline
+M14 & Checkout and Offline Synchronization & \\ \hline
 M15 & Customer Accounts and Notices & \\ \hline
 M16 & AI Chat Interface & \\ \hline
 \end{longtable}
@@ -1450,7 +1451,7 @@ persist SalesInvoice and SalesInvoiceLines with subtotal, tax, total and currenc
 
 persist one SALE GIN linked to the SalesInvoice
 
-append\_audit(actor=POS\_SERVICE, action=SALE, refs=SalesInvoice and GIN)
+append\_audit(actor=SIGNED\_IN\_STAFF, action=SALE, refs=SalesInvoice and GIN)
 
 commit; return SaleResult(SalesInvoice, GIN)
 \end{quote}
@@ -1464,7 +1465,7 @@ for lot in lots\_with\_on\_hand(store):
 
 days\_left = local\_date(lot.expiresOn) - today
 
-if days\_left \textless{} 0: label = EXPIRED
+if days\_left \textless= 0: label = EXPIRED
 
 else if days\_left \textless= 30: label = WITHIN\_30
 
@@ -1518,6 +1519,8 @@ require request is PENDING and version = expectedVersion
 
 if decision = REJECT: save REJECTED decision and audit; commit; return
 
+require current LotStock = calculatedQuantityAtRequest
+
 difference = countedQuantity - calculatedQuantityAtRequest
 
 if difference \textgreater{} 0: create CORRECTION GRN and GRNLine(quantity=difference)
@@ -1540,13 +1543,13 @@ if central result exists for eventId: return prior result
 
 begin transaction and lock referenced aggregate
 
-if currentVersion != expectedVersion: save SynchronizationConflict; commit; return VERSION\_CONFLICT
+apply the sale through M04 using current sellable stock
 
-apply payload through the owning application service
+if M04 rejects the sale for stock or product availability: record SynchronizationConflict and audit; commit; return CONFLICT
 
 save eventId with result; commit; return acknowledgement
 
-store application will remove the local event only after acknowledgement
+Checkout will remove the sale from pending work only after acknowledgement
 \end{quote}
 
 Document sources: Montclair State University, CSIT 515 Software Engineering \& Reliability, Fall 2026, ``Project Due Dates'' (especially pp. 4--5); Seal-SIMD, ``AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System,'' SRS v0.3, November 10, 2026.

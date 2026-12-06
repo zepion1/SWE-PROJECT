@@ -21,6 +21,7 @@ beforeEach(() => {
   urls.length = 0;
   routes = { "GET /health": [200, { status: "ok", db: "ok" }] };
   sessionStorage.clear();
+  localStorage.clear();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -793,4 +794,73 @@ describe("deliveries (M03)", () => {
     expect(await screen.findByText("Delivery confirmed. The GRN was posted to stock.")).toBeTruthy();
     expect(await screen.findByText("No deliveries awaiting confirmation.")).toBeTruthy();
   });
+});
+
+describe("T14 browser checkout", () => {
+  const product = { ...amox, name: "Amoxicillin", unitPriceCents: 1099 };
+  const pending = () => Object.keys(localStorage).filter((key) => key.includes(".sale."));
+  const salePath = "POST /stores/store-montclair/sales-events";
+  const syncPath = "POST /stores/store-montclair/sync/events";
+
+  it("uses the quantity keypad and submits the cart at the displayed price", async () => {
+    signedInAs(technician);
+    routes["GET /checkout/products"] = [200, [product]];
+    routes[salePath] = (body) => {
+      expect(body).toMatchObject({ lines: [{ productId: amox.id, quantity: 3, unitPriceCents: 1099, taxCents: 0 }] });
+      return [200, { status: "ACCEPTED", results: [{ salesInvoiceNumber: "SI-001" }] }];
+    };
+    renderAt("/staff/checkout");
+    fireEvent.click(await screen.findByRole("button", { name: /Amoxicillin 500/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Quantity keypad" })).getByRole("button", { name: "3" }));
+    expect(screen.getAllByText("$32.97")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    expect(await screen.findByText("Sale complete. Invoice SI-001.")).toBeTruthy();
+    expect(pending()).toHaveLength(0);
+  });
+
+  it("C2–C4 keeps the original sale across reload and a dropped sync reply", async () => {
+    signedInAs(technician);
+    let event: unknown;
+    routes["GET /checkout/products"] = [200, [product]];
+    routes[salePath] = (body) => { event = body; throw new Error("network disconnected"); };
+    const first = renderAt("/staff/checkout");
+    fireEvent.click(await screen.findByRole("button", { name: /Amoxicillin 500/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete sale" }));
+    await screen.findByText("Sale is pending synchronization.");
+    expect(pending()).toHaveLength(1);
+    first.unmount();
+
+    let attempts = 0;
+    routes[syncPath] = (body) => {
+      expect(body).toEqual(event);
+      if (++attempts === 1) throw new Error("acknowledgement lost");
+      return [200, { status: "ALREADY_PROCESSED", results: [{ salesInvoiceNumber: "SI-001" }] }];
+    };
+    renderAt("/staff/checkout");
+    fireEvent.click(await screen.findByRole("button", { name: /Sync pending sales/ }));
+    await screen.findByRole("alert");
+    expect(pending()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Sync pending sales/ }));
+    await screen.findByText("Synchronized: 1. Conflicts: 0.");
+    expect(pending()).toHaveLength(0);
+  });
+});
+
+it("opens a completed sale, follows its GIN, and shows the stock-out lot", async () => {
+  signedInAs(technician);
+  const sale = { id: "sale-1", number: "SI-000001", soldAt: "2026-11-28T17:00:00Z", totalCents: 2500 };
+  routes["GET /sales"] = [200, { items: [sale], nextCursor: null }];
+  routes["GET /sales/sale-1"] = [200, { ...sale, subtotalCents: 2500, taxCents: 0, ginId: "gin-1", ginNumber: "GIN-000001", lines: [] }];
+  routes["GET /inventory-movements/GIN/gin-1"] = [200, {
+    kind: "GIN", number: "GIN-000001", source: "SALE", createdAt: sale.soldAt, createdBy: technician.displayName,
+    invoiceId: sale.id, invoiceNumber: sale.number, lines: [{
+      id: "line-1", product: "Amoxicillin", ndc: amox.ndc, lotNumber: "AMX-001", expiresOn: "2027-06-30", quantity: 2,
+    }],
+  }];
+  renderAt("/staff/sales");
+  fireEvent.click(await screen.findByRole("link", { name: "SI-000001" }));
+  fireEvent.click(await screen.findByRole("link", { name: "GIN-000001" }));
+  expect(await screen.findByText("AMX-001")).toBeTruthy();
+  expect(screen.getByText("−2")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "SI-000001" }).getAttribute("href")).toBe("/staff/sales/sale-1");
 });

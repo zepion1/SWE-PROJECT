@@ -37,9 +37,11 @@ The system will provide a Pharmacy Operations application for authenticated staf
 
 The system will cover inventory management operations for participating pharmacies, including product and supplier records, stock tracking, expiration management, purchase orders, and reporting. It will also include AI-based demand forecasting and inventory recommendations, as well as a customer-facing portal for accessing medication availability, pricing, and pharmacy locations.
 
-The system will support inventory updates based on sales recorded at the pharmacy\textquotesingle s point-of-sale system. Inventory decisions involving stock adjustments and purchase orders will remain subject to approval by authorized pharmacy personnel.
+The system will support inventory updates based on sales recorded in the store application’s checkout. Inventory decisions involving stock adjustments and purchase orders will remain subject to approval by authorized pharmacy personnel.
 
 Inventory will be tracked by pharmacy, product, and lot. Staff will enter delivery counts by hand. Barcode scanning, separate stock balances for warehouses or rooms within a pharmacy, and stock transfers between locations are outside the project scope. The customer portal will provide a distance-sorted list of pharmacies; an embedded map will be deferred.
+
+Barcode scanner integration will be deferred. Staff will be able to select products in checkout by name or NDC.
 
 Also out of scope for this version are prescription dispensing and e-prescribing, insurance claim processing, online payment, home delivery, and any medical or dosing advice.
 
@@ -86,7 +88,7 @@ The system will operate as a centralized platform connecting multiple participat
 
 The application will have two main views: one for pharmacy operations and another for customers. The pharmacy view will provide role-based access to operational functions, while the customer view will allow public access to product information with optional account registration for additional features.
 
-Inventory information will be updated through staff actions and sales recorded at the pharmacy\textquotesingle s point-of-sale system. Machine learning models will analyze historical sales data to generate recommendations for pharmacy personnel to review.
+Inventory information will be updated through staff actions and sales recorded in the store application’s checkout. Machine learning models will analyze historical sales data to generate recommendations for pharmacy personnel to review.
 
 The system will distinguish between staff roles, customers, and system administrators, with their respective responsibilities and permissions described in \textbf{Table 2.1.1.}
 
@@ -142,7 +144,7 @@ Keep an audit log (who, when, what changed) for every inventory change. & Must \
 \textbf{Inventory Management}} \\ \hline
 Add, edit, and deactivate products with name, National Drug Code (NDC), strength, dosage form, category, and price. & Must \\ \hline
 Receive stock by manual entry, capturing lot number, expiration date, quantity, and supplier. & Must \\ \hline
-Automatically reduce stock when a sale is recorded at the point of sale; allow manual stock adjustments with a reason code, subject to Pharmacist/Manager approval. & Must \\ \hline
+Automatically reduce stock when staff record a sale in checkout; allow manual stock adjustments with a reason code, subject to Pharmacist/Manager approval. & Must \\ \hline
 Display real-time stock on hand for each product, broken down by lot, with search and filtering. & Must \\ \hline
 Support cycle counts that flag differences between counted and recorded quantities. & Should \\ \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}m{(\linewidth - 2\tabcolsep) * \real{1.0000} + 2\tabcolsep}|}{%
@@ -196,7 +198,7 @@ Availability & 99.5\% uptime, with maintenance scheduled outside business hours;
 Security & Encrypt all data in transit and at rest, store passwords securely (hashed), and test against common web vulnerabilities. \\ \hline
 Privacy \& Compliance & Meet Health Insurance Portability and Accountability Act (HIPAA) safeguards, keep Drug Supply Chain Security Act (DSCSA) lot traceability records, and use customer location only with consent and never store it. \\ \hline
 Usability & Common staff tasks will take no more than 3 clicks from the dashboard; the customer portal will meet Web Content Accessibility Guidelines (WCAG) 2.1 AA accessibility. \\ \hline
-Reliability & The store application will queue transactions during an internet outage and will synchronize them after reconnection. \\ \hline
+Reliability & The store application will save offline checkout sales in a durable queue on the checkout device, show them as pending, and synchronize them after reconnection without applying a sale twice. \\ \hline
 AI Quality & Demand forecasts target a Mean Absolute Percentage Error (MAPE) of 20\% or less for products with at least 6 months of sales history. \\ \hline
 Maintainability & Modular design with documented APIs and at least 70\% automated test coverage. \\ \hline
 \end{longtable}
@@ -232,8 +234,8 @@ F3 & Record of changes (audit log) & The system will record who created each inv
 \textbf{Inventory Management}} \\ \hline
 F4 & Product records & Staff members will be able to add a product, change its details, or deactivate it. Each product will have a name, National Drug Code (NDC), strength, dosage form, category, and price. \\ \hline
 F5 & Receiving stock & Technicians will only be able to inspect deliveries for their own pharmacy's purchase orders. They will enter each delivered package's NDC, lot number, expiration date and physical count. The system will compare the physical delivery with the outstanding purchase order and, when selected, the unmatched quantities on the shipment invoice. It will record the delivery as correct or record a named discrepancy for an extra product, missing product, expired product or quantity difference. After the check, the system will generate an immutable GRN containing the quantities the pharmacy keeps. Each delivery will have its own GRN linked to the purchase order. The system will allow receipt before the supplier invoice arrives. \\ \hline
-F6 & Sales and stock corrections & Each sale recorded at the pharmacy's point-of-sale system (the checkout) will reduce stock on hand automatically. Staff will also be able to correct a quantity by hand and in doing so must select a reason. Manual corrections will take effect only when a Pharmacist/Manager approves them (Section 2). \\ \hline
-F7 & Stock on hand & For each pharmacy, product and lot, calculate on-hand units from the sum of GRN line quantities minus the sum of goods issue note (GIN) line quantities. Staff can search and filter lot balances. Changes appear within five seconds. \\ \hline
+F6 & Sales and stock corrections & A Pharmacy Technician or Pharmacist/Manager will use the store application's checkout to find products by name or NDC, add and remove cart lines, enter quantities using a touchscreen number pad, and see the running total at the pharmacy's cash prices. The application will complete an online sale only when the server approves every line. The system will automatically reduce stock on hand for each posted sale and will show any rejection to the cashier. Pharmacy staff will be able to find completed sales by invoice number and open the invoice to see its line quantities, prices, tax, total, and linked GIN. Staff will also be able to correct a quantity by hand and in doing so must select a reason. Manual corrections will take effect only when a Pharmacist/Manager approves them (Section 2). \\ \hline
+F7 & Stock on hand & For each pharmacy, product and lot, calculate on-hand units from the sum of GRN line quantities minus the sum of goods issue note (GIN) line quantities. Staff can search and filter lot balances. Changes appear within five seconds.  Pharmacy staff will be able to browse their pharmacy’s GRNs and GINs by document number or type and open each note to see its source, posting time, products, lots, and quantities. \\ \hline
 F8 & Physical counts & During a physical count (cycle count), staff members will enter the quantity they counted. The system will compare it with the recorded quantity and flag any difference for a Pharmacist/Manager to review. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Expiration Management}} \\ \hline
@@ -281,7 +283,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \begin{center}
 \begin{tikzpicture}[font=\scriptsize,
  usecase/.style={draw,ellipse,align=center,text width=4.1cm,minimum height=.75cm,inner sep=2pt}]
-\draw (-3.5,-5.65) rectangle (3.5,5.65);
+\draw (-3.5,-6.65) rectangle (3.5,5.65);
 \node[anchor=north west,font=\small\bfseries] at (-3.35,5.5) {Staff operations};
 
 \node[usecase] (uc03) at (0,4.45) {UC-03 Staff accounts and roles};
@@ -294,6 +296,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \node[usecase] (uc07) at (0,-2.55) {UC-07 Expiration and stock removal};
 \node[usecase] (uc13) at (0,-3.55) {UC-13 Dashboard and reports};
 \node[usecase] (uc15) at (0,-4.55) {UC-15 Inventory assistant};
+\node[usecase] (uc05) at (0,-5.55) {UC-05 Record checkout sale};
 
 \umlactor{-6.15}{4.0}{System\\Administrator}
 \umlactor{-6.15}{-.4}{Pharmacist /\\Manager}
@@ -302,8 +305,8 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \draw (-5.5,4.0) -- (-3.75,4.45) -- (uc03.west);
 \draw (-5.5,4.0) -- (-3.9,3.75) -- (uc02.north west);
 \draw (-5.5,-.4) -- (-3.65,3.15) -- (uc02.south west);
-\foreach \target/\yy in {uc04/2.45,uc08/1.45,uc09/.45,uc01/-.55,uc06/-1.55,uc07/-2.55,uc13/-3.55,uc15/-4.55} \draw (-5.5,-.4) -- (-3.75,\yy) -- (\target.west);
-\foreach \target/\yy in {uc02/3.45,uc01/-.55,uc06/-1.55,uc07/-2.55,uc13/-3.55,uc15/-4.55} \draw (5.5,-1.7) -- (3.75,\yy) -- (\target.east);
+\foreach \target/\yy in {uc04/2.45,uc08/1.45,uc09/.45,uc01/-.55,uc06/-1.55,uc07/-2.55,uc13/-3.55,uc15/-4.55,uc05/-5.55} \draw (-5.5,-.4) -- (-3.75,\yy) -- (\target.west);
+\foreach \target/\yy in {uc02/3.45,uc01/-.55,uc06/-1.55,uc07/-2.55,uc13/-3.55,uc15/-4.55,uc05/-5.55} \draw (5.5,-1.7) -- (3.75,\yy) -- (\target.east);
 \end{tikzpicture}
 
 \textit{Figure 4.1.1. Staff use-case diagram.}
@@ -320,13 +323,11 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \node[usecase] (uc10) at (0,3.7) {UC-10 Search medication};
 \node[usecase] (uc11) at (0,2.45) {UC-11 Find nearby pharmacy};
 \node[usecase] (uc12) at (0,1.2) {UC-12 Register and request notice};
-\node[usecase] (uc05) at (0,-.3) {UC-05 Record POS sale};
 \node[usecase] (uc08) at (0,-2.2) {UC-08 Reorder and track purchase order};
 \node[usecase] (uc07) at (0,-4.1) {UC-07 Expiration and stock removal};
 \node[usecase] (uc14) at (0,-6.0) {UC-14 Synchronize after outage};
 
 \umlactor{-5.25}{2.45}{Customer}
-\umlactor{5.25}{-.3}{Point-of-Sale\\System}
 \umlactor{5.25}{-2.2}{Supplier System}
 \umlactor{5.25}{-4.1}{Daily Scheduler}
 \umlactor{-5.25}{-6.0}{Store Application}
@@ -334,7 +335,6 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 
 \foreach \target/\yy in {uc10/3.7,uc11/2.45,uc12/1.2} \draw (-4.6,2.45) -- (-3.7,\yy) -- (\target.west);
 \draw (-4.6,-6.0) -- (uc14.west);
-\draw (4.6,-.3) -- (uc05.east);
 \draw (4.6,-2.2) -- (uc08.east);
 \draw (4.6,-4.1) -- (uc07.east);
 \draw (4.6,-6.0) -- (uc14.east);

@@ -58,8 +58,8 @@ export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapter
   const audit = new AuditService(infra);
   const identity = new IdentityService(infra, audit);
   const catalog = new CatalogService(infra, audit);
-  const expiration = new ExpirationService(infra);
-  const ledger = new StockLedgerService(infra, audit, expiration);
+  const ledger = new StockLedgerService(infra, audit);
+  const expiration = new ExpirationService(infra, ledger);
   const adjustments = new AdjustmentService(infra, ledger, audit);
   const ordering = new OrderingService(infra, audit);
   const receiving = new ReceivingService(infra, audit, ordering, expiration);
@@ -68,7 +68,7 @@ export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapter
   const publicCatalog = new PublicCatalogService(infra, expiration);
   const proximity = new ProximityService(infra, publicCatalog);
   const dashboard = new DashboardService(infra, expiration);
-  const pos = new PosAdapterService(infra, ledger);
+  const pos = new PosAdapterService(infra, ledger, audit);
   const customers = new CustomerService(infra);
   const chat = new ChatService(infra, forecasting, reorder);
 

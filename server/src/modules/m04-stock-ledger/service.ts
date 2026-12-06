@@ -31,7 +31,7 @@ import { contextPharmacy, type RequestContext } from "../../core/request-context
 import type { Infra } from "../../context";
 import { writeTransaction } from "../../db/connection";
 import { nextDocumentNumber } from "../../db/document-numbers";
-import { classifyExpiry, isSellable, type ExpirationService } from "../m06-expiration/service";
+import { classifyExpiry, isSellable, pharmacyLocalDate } from "../../core/stock-expiry";
 
 export interface SaleLine {
   productId: string;
@@ -99,7 +99,6 @@ export class StockLedgerService {
   constructor(
     private readonly infra: Infra,
     private readonly audit: AuditPort,
-    private readonly expiration: ExpirationService,
   ) {}
 
   // ---- Sales (UC-05) ---------------------------------------------------------
@@ -127,7 +126,7 @@ export class StockLedgerService {
         return { ...(JSON.parse(prior.result_json) as SaleResult), replayed: true };
       }
 
-      const today = this.expiration.todayForStore(storeId);
+      const today = pharmacyLocalDate(this.infra, storeId, clock.now());
       const allocations = this.allocateFefo(storeId, input.lines, today);
 
       const now = clock.now().toISOString();
@@ -161,7 +160,7 @@ export class StockLedgerService {
         salesInvoiceNumber,
         storeId,
         salesEventId,
-        this.expiration.localDateAt(storeId, soldAt),
+        pharmacyLocalDate(this.infra, storeId, soldAt),
         subtotalCents,
         taxCents,
         subtotalCents + taxCents,
@@ -382,7 +381,7 @@ export class StockLedgerService {
       active: number;
     }[];
 
-    const today = this.expiration.todayForStore(storeId);
+    const today = pharmacyLocalDate(this.infra, storeId, clock.now());
     const lotsOf = db.prepare(
       `${LOT_SELECT} WHERE ls.store_id = ? AND ls.product_id = ? ${filter.includeEmpty ? "" : "AND ls.on_hand > 0"} ORDER BY l.expires_on, l.id`,
     );

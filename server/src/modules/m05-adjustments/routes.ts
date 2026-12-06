@@ -5,10 +5,6 @@ import type { AppContext } from "../../context";
 import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 import { ADJUSTMENT_REASON_CODES } from "./service";
 
-/**
- * Follows the M05 signature and T05 (a counted quantity). Design §8 lists
- * "lot, delta, reason"; that mismatch is an open question in TODO.md.
- */
 const adjustmentBody = z.object({
   lotId: z.string().min(1),
   countedQuantity: z.number().int().min(0, "The physical count must be a nonnegative whole number"),
@@ -25,6 +21,14 @@ const decisionBody = z.object({
 export function adjustmentsRouter(ctx: AppContext): Router {
   const r = Router();
   const gate = createAccessGate(ctx.identity);
+
+  r.get("/adjustments", gate("RECORD_COUNT"), (req, res) => {
+    ok(req, res, ctx.adjustments.list(requestContext(req)));
+  });
+
+  r.get("/adjustments/:id", gate("RECORD_COUNT"), (req, res) => {
+    ok(req, res, ctx.adjustments.get(requestContext(req), param(req, "id")));
+  });
 
   // The lot's pharmacy must be the context pharmacy; the service filters by it.
   r.post("/adjustments", gate("RECORD_COUNT"), (req, res) => {

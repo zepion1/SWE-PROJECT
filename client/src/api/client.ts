@@ -40,7 +40,7 @@ export function describeError(err: unknown): string {
   return err instanceof Error ? err.message : "Something went wrong";
 }
 
-async function request<T>(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
@@ -50,6 +50,7 @@ async function request<T>(method: string, path: string, body?: unknown, extraHea
     res = await fetch(`${API_PREFIX}${path}`, {
       method,
       headers,
+      signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -68,7 +69,7 @@ async function request<T>(method: string, path: string, body?: unknown, extraHea
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
-  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>("POST", path, body ?? {}, headers),
+  post: <T>(path: string, body?: unknown, headers?: Record<string, string>, signal?: AbortSignal) => request<T>("POST", path, body ?? {}, headers, signal),
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),
 };

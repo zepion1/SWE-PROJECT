@@ -181,6 +181,7 @@ export function InventoryPage() {
 }
 
 function LotDetails({ item }: { item: StockView }) {
+  const useFirst = item.active ? item.lots.find((lot) => lot.status === "ACTIVE") : undefined;
   if (!item.lots.length) return <span className="rh-muted">{item.onHand === 0 ? "No lots with stock." : "No lots to show."}</span>;
   return (
     <table className="rh-table">
@@ -191,18 +192,25 @@ function LotDetails({ item }: { item: StockView }) {
           <th scope="col" className="rh-num">Quantity</th>
           <th scope="col">Expiration</th>
           <th scope="col">Status</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
         {item.lots.map((lot) => (
           <tr key={lot.lotId}>
-            <td><strong>{lot.lotNumber}</strong></td>
+            <td><strong>{lot.lotNumber}</strong>
+              {item.lots.length > 1 && useFirst?.lotId === lot.lotId && <small className="rh-pricing-note">Use first</small>}
+            </td>
             <td className="rh-num">{lot.onHand}</td>
             <td>{formatDate(lot.expiresOn)}</td>
             <td>
               <span className="rh-tag" data-status={lot.status}>{LOT_STATUS_LABELS[lot.status]}</span>
               {lot.expiryBucket && lot.expiryBucket !== "EXPIRED" && <span className="rh-muted"> {EXPIRY_LABELS[lot.expiryBucket]}</span>}
             </td>
+            <td><div className="rh-actions">
+              <Link to={`/staff/adjustments/new?productId=${encodeURIComponent(item.productId)}&lotId=${encodeURIComponent(lot.lotId)}`}>Count</Link>
+              {lot.onHand > 0 && <Link to={`/staff/expiring/remove/${encodeURIComponent(lot.lotId)}?productId=${encodeURIComponent(item.productId)}&from=inventory`}>Remove stock</Link>}
+            </div></td>
           </tr>
         ))}
       </tbody>

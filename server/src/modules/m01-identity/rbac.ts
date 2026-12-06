@@ -44,6 +44,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 /** Operations both pharmacy roles perform (UC-01 step 1, UC-06, UC-07, UC-13). */
 const PHARMACY_STAFF: readonly Permission[] = [
   "VIEW_LOTS",
+  "RECORD_SALE",
   "VIEW_ORDERS",
   "RECORD_COUNT",
   "RECORD_STOCK_REMOVAL",

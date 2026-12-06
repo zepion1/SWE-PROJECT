@@ -28,6 +28,6 @@ export class DashboardService {
 
   /** Design M12: runDailyAlerts(storeId, date) -> Summary. `date` is the store-local date. */
   runDailyAlerts(storeId: string, date: string): { created: number; existing: number } {
-    throw notImplemented("M12 daily alerts");
+    return this.expiration.runDailyAlerts(storeId, date);
   }
 }

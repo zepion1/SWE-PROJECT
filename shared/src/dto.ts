@@ -270,3 +270,38 @@ export interface NearbyPharmacy {
   distanceMiles: number;
   directionsUrl: string | null;
 }
+
+export interface SaleSummary {
+  id: string;
+  number: string;
+  soldAt: string;
+  totalCents: number;
+}
+
+export interface SaleDetail extends SaleSummary {
+  subtotalCents: number;
+  taxCents: number;
+  ginId: string | null;
+  ginNumber: string | null;
+  lines: { id: string; product: string; ndc: string; quantity: number; unitPriceCents: number; taxCents: number; totalCents: number }[];
+}
+
+export type MovementKind = "GRN" | "GIN";
+
+export interface MovementSummary {
+  id: string;
+  kind: MovementKind;
+  number: string;
+  source: "DELIVERY" | "CORRECTION" | "SALE" | "DISPOSAL" | "SUPPLIER_RETURN";
+  createdAt: string;
+}
+
+export interface MovementDetail extends MovementSummary {
+  createdBy: string;
+  reason: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  orderId: string | null;
+  orderNumber: string | null;
+  lines: { id: string; product: string; ndc: string; lotNumber: string; expiresOn: string; quantity: number }[];
+}

@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import type { Adapters, GeocoderPort, MailPort, OneTimeCodePort, PosSignaturePort, SupplierPort } from "./ports";
+import type { Adapters, GeocoderPort, MailPort, OneTimeCodePort, SupplierPort } from "./ports";
 
 /**
  * Deterministic stand-ins for external systems (Test Plan §3.4: "controlled
@@ -85,13 +85,6 @@ export class RandomOneTimeCodes implements OneTimeCodePort {
   }
 }
 
-/** Accepts the fixed development signature "dev-signature". Replace with HMAC when M14 is built. */
-export class StubPosSignature implements PosSignaturePort {
-  verify(_rawBody: string, signature: string | undefined) {
-    return signature === "dev-signature";
-  }
-}
-
 /** Adapters for tests and drivers: everything recorded, sign-in code always 123456. */
 export function createStubAdapters(): Adapters {
   return {
@@ -99,7 +92,6 @@ export function createStubAdapters(): Adapters {
     geocoder: new StubGeocoder(),
     mail: new StubMail(),
     oneTimeCodes: new FixedOneTimeCodes(),
-    posSignature: new StubPosSignature(),
   };
 }
 
