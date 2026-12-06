@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useParams } from "react-router";
 import { AuthProvider } from "./auth/AuthContext";
 import { Placeholder } from "./components/Placeholder";
 import { PublicLayout } from "./layouts/PublicLayout";
@@ -10,7 +10,7 @@ import { DeliveriesPage, InspectDeliveryPage, ReviewDeliveryPage } from "./pages
 import { InventoryPage } from "./pages/staff/InventoryPage";
 import { LoginPage } from "./pages/staff/LoginPage";
 import { NewOrderPage, OrderDetailPage, OrdersPage } from "./pages/staff/OrdersPage";
-import { NewProductPage, ProductDetailPage, ProductsPage } from "./pages/staff/ProductsPage";
+import { NewProductPage, ProductDetailPage } from "./pages/staff/ProductsPage";
 import { NewSupplierPage, SupplierDetailPage, SuppliersPage } from "./pages/staff/SuppliersPage";
 import { publicScreens, staffScreens } from "./routes";
 
@@ -18,7 +18,6 @@ import { publicScreens, staffScreens } from "./routes";
 const BUILT_STAFF_PAGES: Record<string, ComponentType> = {
   "/staff/inventory": InventoryPage,
   "/staff/receive": DeliveriesPage,
-  "/staff/products": ProductsPage,
   "/staff/orders": OrdersPage,
   "/staff/suppliers": SuppliersPage,
   "/staff/admin": AdminPage,
@@ -44,8 +43,10 @@ export function App() {
         <Route element={<StaffLayout />}>
           <Route path="/staff/orders/new" element={<NewOrderPage />} />
           <Route path="/staff/orders/:orderId" element={<OrderDetailPage />} />
-          <Route path="/staff/products/new" element={<NewProductPage />} />
-          <Route path="/staff/products/:productId" element={<ProductDetailPage />} />
+          <Route path="/staff/inventory/products/new" element={<NewProductPage />} />
+          <Route path="/staff/inventory/products/:productId" element={<ProductDetailPage />} />
+          <Route path="/staff/products" element={<Navigate to="/staff/inventory" replace />} />
+          <Route path="/staff/products/:productId" element={<LegacyProductRoute />} />
           <Route path="/staff/suppliers/new" element={<NewSupplierPage />} />
           <Route path="/staff/suppliers/:supplierId" element={<SupplierDetailPage />} />
           <Route path="/staff/admin/new" element={<NewStaffAccountPage />} />
@@ -65,4 +66,9 @@ export function App() {
       </Routes>
     </AuthProvider>
   );
+}
+
+function LegacyProductRoute() {
+  const { productId } = useParams();
+  return <Navigate to={`/staff/inventory/products/${encodeURIComponent(productId ?? "")}`} replace />;
 }

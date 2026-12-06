@@ -88,6 +88,7 @@ function InspectDelivery({ path, orderId }: { path: string; orderId: string }) {
   const [busy, setBusy] = useState(false);
   const openInvoices = order?.invoices.filter((item) => order.lines.some((line) => remainingToReceive(line, item) > 0)) ?? [];
   const invoice = openInvoices.find((item) => item.id === invoiceId);
+  const expectedProducts = order?.lines.filter((line) => remainingToReceive(line, invoice) > 0) ?? [];
 
   useEffect(() => {
     let active = true;
@@ -172,17 +173,20 @@ function InspectDelivery({ path, orderId }: { path: string; orderId: string }) {
             </div>
           ) : <p>The receipt can be matched to an invoice when one is recorded.</p>}
           <ul>
-            {order.lines.filter((line) => remainingToReceive(line, invoice) > 0).map((line) => (
+            {expectedProducts.map((line) => (
               <li key={line.productId}>{line.productName} ({line.ndc}) · {remainingToReceive(line, invoice)} expected</li>
             ))}
           </ul>
+          <datalist id="inspection-ndc-suggestions">
+            {expectedProducts.map((line) => <option key={line.productId} value={line.ndc} label={line.productName} />)}
+          </datalist>
           {entries.map((entry, index) => (
             <fieldset className="rh-fieldset" key={entry.key} disabled={busy}>
               <legend>Package {index + 1}</legend>
               <div className="rh-form-grid">
                 <div className="rh-field">
                   <label htmlFor={`${entry.key}-ndc`}>NDC</label>
-                  <input id={`${entry.key}-ndc`} required maxLength={20} value={entry.ndc}
+                  <input id={`${entry.key}-ndc`} list="inspection-ndc-suggestions" required maxLength={20} value={entry.ndc}
                     onChange={(event) => changeEntry(entry.key, { ndc: event.target.value })} />
                 </div>
                 <div className="rh-field">

@@ -34,9 +34,9 @@ export const staffScreens: ScreenSpec[] = [
   },
   {
     path: "/staff/inventory",
-    title: "Stock on hand",
-    module: "M04",
-    requirements: ["F7"],
+    title: "Inventory",
+    module: "M02 / M04",
+    requirements: ["F4", "F7", "F22"],
     iteration: 3,
     summary: "Stock on hand per lot, calculated from goods received notes minus goods issue notes, with search and filters.",
     roles: PHARMACY_STAFF,
@@ -66,15 +66,6 @@ export const staffScreens: ScreenSpec[] = [
     requirements: ["F9", "F10", "F11"],
     iteration: 4,
     summary: "Expired and soon-to-expire lots (30 / 60 / 90 days), first-expired-first-out advice, and disposals or supplier returns recorded as GINs.",
-    roles: PHARMACY_STAFF,
-  },
-  {
-    path: "/staff/products",
-    title: "Products",
-    module: "M02",
-    requirements: ["F4", "F22"],
-    iteration: 1,
-    summary: "Product catalog: NDC, strength, dosage form, category and controlled-substance schedule.",
     roles: PHARMACY_STAFF,
   },
   {

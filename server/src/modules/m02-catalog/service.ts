@@ -13,9 +13,9 @@ import type { Page, ProductView, ScheduleClass } from "@pharma/shared";
 import { errors } from "../../core/errors";
 import { newId } from "../../core/ids";
 import type { AuditPort } from "../../core/audit-port";
-import type { RequestContext } from "../../core/request-context";
+import { contextPharmacy, type RequestContext } from "../../core/request-context";
 import type { Infra } from "../../context";
-import { isUniqueViolation } from "../../db/connection";
+import { isUniqueViolation, writeTransaction } from "../../db/connection";
 import { decodeCursor, encodeCursor, productSearchClause } from "../../core/pagination";
 
 export interface ProductInput {
@@ -68,43 +68,65 @@ export class CatalogService {
   ) {}
 
   /** Design M02: createProduct(dto) -> Product. The access gate has already checked MANAGE_PRODUCTS. */
-  createProduct(context: RequestContext, input: ProductInput): ProductView {
+  createProduct(context: RequestContext, input: ProductInput & { cashPriceCents?: number }): ProductView {
+    const storeId = contextPharmacy(context);
     const { db, clock } = this.infra;
-    const id = newId();
-    const now = clock.now().toISOString();
+    const cashPriceCents = input.cashPriceCents ?? 0;
+    if (!Number.isSafeInteger(cashPriceCents) || cashPriceCents < 0) throw errors.validation("Enter a nonnegative cash price");
 
-    try {
-      db.transaction(() => {
+    return writeTransaction(db, () => {
+      const existing = db.prepare("SELECT * FROM products WHERE ndc = ?").get(input.ndc) as ProductRow | undefined;
+      if (existing) {
+        const product = toView(existing);
+        const alreadyListed = db.prepare("SELECT 1 FROM store_products WHERE store_id = ? AND product_id = ?")
+          .get(storeId, product.id);
+        if (alreadyListed || !product.active || product.brandName !== input.brandName || product.genericName !== input.genericName
+          || product.strength !== input.strength || product.dosageForm !== input.dosageForm
+          || product.category !== input.category || product.scheduleClass !== input.scheduleClass) {
+          throw errors.conflict(`A product with NDC ${input.ndc} already exists`);
+        }
+      }
+      const id = existing?.id ?? newId();
+      if (!existing) {
+        const now = clock.now().toISOString();
         db.prepare(
           `INSERT INTO products
              (id, ndc, brand_name, generic_name, strength, dosage_form, category, schedule_class, active, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-        ).run(
-          id,
-          input.ndc,
-          input.brandName,
-          input.genericName,
-          input.strength,
-          input.dosageForm,
-          input.category,
-          input.scheduleClass,
-          now,
-          now,
-        );
-        this.audit.record({
-          context,
-          storeId: null,
-          action: "PRODUCT_CREATED",
-          entityType: "product",
-          entityId: id,
-          after: this.get(id),
-        });
-      })();
-    } catch (err) {
-      if (isUniqueViolation(err)) throw errors.conflict(`A product with NDC ${input.ndc} already exists`);
-      throw err;
-    }
-    return this.get(id);
+        ).run(id, input.ndc, input.brandName, input.genericName, input.strength, input.dosageForm,
+          input.category, input.scheduleClass, now, now);
+      }
+      db.prepare("INSERT INTO store_products (id, store_id, product_id, cash_price_cents) VALUES (?, ?, ?, ?)")
+        .run(newId(), storeId, id, cashPriceCents);
+      const product = this.getForPharmacy(context, id);
+      this.audit.record({ context, action: existing ? "PRODUCT_LISTED" : "PRODUCT_CREATED", entityType: "product",
+        entityId: id, after: { ...product, cashPriceCents } });
+      return product;
+    });
+  }
+
+  getForPharmacy(context: RequestContext, productId: string): ProductView {
+    const row = this.infra.db.prepare(
+      `SELECT p.*, p.active AND sp.active AS pharmacy_active
+       FROM products p JOIN store_products sp ON sp.product_id = p.id
+       WHERE sp.store_id = ? AND p.id = ?`,
+    ).get(contextPharmacy(context), productId) as (ProductRow & { pharmacy_active: 0 | 1 }) | undefined;
+    if (!row) throw errors.notFound("Product at this pharmacy");
+    return toView({ ...row, active: row.pharmacy_active });
+  }
+
+  setPharmacyActive(context: RequestContext, productId: string, active: boolean): ProductView {
+    const storeId = contextPharmacy(context);
+    const { db } = this.infra;
+    return writeTransaction(db, () => {
+      const before = this.getForPharmacy(context, productId);
+      if (active && !this.get(productId).active) throw errors.conflict("This product is inactive in the catalog");
+      db.prepare("UPDATE store_products SET active = ? WHERE store_id = ? AND product_id = ?").run(active ? 1 : 0, storeId, productId);
+      const after = this.getForPharmacy(context, productId);
+      this.audit.record({ context, action: active ? "PHARMACY_PRODUCT_REACTIVATED" : "PHARMACY_PRODUCT_DEACTIVATED",
+        entityType: "product", entityId: productId, before, after });
+      return after;
+    });
   }
 
   /** DDS: updateProduct(id, patch) -> Product. `active: false` deactivates, `active: true` reactivates. */

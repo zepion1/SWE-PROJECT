@@ -117,7 +117,7 @@ describe("staff sign-in (F1, UC-02)", () => {
     fireEvent.change(codeInput, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { name: "Products" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Inventory" })).toBeTruthy();
     expect(screen.getByText("Morgan Manager")).toBeTruthy();
     expect(sessionStorage.getItem("redhawk.session")).toBe("tok");
   });
@@ -205,7 +205,7 @@ describe("role-aware staff navigation (N6, Design Table 9.1.1)", () => {
 describe("products page (M02, F4)", () => {
   it("technicians can browse but not add products", async () => {
     signedInAs(technician);
-    routes["GET /products"] = [200, { items: [amox], nextCursor: null }];
+    routes["GET /stores/store-montclair/inventory"] = [200, { items: [amoxStock], nextCursor: null }];
     renderAt("/staff/products");
     expect(await screen.findByText("09999-0201-50")).toBeTruthy();
     expect(screen.queryByText("Add product")).toBeNull();
@@ -214,14 +214,14 @@ describe("products page (M02, F4)", () => {
 
   it("deactivates and reactivates a product from its list row", async () => {
     signedInAs(manager);
-    routes["GET /products"] = [200, { items: [amox], nextCursor: null }];
-    routes["PATCH /products/prod-amox"] = (body) => [200, { ...amox, ...body as { active: boolean } }];
+    routes["GET /stores/store-montclair/inventory"] = [200, { items: [amoxStock], nextCursor: null }];
+    routes["PATCH /stores/store-montclair/products/prod-amox"] = (body) => [200, { ...amox, ...body as { active: boolean } }];
     renderAt("/staff/products");
     fireEvent.click(await screen.findByRole("checkbox", { name: "Show inactive" }));
     fireEvent.click(await screen.findByRole("button", { name: "Deactivate Amoxicillin" }));
-    expect(await screen.findByText("Amoxicillin deactivated.")).toBeTruthy();
+    expect(await screen.findByText("Inactive", { exact: true })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Reactivate Amoxicillin" }));
-    expect(await screen.findByText("Amoxicillin reactivated.")).toBeTruthy();
+    expect(await screen.findByText("Active", { exact: true })).toBeTruthy();
     expect(calls).not.toContain("GET /products/prod-amox");
   });
 
@@ -234,11 +234,11 @@ describe("products page (M02, F4)", () => {
 
   it("managers can add a product, keeping NDC leading zeros (T25)", async () => {
     signedInAs(manager);
-    routes["GET /products"] = [200, { items: [], nextCursor: null }];
+    routes["GET /stores/store-montclair/inventory"] = [200, { items: [], nextCursor: null }];
     routes["POST /products"] = (body) => {
-      expect(body).toMatchObject({ ndc: "00999-0701-30", brandName: null, scheduleClass: "NONE" });
+      expect(body).toMatchObject({ ndc: "00999-0701-30", brandName: null, scheduleClass: "NONE", cashPriceCents: 1250 });
       const product = { ...amox, id: "prod-levo", ndc: "00999-0701-30", genericName: "Levothyroxine" };
-      routes["GET /products/prod-levo"] = [200, product];
+      routes["GET /stores/store-montclair/products/prod-levo"] = [200, product];
       return [201, product];
     };
     renderAt("/staff/products");
@@ -250,6 +250,7 @@ describe("products page (M02, F4)", () => {
     fill("Strength", "50 mcg");
     fill("Dosage form", "Tablet");
     fill("Category", "Endocrine");
+    fill("Cash price ($)", "12.50");
     fireEvent.click(screen.getByRole("button", { name: "Save product" }));
 
     expect(await screen.findByText("00999-0701-30")).toBeTruthy();
@@ -288,6 +289,7 @@ const amoxStock: StockView = {
   strength: "500 mg",
   dosageForm: "Capsule",
   scheduleClass: "NONE",
+  active: true,
   sellableQty: 40,
   onHand: 42,
   lots: [
@@ -337,24 +339,80 @@ function orderingRoutes(orders: PurchaseOrderView[] = []) {
 }
 
 describe("stock on hand (M04, F7)", () => {
-  it("shows calculated stock per lot, first to expire first, and can include empty lots", async () => {
+  it("filters stock while typing and restores the inventory list when cleared", async () => {
+    signedInAs(technician);
+    const path = "/stores/store-montclair/inventory";
+    const atorvastatin = { ...amoxStock, productId: "prod-atorva", name: "Atorvastatin", ndc: "09999-0102-30", lots: [] };
+    routes[`GET ${path}`] = [200, { items: [amoxStock], nextCursor: "old-page" }];
+    routes[`GET ${path}?includeEmpty=false&includeInactive=false&limit=25&q=${atorvastatin.ndc}`] = [200, { items: [atorvastatin], nextCursor: null }];
+    renderAt("/staff/inventory");
+    expect(await screen.findByText(amoxStock.ndc)).toBeTruthy();
+
+    const search = screen.getByRole("searchbox", { name: /Search by brand/ });
+    fireEvent.change(search, { target: { value: atorvastatin.ndc } });
+    expect(await screen.findByText(atorvastatin.ndc)).toBeTruthy();
+    expect(screen.queryByText(amoxStock.ndc)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    fireEvent.change(search, { target: { value: "" } });
+    expect(await screen.findByText(amoxStock.ndc)).toBeTruthy();
+    expect(screen.queryByText(atorvastatin.ndc)).toBeNull();
+  });
+
+  it("shows calculated stock per lot, first to expire first, and can include depleted lots", async () => {
     signedInAs(technician);
     routes["GET /stores/store-montclair/inventory"] = [200, { items: [amoxStock], nextCursor: null }];
     renderAt("/staff/inventory");
-    expect(await screen.findByText("AMX-001")).toBeTruthy();
-    const row = screen.getByText("AMX-001").closest("tr")!;
-    expect(within(row).getByText("40")).toBeTruthy(); // sellable
-    expect(within(row).getByText("42")).toBeTruthy(); // on hand
-    expect(within(row).getByText("Sellable")).toBeTruthy();
-    expect(within(row).getByText("Expired")).toBeTruthy();
+    const link = await screen.findByRole("link", { name: "Amoxicillin 500 mg" });
+    const row = link.closest("tr")!;
+    expect(link.getAttribute("href")).toBe("/staff/inventory/products/prod-amox");
+    expect(within(row).getByText("40")).toBeTruthy();
+    expect(within(row).getByText("42")).toBeTruthy();
+    expect(screen.queryByText("AMX-001")).toBeNull();
+    fireEvent.click(within(row).getByRole("button", { name: /Show lots/ }));
+    const lots = screen.getByRole("table", { name: /Lots for Amoxicillin/ });
+    expect(within(lots).getByText("AMX-001")).toBeTruthy();
+    expect(within(lots).getByText("Sellable")).toBeTruthy();
+    expect(within(lots).getByText("Expired")).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: /Hide lots/ }));
+    expect(screen.queryByText("AMX-001")).toBeNull();
     expect(urls.at(-1)).toContain("includeEmpty=false");
 
-    fireEvent.click(screen.getByLabelText("Show empty lots"));
+    const depletedLot = { ...amoxStock.lots[0], lotId: "depleted", lotNumber: "AMX-EMPTY", onHand: 0, status: "DEPLETED" };
+    routes["GET /stores/store-montclair/inventory"] = [200, {
+      items: [{ ...amoxStock, lots: [...amoxStock.lots, depletedLot] }], nextCursor: null,
+    }];
+    fireEvent.click(within(row).getByRole("button", { name: /Show lots/ }));
+    expect(screen.queryByText("AMX-EMPTY")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Show depleted lots"));
+    expect(await screen.findByText("AMX-EMPTY")).toBeTruthy();
     await vi.waitFor(() => expect(urls.at(-1)).toContain("includeEmpty=true"));
   });
 });
 
 describe("purchase orders (M07, UC-08)", () => {
+  it("finds a product by NDC in the PO combobox and lets the user select it with the keyboard", async () => {
+    signedInAs(manager);
+    orderingRoutes();
+    const inventory = "/stores/store-montclair/inventory";
+    const atorvastatin = { ...amoxStock, productId: "prod-atorva", name: "Atorvastatin", ndc: "09999-0102-30", onHand: 0 };
+    renderAt("/staff/orders/new");
+    const picker = await screen.findByRole<HTMLInputElement>("combobox", { name: "Product 1" });
+    fireEvent.focus(picker);
+    expect(screen.queryByRole("option", { name: /Atorvastatin/ })).toBeNull();
+
+    routes[`GET ${inventory}`] = [200, { items: [atorvastatin], nextCursor: null }];
+    fireEvent.change(picker, { target: { value: atorvastatin.ndc } });
+    expect(await screen.findByRole("option", { name: /Atorvastatin.*09999-0102-30/ })).toBeTruthy();
+    expect(urls.some((url) => url.includes(`q=${atorvastatin.ndc}`) && url.includes("includeEmpty=true"))).toBe(true);
+
+    fireEvent.keyDown(picker, { key: "ArrowDown" });
+    expect(picker.getAttribute("aria-activedescendant")).toBeTruthy();
+    fireEvent.keyDown(picker, { key: "Enter" });
+    expect(picker.value).toContain("Atorvastatin");
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
   it.each(["new", "po-1"])("blocks technicians from the direct order route %s", async (page) => {
     signedInAs(technician);
     renderAt(`/staff/orders/${page}`);
@@ -397,7 +455,8 @@ describe("purchase orders (M07, UC-08)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "New purchase order" }));
     await screen.findByRole("option", { name: /Acme Pharma Distribution/ });
     fireEvent.change(screen.getByLabelText("Supplier"), { target: { value: "sup-acme" } });
-    fireEvent.change(screen.getByLabelText("Product 1"), { target: { value: "prod-amox" } });
+    fireEvent.focus(screen.getByLabelText("Product 1"));
+    fireEvent.click(screen.getByRole("option", { name: /Amoxicillin/ }));
     fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Send now" }));
 
@@ -431,7 +490,8 @@ describe("purchase orders (M07, UC-08)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "New purchase order" }));
     await screen.findByRole("option", { name: /Acme Pharma Distribution/ });
     fireEvent.change(screen.getByLabelText("Supplier"), { target: { value: "sup-acme" } });
-    fireEvent.change(await screen.findByLabelText("Product 1"), { target: { value: "prod-amox" } });
+    fireEvent.focus(await screen.findByLabelText("Product 1"));
+    fireEvent.click(screen.getByRole("option", { name: /Amoxicillin/ }));
     expect((screen.getByLabelText("Unit price 1 ($)") as HTMLInputElement).placeholder).toBe("4.00");
     fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: "10" } });
     expect(screen.getByText("Order total").parentElement?.nextElementSibling?.textContent).toBe("$40.00");
@@ -673,7 +733,13 @@ describe("deliveries (M03)", () => {
     const orderLink = await screen.findByRole("link", { name: "PO-000001" });
     expect(screen.queryByLabelText("NDC")).toBeNull();
     fireEvent.click(orderLink);
-    fireEvent.change(await screen.findByLabelText("NDC"), { target: { value: entry.ndc } });
+    const ndc = await screen.findByLabelText<HTMLInputElement>("NDC");
+    const suggestions = document.getElementById(ndc.getAttribute("list") ?? "");
+    expect(suggestions?.querySelector("option")?.value).toBe(entry.ndc);
+    fireEvent.change(ndc, { target: { value: "0009-0030-02" } });
+    expect(ndc.value).toBe("0009-0030-02");
+    expect(ndc.checkValidity()).toBe(true);
+    fireEvent.change(ndc, { target: { value: entry.ndc } });
     fireEvent.change(screen.getByLabelText("Lot number"), { target: { value: entry.lotNumber } });
     fireEvent.change(screen.getByLabelText("Expiration date"), { target: { value: entry.expiresOn } });
     const physicalCount = screen.getByLabelText<HTMLInputElement>("Physical count");

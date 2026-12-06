@@ -49,8 +49,17 @@ export function catalogRouter(ctx: AppContext): Router {
     ok(req, res, ctx.catalog.get(param(req, "id")));
   });
 
+  r.get("/stores/:storeId/products/:id", gate("VIEW_PRODUCTS", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.catalog.getForPharmacy(requestContext(req), param(req, "id")));
+  });
+
+  r.patch("/stores/:storeId/products/:id", gate("MANAGE_PRODUCTS", { pharmacyParam: "storeId" }), (req, res) => {
+    const { active } = parse(z.object({ active: z.boolean() }), req.body);
+    ok(req, res, ctx.catalog.setPharmacyActive(requestContext(req), param(req, "id"), active));
+  });
+
   r.post("/products", gate("MANAGE_PRODUCTS"), (req, res) => {
-    const body = parse(productBody, req.body);
+    const body = parse(productBody.extend({ cashPriceCents: z.number().int().nonnegative().optional() }), req.body);
     ok(req, res, ctx.catalog.createProduct(requestContext(req), { ...body, brandName: body.brandName ?? null }), 201);
   });
 

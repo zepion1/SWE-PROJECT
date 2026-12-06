@@ -31,14 +31,41 @@ describe("T02 M02 Product Catalog", () => {
     request(t.app).get("/api/v1/products").query(query).set(bearer(token));
 
   it("T02 C1: creates one active product, keeping the NDC's leading zeros, findable by NDC", async () => {
-    const res = await create(exampleMed);
+    const res = await create({ ...exampleMed, cashPriceCents: 1250 });
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ ndc: "0002-8215-01", brandName: "ExampleMed", active: true });
+    const productId = res.body.data.id as string;
+    expect(t.db.prepare("SELECT cash_price_cents FROM store_products WHERE store_id = ? AND product_id = ?")
+      .get("store-montclair", productId)).toEqual({ cash_price_cents: 1250 });
 
     const byNdc = await list({ q: "0002-8215" });
     expect(byNdc.body.data.items.map((p: { ndc: string }) => p.ndc)).toEqual(["0002-8215-01"]);
     const byDigits = await list({ q: "0002821501" });
     expect(byDigits.body.data.items).toHaveLength(1);
+  });
+
+  it("uses one NDC record across pharmacies and deactivates only the requesting pharmacy's product", async () => {
+    const admin = await signIn(t.app, "admin");
+    const createdUser = await request(t.app).post("/api/v1/admin/users").set(bearer(admin)).send({
+      username: "manager.clifton", displayName: "Clifton Manager", email: "manager.clifton@example.test",
+      password: "ChangeMe!123", role: "PHARMACIST_MANAGER", pharmacyId: "store-clifton",
+    });
+    expect(createdUser.status).toBe(201);
+    const clifton = await signIn(t.app, "manager.clifton");
+    const first = await create({ ...exampleMed, cashPriceCents: 1250 });
+    const id = first.body.data.id as string;
+    expect(first.status).toBe(201);
+    const cliftonProduct = `/api/v1/stores/store-clifton/products/${id}`;
+    expect((await request(t.app).get(cliftonProduct).set(bearer(clifton))).status).toBe(404);
+    const second = await create({ ...exampleMed, cashPriceCents: 1500 }, clifton);
+    expect(second.status).toBe(201);
+    expect(second.body.data.id).toBe(id);
+
+    const montclairProduct = `/api/v1/stores/store-montclair/products/${id}`;
+    expect((await request(t.app).patch(montclairProduct).set(bearer(manager)).send({ active: false })).body.data.active).toBe(false);
+    expect((await request(t.app).get(cliftonProduct).set(bearer(clifton))).body.data.active).toBe(true);
+    expect(t.db.prepare("SELECT cash_price_cents, active FROM store_products WHERE product_id = ? ORDER BY store_id").all(id))
+      .toEqual([{ cash_price_cents: 1500, active: 1 }, { cash_price_cents: 1250, active: 0 }]);
   });
 
   it("T02 C2: rejects a product without its name and creates none", async () => {

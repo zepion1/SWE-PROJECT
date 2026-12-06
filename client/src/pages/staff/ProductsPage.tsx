@@ -1,138 +1,10 @@
-import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { SCHEDULE_CLASSES, type Page, type ProductView } from "@pharma/shared";
+import { useLocation, useNavigate, useParams } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { SCHEDULE_CLASSES, type ProductView } from "@pharma/shared";
 import { api, describeError } from "../../api/client";
-import { ActivationButton } from "../../components/ActivationButton";
 import { BackLink } from "../../components/BackLink";
+import { parseDollars } from "../../format";
 import { hasRole, useSignedInActor } from "../../auth/AuthContext";
-
-/**
- * Product catalog (M02: F4, F22). Everyone on staff can search; Pharmacist/Managers
- * can add products and deactivate/reactivate them. The server re-checks every action.
- */
-export function ProductsPage() {
-  const actor = useSignedInActor();
-  const canManage = hasRole(actor, "PHARMACIST_MANAGER");
-
-  const [query, setQuery] = useState("");
-  const [includeInactive, setIncludeInactive] = useState(false);
-  const [items, setItems] = useState<ProductView[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-
-  const load = useCallback(
-    async (cursor?: string) => {
-      setLoading(true);
-      setError(null);
-      const params = new URLSearchParams({ includeInactive: String(includeInactive), limit: "25" });
-      if (query.trim()) params.set("q", query.trim());
-      if (cursor) params.set("cursor", cursor);
-      try {
-        const page = await api.get<Page<ProductView>>(`/products?${params}`);
-        setItems((prev) => (cursor ? [...prev, ...page.items] : page.items));
-        setNextCursor(page.nextCursor);
-      } catch (err) {
-        setError(describeError(err));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [query, includeInactive],
-  );
-
-  // Reload when the inactive filter changes; text search runs on submit.
-  useEffect(() => {
-    void load();
-  }, [includeInactive]);
-
-  async function toggleActive(product: ProductView) {
-    setError(null);
-    setStatus(null);
-    try {
-      const updated = await api.patch<ProductView>(`/products/${encodeURIComponent(product.id)}`, { active: !product.active });
-      setItems((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setStatus(`${productName(updated)} ${updated.active ? "reactivated" : "deactivated"}.`);
-    } catch (err) {
-      setError(describeError(err));
-    }
-  }
-
-  const visibleItems = includeInactive ? items : items.filter((item) => item.active);
-
-  return (
-    <section aria-labelledby="page-title">
-      <h1 id="page-title">Products</h1>
-      {canManage && <Link className="rh-button" to="new">Add product</Link>}
-
-      <form
-        className="rh-search"
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void load();
-        }}
-      >
-        <div className="rh-field">
-          <label htmlFor="product-q">Search by brand, generic name or NDC</label>
-          <input id="product-q" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={100} />
-        </div>
-        <button className="rh-button" type="submit" disabled={loading}>
-          Search
-        </button>
-        <label className="rh-check">
-          <input type="checkbox" checked={includeInactive} onChange={(e) => setIncludeInactive(e.target.checked)} />
-          Show inactive
-        </label>
-      </form>
-
-      {status && <p role="status">{status}</p>}
-      {error ? (
-        <div className="rh-alert" role="alert">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="rh-table-wrap">
-        <table className="rh-table">
-          <caption className="rh-visually-hidden">Product catalog</caption>
-          <thead>
-            <tr>
-              <th scope="col">NDC</th>
-              <th scope="col">Product</th>
-              <th scope="col">Strength</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleItems.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <code>{p.ndc}</code>
-                </td>
-                <td><Link to={encodeURIComponent(p.id)}>{productName(p)}</Link></td>
-                <td>{p.strength}</td>
-                <td>
-                  <div className="rh-status-cell">
-                    <span>{p.active ? "Active" : "Inactive"}</span>
-                    {canManage && <ActivationButton name={productName(p)} active={p.active} onToggle={() => toggleActive(p)} />}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!loading && visibleItems.length === 0 ? <p className="rh-muted">No products found.</p> : null}
-      {nextCursor ? (
-        <button type="button" className="rh-button rh-button--secondary" disabled={loading} onClick={() => void load(nextCursor)}>
-          Load more
-        </button>
-      ) : null}
-    </section>
-  );
-}
 
 function productName(p: ProductView): string {
   return p.brandName ? `${p.brandName} (${p.genericName})` : p.genericName;
@@ -147,12 +19,13 @@ export function NewProductPage() {
 }
 
 export function ProductDetailPage() {
+  const actor = useSignedInActor();
   const { productId } = useParams();
   const { state } = useLocation();
   const [product, setProduct] = useState<ProductView | null>(null);
   const message = (state as { message?: string } | null)?.message;
   const [error, setError] = useState<string | null>(null);
-  const path = `/products/${encodeURIComponent(productId ?? "")}`;
+  const path = `/stores/${encodeURIComponent(actor.pharmacyId ?? "")}/products/${encodeURIComponent(productId ?? "")}`;
 
   useEffect(() => {
     let active = true;
@@ -168,7 +41,7 @@ export function ProductDetailPage() {
   return (
     <section className="rh-card">
       <header className="rh-card-heading">
-        <BackLink to="/staff/products" label="Back to products" />
+        <BackLink to="/staff/inventory" label="Back to inventory" />
         <h1>{product ? productName(product) : "Product details"}</h1>
       </header>
       {message && <p role="status">{message}</p>}
@@ -200,6 +73,11 @@ function AddProductForm() {
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
     const text = (name: string) => String(form.get(name) ?? "").trim();
+    const cashPriceCents = parseDollars(text("cashPrice"));
+    if (cashPriceCents === null || !Number.isSafeInteger(cashPriceCents)) {
+      setError("Enter a valid cash price for this pharmacy.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -211,8 +89,9 @@ function AddProductForm() {
         dosageForm: text("dosageForm"),
         category: text("category"),
         scheduleClass: text("scheduleClass"),
+        cashPriceCents,
       });
-      navigate(`/staff/products/${encodeURIComponent(created.id)}`, {
+      navigate(`/staff/inventory/products/${encodeURIComponent(created.id)}`, {
         replace: true,
         state: { message: `${productName(created)} added.` },
       });
@@ -226,7 +105,7 @@ function AddProductForm() {
   return (
     <section className="rh-card">
       <header className="rh-card-heading">
-        <BackLink to="/staff/products" label="Back to products" />
+        <BackLink to="/staff/inventory" label="Back to inventory" />
         <h1>Add product</h1>
       </header>
       <form onSubmit={onSubmit} className="rh-form-grid">
@@ -236,6 +115,10 @@ function AddProductForm() {
         <Field name="strength" label="Strength" hint="e.g. 50 mcg" required />
         <Field name="dosageForm" label="Dosage form" hint="e.g. Tablet" required />
         <Field name="category" label="Category" required />
+        <div className="rh-field">
+          <label htmlFor="cash-price">Cash price ($)</label>
+          <input id="cash-price" name="cashPrice" inputMode="decimal" required />
+        </div>
         <div className="rh-field">
           <label htmlFor="scheduleClass">Controlled-substance schedule</label>
           <select id="scheduleClass" name="scheduleClass" defaultValue="NONE">

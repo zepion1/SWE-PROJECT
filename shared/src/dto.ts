@@ -103,6 +103,7 @@ export interface StockView {
   strength: string;
   dosageForm: string;
   scheduleClass: ScheduleClass;
+  active: boolean;
   /** Units in ACTIVE, unexpired lots: what a sale may take. */
   sellableQty: number;
   /** Units in every lot, including expired and quarantined ones. */

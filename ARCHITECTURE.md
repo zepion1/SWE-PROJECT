@@ -150,13 +150,11 @@ These are the module calls from Design §6 and the Test Plan's call graph (`docs
 flowchart LR
     subgraph I1["I1"]
         M13["M13 Reporting<br/>and Audit"]
-        M09["M09 Sales History<br/>and Forecasting"]
     end
 
     subgraph I2["I2"]
         M01["M01 Identity and<br/>Authorization"]
         M02["M02 Product Catalog"]
-        M12["M12 Dashboard<br/>and Alerts"]
     end
 
     subgraph I3["I3"]
@@ -166,14 +164,16 @@ flowchart LR
 
     subgraph I4["I4"]
         M03["M03 Stock Receiving<br/>and Lot Registry"]
+    end
+
+    subgraph I5["I5"]
+        M09["M09 Sales History<br/>and Forecasting"]
+        M12["M12 Dashboard<br/>and Alerts"]
         M05["M05 Adjustments and<br/>Cycle Counts"]
         M06["M06 Expiration<br/>Management"]
         M08["M08 Reorder Rules, Suggestions<br/>and Inventory Warnings"]
         M10["M10 Public Catalog<br/>and Availability"]
         M14["M14 POS and Offline<br/>Synchronization Adapter"]
-    end
-
-    subgraph I5["I5"]
         M11["M11 Pharmacy<br/>Proximity"]
         M15["M15 Customer Accounts<br/>and Notices"]
         M16["M16 AI Chat<br/>Interface"]
@@ -1140,15 +1140,15 @@ flowchart LR
 
 ## 10. Integration stages
 
-The Test Plan (§2.3) uses bottom-up incremental integration. In I1, drivers exercise M13 and M09 alone. In I2–I5 the team adds one unit-tested caller at a time, in this order. I6 tests the complete system (T17 performance and recovery, T18 acceptance).
+The Test Plan (§2.3) uses bottom-up incremental integration. I1 will exercise the M13 audit writer directly. Later stages will verify callers after their dependencies. The team will run I1–I4 with `npm run test:integration`. I6 will contain T17 performance and recovery and T18 acceptance.
 
 ```mermaid
 flowchart TB
-    I1["I1<br/>M13, M09"]
-    I2["I2<br/>M01, M02, M12"]
+    I1["I1<br/>M13 audit writer"]
+    I2["I2<br/>M01, M02"]
     I3["I3<br/>M04, M07"]
-    I4["I4<br/>M03, M05, M06, M08, M10, M14"]
-    I5["I5<br/>M11, M15, M16"]
+    I4["I4<br/>M03"]
+    I5["I5<br/>M05, M06, M09, M08, M10, M11, M12, M13 reports, M14, M15, M16"]
     I6["I6<br/>Full-system testing"]
 
     I1 --> I2 --> I3 --> I4 --> I5 --> I6

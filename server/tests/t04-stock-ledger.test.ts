@@ -371,6 +371,35 @@ describe("F7 GET /stores/:storeId/inventory", () => {
     expect(second.body.data.nextCursor).toBeNull();
   });
 
+  it("hides products stocked only at another pharmacy and can include inactive local products", async () => {
+    const catalogOnly = "catalog-only";
+    t.db.prepare(
+      "INSERT INTO products (id, ndc, generic_name, strength, dosage_form, category) VALUES (?, '0002-9988-01', 'CatalogMed', '5 mg', 'Tablet', 'Analgesic')",
+    ).run(catalogOnly);
+    t.db.prepare(
+      "INSERT INTO store_products (id, store_id, product_id, cash_price_cents) VALUES (?, 'PH-B', ?, 500)",
+    ).run(`sp-PH-B-${catalogOnly}`, catalogOnly);
+    receiveStock(t.db, "PH-B", [{ lotId: "lot-b-only", productId: catalogOnly, quantity: 3, expiresOn: "2027-06-30" }]);
+
+    expect((await inventory({ productId: catalogOnly })).body.data.items).toEqual([]);
+    expect((await inventory({ productId: catalogOnly, includeInactive: "true" })).body.data.items).toEqual([]);
+
+    t.db.prepare("UPDATE store_products SET active = 0 WHERE store_id = 'PH-A' AND product_id = ?").run(EXAMPLE_MED);
+    expect((await inventory({ productId: EXAMPLE_MED })).body.data.items).toEqual([]);
+    const inactive = await inventory({ includeInactive: "true", productId: EXAMPLE_MED });
+    expect(inactive.body.data.items).toMatchObject([{ active: false, onHand: 7, sellableQty: 0 }]);
+  });
+
+  it("T04 C8: shows a newly added local product with zero stock", async () => {
+    const product = t.ctx.catalog.createProduct(ctxs.managerA, {
+      ndc: "0002-8215-02", brandName: null, genericName: "NewMed", strength: "10 mg",
+      dosageForm: "Tablet", category: "Analgesic", scheduleClass: "NONE", cashPriceCents: 1250,
+    });
+    const res = await inventory({ productId: product.id });
+    expect(res.status).toBe(200);
+    expect(res.body.data.items).toMatchObject([{ productId: product.id, active: true, onHand: 0, sellableQty: 0, lots: [] }]);
+  });
+
   it("lists depleted lots only when asked", async () => {
     t.ctx.ledger.createGIN(ctxs.techA, { source: "DISPOSAL", lines: [{ lotId: LOT, quantity: 7 }], reason: "expired" });
     expect((await inventory({ productId: EXAMPLE_MED })).body.data.items[0].lots).toEqual([]);

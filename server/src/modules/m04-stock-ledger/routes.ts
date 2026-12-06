@@ -8,6 +8,7 @@ import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 const inventoryQuery = z.object({
   q: z.string().trim().max(100).optional(),
   productId: z.string().optional(),
+  includeInactive: z.enum(["true", "false"]).optional().transform((value) => value === "true"),
   includeEmpty: z
     .enum(["true", "false"])
     .default("false")

@@ -51,7 +51,7 @@ export function OrdersPage() {
 
       <div className="rh-search">
         <Link to="new" className="rh-button">New purchase order</Link>
-        <div className="rh-field">
+        <div className="rh-order-filter">
           <label htmlFor="order-status">Status</label>
           <select id="order-status" value={filter} onChange={(e) => setFilter(e.target.value as PurchaseOrderStatus | "")}>
             <option value="">All orders</option>
@@ -148,7 +148,7 @@ export function NewOrderPage() {
       </header>
       {error && <div className="rh-alert" role="alert">{error}</div>}
       {!error && !referenceData && <p role="status">Loading suppliers and products…</p>}
-      {referenceData && <DraftOrderForm {...referenceData} onCreated={(order, notice) => {
+      {referenceData && <DraftOrderForm {...referenceData} pharmacyId={actor.pharmacyId} onCreated={(order, notice) => {
         navigate(`/staff/orders/${encodeURIComponent(order.id)}`, { state: notice, replace: true });
       }} />}
     </section>
@@ -215,6 +215,7 @@ interface DraftLine {
 function DraftOrderForm(props: {
   suppliers: SupplierView[];
   products: StockView[];
+  pharmacyId: string | null;
   onCreated: (order: PurchaseOrderView, notice: OrderNotice) => void;
 }) {
   const [supplierId, setSupplierId] = useState("");
@@ -316,17 +317,8 @@ function DraftOrderForm(props: {
           const known = supplierPrice(l.productId);
           return (
             <div className="rh-line" key={l.key}>
-              <div className="rh-field">
-                <label htmlFor={`line-${l.key}-product`}>Product {i + 1}</label>
-                <select id={`line-${l.key}-product`} value={l.productId} onChange={(e) => update(l.key, { productId: e.target.value })}>
-                  <option value="">Choose a product</option>
-                  {props.products.map((p) => (
-                    <option key={p.productId} value={p.productId}>
-                      {p.name} {p.strength} · on hand {p.onHand}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <OrderProductPicker id={`line-${l.key}-product`} number={i + 1} pharmacyId={props.pharmacyId}
+                products={props.products} value={l.productId} onSelect={(productId) => update(l.key, { productId })} />
               <div className="rh-field">
                 <label htmlFor={`line-${l.key}-qty`}>Quantity {i + 1}</label>
                 <input id={`line-${l.key}-qty`} inputMode="numeric" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} />
@@ -386,6 +378,121 @@ function DraftOrderForm(props: {
         </div>
       ) : null}
     </form>
+  );
+}
+
+function OrderProductPicker({ id, number, pharmacyId, products, value, onSelect }: {
+  id: string;
+  number: number;
+  pharmacyId: string | null;
+  products: StockView[];
+  value: string;
+  onSelect: (productId: string) => void;
+}) {
+  const [search, setSearch] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [highlighted, setHighlighted] = useState(-1);
+  const [selected, setSelected] = useState<StockView>();
+  const [result, setResult] = useState<{ query: string; items: StockView[]; error?: string }>();
+  const query = search?.trim() ?? "";
+  const listId = `${id}-results`;
+  const currentProduct = selected?.productId === value ? selected : undefined;
+
+  useEffect(() => {
+    if (!open || !query || !pharmacyId) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ q: query, includeEmpty: "true", limit: String(PAGE_SIZE_MAX) });
+      api.get<Page<StockView>>(`/stores/${encodeURIComponent(pharmacyId)}/inventory?${params}`).then(
+        (page) => { if (active) setResult({ query, items: page.items }); },
+        (err: unknown) => { if (active) setResult({ query, items: [], error: describeError(err) }); },
+      );
+    }, 200);
+    return () => { active = false; clearTimeout(timer); };
+  }, [open, pharmacyId, query]);
+
+  const current = result?.query === query ? result : undefined;
+  const options = query ? current?.items ?? [] : products;
+  const activeOption = options[highlighted];
+  useEffect(() => {
+    if (open && activeOption) document.getElementById(`${id}-option-${highlighted}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeOption, id, highlighted]);
+
+  function close() {
+    setOpen(false);
+    setSearch(null);
+    setHighlighted(-1);
+  }
+
+  function select(product: StockView) {
+    setSelected(product);
+    onSelect(product.productId);
+    close();
+  }
+
+  return (
+    <div className="rh-field rh-product-picker">
+      <label htmlFor={id}>Product {number}</label>
+      <input
+        id={id}
+        role="combobox"
+        autoComplete="off"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open && activeOption ? `${id}-option-${highlighted}` : undefined}
+        value={search ?? (currentProduct ? `${currentProduct.name} ${currentProduct.strength} · ${currentProduct.ndc}` : "")}
+        placeholder="Search by name or NDC"
+        onFocus={(event) => { setOpen(true); event.currentTarget.select(); }}
+        onClick={() => setOpen(true)}
+        onBlur={close}
+        onChange={(event) => {
+          const text = event.target.value;
+          setSearch(text.slice(0, 100));
+          setOpen(true);
+          setHighlighted(-1);
+          if (!text) {
+            setSelected(undefined);
+            onSelect("");
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+            if (options.length > 0) {
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              setHighlighted((index) => index < 0
+                ? (step === 1 ? 0 : options.length - 1)
+                : Math.max(0, Math.min(options.length - 1, index + step)));
+            }
+          } else if (event.key === "Enter" && open) {
+            event.preventDefault();
+            if (activeOption) select(activeOption);
+          } else if (event.key === "Escape" && open) {
+            event.preventDefault();
+            close();
+          }
+        }}
+      />
+      {open && (
+        <div className="rh-product-options">
+          <ul id={listId} role="listbox" aria-label={`Products for line ${number}`}>
+            {options.map((product, index) => (
+              <li key={product.productId} id={`${id}-option-${index}`} role="option" aria-selected={product.productId === value}
+                data-highlighted={index === highlighted}
+                onMouseDown={(event) => event.preventDefault()} onClick={() => select(product)}>
+                <strong>{product.name} {product.strength}</strong>
+                <small>{product.ndc} · {product.onHand} on hand</small>
+              </li>
+            ))}
+          </ul>
+          {query && !current && <p role="status">Searching products…</p>}
+          {current?.error && <p role="alert">{current.error}</p>}
+          {current && !current.error && options.length === 0 && <p role="status">No products match.</p>}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -222,6 +222,11 @@ a.rh-button {
   flex-wrap: wrap;
   align-items: flex-end;
 }
+.rh-order-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .rh-search .rh-field {
   flex: 1 1 280px;
   margin: 0;
@@ -543,4 +548,82 @@ a.rh-button {
 }
 .rh-inspection-summary td {
   vertical-align: top;
+}
+
+.rh-product-picker {
+  position: relative;
+  min-width: 0;
+}
+.rh-product-options {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  inset-inline-start: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: min(340px, 75vw);
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--rh-border);
+  border-radius: var(--rh-radius);
+  background: var(--rh-white);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+}
+.rh-product-options ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rh-product-options li,
+.rh-product-options p {
+  margin: 0;
+  padding: 8px 12px;
+}
+.rh-product-options li { cursor: pointer; }
+.rh-product-options li:hover,
+.rh-product-options li[data-highlighted="true"] { background: var(--rh-red-tint); }
+.rh-product-options small {
+  display: block;
+  color: var(--rh-muted);
+}
+
+.rh-table > tbody > tr > .rh-inventory-lots {
+  background: #fafafa;
+  padding: 8px 16px 12px;
+}
+.rh-inventory-lots .rh-table tr:last-child td {
+  border-bottom: 0;
+}
+.rh-table .rh-inventory-row-end {
+  position: relative;
+  padding-inline-end: 52px;
+}
+.rh-lot-chevron {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rh-radius);
+  background: transparent;
+  color: var(--rh-ink);
+  cursor: pointer;
+}
+.rh-lot-chevron:hover {
+  background: var(--rh-red-tint);
+}
+.rh-lot-chevron span {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.rh-lot-chevron[aria-expanded="true"] span {
+  transform: translateY(2px) rotate(225deg);
 }

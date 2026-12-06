@@ -15,6 +15,7 @@
     "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:integration": "npm run test:integration -w server --",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "build": "npm run typecheck && npm run build -w client",
     "db:migrate": "npm run db:migrate -w server",
