@@ -1,3 +1,4 @@
+import { SearchPicker, type SearchOption } from "../../components/SearchPicker";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -51,7 +52,7 @@ export function OrdersPage() {
 
       <div className="rh-search">
         <Link to="new" className="rh-button">New purchase order</Link>
-        <div className="rh-order-filter">
+        <div className="rh-field rh-order-filter">
           <label htmlFor="order-status">Status</label>
           <select id="order-status" value={filter} onChange={(e) => setFilter(e.target.value as PurchaseOrderStatus | "")}>
             <option value="">All orders</option>
@@ -64,7 +65,6 @@ export function OrdersPage() {
         </div>
       </div>
 
-      {loading && <p role="status">Loading orders…</p>}
       {error ? (
         <div className="rh-alert" role="alert">
           {error}
@@ -147,7 +147,6 @@ export function NewOrderPage() {
         <h1 id="page-title">New purchase order</h1>
       </header>
       {error && <div className="rh-alert" role="alert">{error}</div>}
-      {!error && !referenceData && <p role="status">Loading suppliers and products…</p>}
       {referenceData && <DraftOrderForm {...referenceData} pharmacyId={actor.pharmacyId} onCreated={(order, notice) => {
         navigate(`/staff/orders/${encodeURIComponent(order.id)}`, { state: notice, replace: true });
       }} />}
@@ -162,23 +161,19 @@ export function OrderDetailPage() {
   const [order, setOrder] = useState<PurchaseOrderView | null>(null);
   const [status, setStatus] = useState(notice?.message);
   const [error, setError] = useState<string | null>(notice?.error ?? null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     setOrder(null);
     api.get<PurchaseOrderView>(`/orders/${encodeURIComponent(orderId ?? "")}`).then(
       (loaded) => {
         if (active) {
           setOrder(loaded);
-          setLoading(false);
         }
       },
       (err: unknown) => {
         if (active) {
           setError(describeError(err));
-          setLoading(false);
         }
       },
     );
@@ -193,7 +188,6 @@ export function OrderDetailPage() {
       </header>
       {status && <p role="status">{status}</p>}
       {error && <div className="rh-alert" role="alert">{error}</div>}
-      {loading && <p role="status">Loading order…</p>}
       {order && <OrderDetail key={order.id} order={order} onError={setError} onChanged={(updated, message) => {
         setOrder(updated);
         setStatus(message);
@@ -390,16 +384,13 @@ function OrderProductPicker({ id, number, pharmacyId, products, value, onSelect 
   onSelect: (productId: string) => void;
 }) {
   const [search, setSearch] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [highlighted, setHighlighted] = useState(-1);
   const [selected, setSelected] = useState<StockView>();
   const [result, setResult] = useState<{ query: string; items: StockView[]; error?: string }>();
   const query = search?.trim() ?? "";
-  const listId = `${id}-results`;
   const currentProduct = selected?.productId === value ? selected : undefined;
 
   useEffect(() => {
-    if (!open || !query || !pharmacyId) return;
+    if (!query || !pharmacyId) return;
     let active = true;
     const timer = setTimeout(() => {
       const params = new URLSearchParams({ q: query, includeEmpty: "true", limit: String(PAGE_SIZE_MAX) });
@@ -409,91 +400,26 @@ function OrderProductPicker({ id, number, pharmacyId, products, value, onSelect 
       );
     }, 200);
     return () => { active = false; clearTimeout(timer); };
-  }, [open, pharmacyId, query]);
+  }, [pharmacyId, query]);
+
+  function toOption(product: StockView): SearchOption {
+    return { id: product.productId, title: `${product.name} ${product.strength}`, detail: `${product.ndc} · ${product.onHand} on hand` };
+  }
 
   const current = result?.query === query ? result : undefined;
-  const options = query ? current?.items ?? [] : products;
-  const activeOption = options[highlighted];
-  useEffect(() => {
-    if (open && activeOption) document.getElementById(`${id}-option-${highlighted}`)?.scrollIntoView?.({ block: "nearest" });
-  }, [open, activeOption, id, highlighted]);
-
-  function close() {
-    setOpen(false);
-    setSearch(null);
-    setHighlighted(-1);
-  }
-
-  function select(product: StockView) {
-    setSelected(product);
-    onSelect(product.productId);
-    close();
-  }
-
-  return (
-    <div className="rh-field rh-product-picker">
-      <label htmlFor={id}>Product {number}</label>
-      <input
-        id={id}
-        role="combobox"
-        autoComplete="off"
-        aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        aria-activedescendant={open && activeOption ? `${id}-option-${highlighted}` : undefined}
-        value={search ?? (currentProduct ? `${currentProduct.name} ${currentProduct.strength} · ${currentProduct.ndc}` : "")}
-        placeholder="Search by name or NDC"
-        onFocus={(event) => { setOpen(true); event.currentTarget.select(); }}
-        onClick={() => setOpen(true)}
-        onBlur={close}
-        onChange={(event) => {
-          const text = event.target.value;
-          setSearch(text.slice(0, 100));
-          setOpen(true);
-          setHighlighted(-1);
-          if (!text) {
-            setSelected(undefined);
-            onSelect("");
-          }
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            setOpen(true);
-            if (options.length > 0) {
-              const step = event.key === "ArrowDown" ? 1 : -1;
-              setHighlighted((index) => index < 0
-                ? (step === 1 ? 0 : options.length - 1)
-                : Math.max(0, Math.min(options.length - 1, index + step)));
-            }
-          } else if (event.key === "Enter" && open) {
-            event.preventDefault();
-            if (activeOption) select(activeOption);
-          } else if (event.key === "Escape" && open) {
-            event.preventDefault();
-            close();
-          }
-        }}
-      />
-      {open && (
-        <div className="rh-product-options">
-          <ul id={listId} role="listbox" aria-label={`Products for line ${number}`}>
-            {options.map((product, index) => (
-              <li key={product.productId} id={`${id}-option-${index}`} role="option" aria-selected={product.productId === value}
-                data-highlighted={index === highlighted}
-                onMouseDown={(event) => event.preventDefault()} onClick={() => select(product)}>
-                <strong>{product.name} {product.strength}</strong>
-                <small>{product.ndc} · {product.onHand} on hand</small>
-              </li>
-            ))}
-          </ul>
-          {query && !current && <p role="status">Searching products…</p>}
-          {current?.error && <p role="alert">{current.error}</p>}
-          {current && !current.error && options.length === 0 && <p role="status">No products match.</p>}
-        </div>
-      )}
-    </div>
-  );
+  const options = query ? current?.items ?? result?.items ?? products : products;
+  return <SearchPicker id={id} label={`Product ${number}`} listLabel={`Products for line ${number}`}
+    placeholder="Search by name or NDC" query={search} options={options.map(toOption)}
+    selected={currentProduct && { ...toOption(currentProduct), detail: currentProduct.ndc }}
+    updating={Boolean(query && !current)} error={current?.error} message={current && !current.error && !options.length ? "No products match." : undefined}
+    onQuery={(text) => {
+      setSearch(text);
+      if (text === "") { setSelected(undefined); onSelect(""); }
+    }}
+    onSelect={(option) => {
+      setSelected(options.find((product) => product.productId === option.id));
+      onSelect(option.id);
+    }} />;
 }
 
 // ---- Detail and decisions -----------------------------------------------------------

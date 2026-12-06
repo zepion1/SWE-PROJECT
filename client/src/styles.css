@@ -12,6 +12,7 @@
   --rh-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   color-scheme: light;
+  scrollbar-gutter: stable;
 }
 
 * {
@@ -222,14 +223,15 @@ a.rh-button {
   flex-wrap: wrap;
   align-items: flex-end;
 }
-.rh-order-filter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .rh-search .rh-field {
   flex: 1 1 280px;
   margin: 0;
+}
+.rh-search .rh-order-filter {
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
 }
 
 .rh-alert {
@@ -570,6 +572,9 @@ a.rh-button {
   box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
 }
 .rh-product-options ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -579,9 +584,14 @@ a.rh-button {
   margin: 0;
   padding: 8px 12px;
 }
-.rh-product-options li { cursor: pointer; }
+.rh-product-options li {
+  display: block;
+  width: 100%;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
 .rh-product-options li:hover,
-.rh-product-options li[data-highlighted="true"] { background: var(--rh-red-tint); }
+.rh-product-options li[data-highlighted="true"] { background-color: var(--rh-red-tint); }
 .rh-product-options small {
   display: block;
   color: var(--rh-muted);
@@ -671,6 +681,14 @@ a.rh-button {
 
 .rh-checkout-product[aria-pressed="true"] { border-color: #ad1b18; background: #fff5f4; }
 .rh-checkout-product small { display: block; color: #575c64; margin-top: .2rem; }
+.rh-checkout-line-price {
+  display: block;
+  margin-top: .25rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+  color: #292d33;
+}
+
 .rh-checkout-product strong { white-space: nowrap; }
 .rh-checkout-line { display: flex; gap: .35rem; align-items: start; }
 .rh-checkout-remove { min-width: 48px; font-size: 1.3rem; }

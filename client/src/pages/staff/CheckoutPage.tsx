@@ -221,7 +221,7 @@ export function CheckoutPage() {
               {cart.map(({ product, quantity }) => <div className="rh-checkout-line" key={product.id}>
                 <button type="button" className="rh-checkout-product" aria-pressed={selected === product.id}
                   disabled={busy} onClick={() => { setSelected(product.id); setReplaceQuantity(true); }}>
-                  <span>{product.name}<small>{quantity} × {formatCents(product.unitPriceCents)}</small></span>
+                  <span>{product.name}<span className="rh-checkout-line-price">{quantity} × {formatCents(product.unitPriceCents)}</span></span>
                   <strong>{formatCents(quantity * product.unitPriceCents)}</strong>
                 </button>
                 <button className="rh-checkout-remove" type="button" disabled={busy} aria-label={`Remove ${product.name}`}
