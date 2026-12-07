@@ -1,3 +1,4 @@
+import path from "node:path";
 import express, { Router, type Express } from "express";
 import { API_PREFIX, type HealthStatus } from "@pharma/shared";
 import type { AppContext } from "./context";
@@ -23,12 +24,21 @@ import { chatRouter } from "./modules/m16-ai-chat/routes";
 export const APP_VERSION = "0.1.0";
 
 /** Build the Express app. Takes the context so tests can inject an in-memory DB, fixed clock and stubs. */
-export function createApp(ctx: AppContext): Express {
+export function createApp(ctx: AppContext, clientDirectory?: string): Express {
   const app = express();
   app.disable("x-powered-by");
   app.use(requestId);
   app.use(express.json({ limit: "100kb" }));
   app.use(API_PREFIX, apiRouter(ctx));
+  if (clientDirectory) {
+    app.use(express.static(clientDirectory));
+    app.get("/{*path}", (req, res, next) => {
+      if (req.path === "/api" || req.path.startsWith("/api/") || req.path.startsWith("/assets/")) {
+        return next();
+      }
+      res.sendFile(path.join(clientDirectory, "index.html"), (error) => { if (error) next(error); });
+    });
+  }
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
