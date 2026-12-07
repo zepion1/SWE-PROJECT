@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { API_PREFIX } from "@pharma/shared";
 import { createAdapters } from "./adapters/stubs";
 import { createApp } from "./app";
@@ -7,12 +9,18 @@ import { openDatabase } from "./db/connection";
 import { runMigrations } from "./db/migrate";
 
 const config = loadConfig();
+const clientDirectory = process.argv.includes("--serve-client")
+  ? fileURLToPath(new URL("../../client/dist/", import.meta.url))
+  : undefined;
+if (clientDirectory && !existsSync(new URL("../../client/dist/index.html", import.meta.url))) {
+  throw new Error("Build the frontend with npm run build before running npm start");
+}
 const db = openDatabase(config.databasePath);
 const applied = runMigrations(db);
 if (applied.length) console.log(`Applied migrations: ${applied.join(", ")}`);
 
 const context = createContext({ db, adapters: createAdapters(config) });
-const app = createApp(context);
+const app = createApp(context, clientDirectory);
 
 const lastAlertDate = new Map<string, string>();
 function publishExpirationAlerts() {

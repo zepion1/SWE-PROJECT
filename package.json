@@ -12,6 +12,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "start": "npm run start -w server -- --serve-client",
     "dev": "concurrently -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
