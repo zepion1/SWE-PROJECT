@@ -9,7 +9,7 @@ export interface SupplierPort {
   sendOrder(input: {
     orderId: string;
     supplierId: string;
-    lines: { productId: string; qty: number }[];
+    lines: { productId: string; qty: number; unitPriceCents: number; estimatedTaxCents: number }[];
     idempotencyKey: string;
   }): Promise<{ confirmationId: string }>;
 }
@@ -31,15 +31,9 @@ export interface OneTimeCodePort {
   generate(): string;
 }
 
-/** POS events are HMAC-signed by the store's POS system (M14, T17). */
-export interface PosSignaturePort {
-  verify(rawBody: string, signature: string | undefined): boolean;
-}
-
 export interface Adapters {
   supplier: SupplierPort;
   geocoder: GeocoderPort;
   mail: MailPort;
   oneTimeCodes: OneTimeCodePort;
-  posSignature: PosSignaturePort;
 }

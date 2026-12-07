@@ -28,6 +28,10 @@ export function expirationRouter(ctx: AppContext): Router {
     ok(req, res, ctx.expiration.listExpiring(requestContext(req), days as 30 | 60 | 90));
   });
 
+  r.get("/stores/:storeId/expiration-alerts", gate("VIEW_LOTS", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.expiration.listDailyAlerts(requestContext(req)));
+  });
+
   r.post("/stores/:storeId/inventory-issues", gate("RECORD_STOCK_REMOVAL", { pharmacyParam: "storeId" }), (req, res) => {
     ok(req, res, ctx.expiration.removeStock(requestContext(req), parse(issueBody, req.body)), 201);
   });

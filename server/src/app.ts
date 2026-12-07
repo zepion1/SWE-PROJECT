@@ -1,4 +1,4 @@
-import express, { Router, type Express, type Request } from "express";
+import express, { Router, type Express } from "express";
 import { API_PREFIX, type HealthStatus } from "@pharma/shared";
 import type { AppContext } from "./context";
 import { errorHandler, notFoundHandler, ok, requestId } from "./core/http";
@@ -27,14 +27,7 @@ export function createApp(ctx: AppContext): Express {
   const app = express();
   app.disable("x-powered-by");
   app.use(requestId);
-  app.use(
-    express.json({
-      limit: "100kb",
-      verify: (req, _res, buf) => {
-        (req as Request).rawBody = buf.toString("utf8");
-      },
-    }),
-  );
+  app.use(express.json({ limit: "100kb" }));
   app.use(API_PREFIX, apiRouter(ctx));
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -34,7 +34,7 @@ flowchart TB
 
     sys(["RedHawk Pharmacy<br/>Inventory and Customer Information System"])
 
-    pos["POS system<br/>(simulator with offline queue)"]
+    pos["Staff checkout<br/>(browser offline queue)"]
     sched["Daily scheduler<br/>(worker process)"]
     sup["Supplier system<br/>(simulated adapter)"]
     geo["Location resolver<br/>(ZIP to coordinates, stub)"]
@@ -54,17 +54,14 @@ flowchart TB
 
 ## 2. Containers and deployment
 
-The semester prototype runs one backend process, one SQLite database and one worker process (Design §3.4). The React app is a single bundle with two route trees, staff and public. The POS simulator stands in for each pharmacy's checkout. It keeps a durable queue of sales made during an internet outage (UC-14, T14).
+The semester prototype runs one backend process, one SQLite database and one worker process (Design §3.4). The React app is a single bundle with two route trees, staff and public. The staff app will include checkout and a durable browser queue for pending sales (UC-14, T14).
 
 ```mermaid
 flowchart TB
     subgraph browser["Browser"]
         staffUI["Staff app<br/>React routes /staff/*"]
         publicUI["Customer portal<br/>React routes /"]
-    end
-
-    subgraph possim["POS simulator, one per pharmacy"]
-        checkout["Checkout client"]
+        checkout["Staff checkout"]
         queue[("Durable offline queue<br/>pending sales")]
     end
 
@@ -72,7 +69,7 @@ flowchart TB
         api["Express API<br/>/api/v1/*, Zod validation"]
         gate["API access gate<br/>session, route permission, pharmacy scope"]
         mods["Application modules<br/>M01 to M16"]
-        adapters["Adapter ports<br/>supplier, location, email, POS signature"]
+        adapters["Adapter ports<br/>supplier, location, email"]
     end
 
     subgraph worker["Worker: server/src/jobs"]
@@ -92,7 +89,6 @@ flowchart TB
     jobs -- "service context" --> mods
 ```
 
-> **Open question:** Design §3.1 and Figure 3.1 place the durable queue in the staff client, which UC-14 calls the "store application". `TODO.md` plans one simulated POS for the offline demo, and this diagram follows `TODO.md`. See `TODO.md` › Design questions.
 
 > **Why SQLite?** `better-sqlite3` transactions are synchronous, and `BEGIN IMMEDIATE` serializes writers. That lets M04 re-read LotStock and post a GIN in one transaction, so two sales can't both take the last unit (T04 C5, D04). The single-writer model is fine at prototype scale, and repositories keep SQL in one place.
 
@@ -102,7 +98,7 @@ Requests flow downward only. The API access gate validates the session and route
 
 ```mermaid
 flowchart TB
-    ui["React UI and POS simulator"]
+    ui["React staff and customer interfaces"]
     http["HTTP layer<br/>routes.ts per module, Zod request schemas"]
     gate["API access gate<br/>validate session, route permission, route pharmacy"]
     ctx["RequestContext, immutable<br/>actor ID, actor type, role, pharmacy ID, correlation ID"]
@@ -112,7 +108,7 @@ flowchart TB
     audit["M13 audit writer<br/>implements the port"]
     repo["Repositories<br/>queries filtered by the context pharmacy"]
     db[("SQLite")]
-    ports["Adapter ports<br/>supplier, location, email, POS signature"]
+    ports["Adapter ports<br/>supplier, location, email"]
 
     ui -->|"HTTP API contracts only"| http
     http --> gate --> ctx --> svc
@@ -129,7 +125,7 @@ Public routes skip the gate and carry no staff context. Jobs, the POS adapter an
 
 | Caller | May depend on | Must never |
 |---|---|---|
-| Staff UI, customer portal, POS simulator | `/api/v1` contracts | Read the database |
+| Staff UI and customer portal | `/api/v1` contracts | Read the database |
 | API access gate | M01 session validation and role policy; the route-permission table | Call a business module before the checks pass |
 | Application modules | Verified RequestContext, own repositories, the module dependencies in §4, injected ports | Call M01; import the concrete M13; trust a pharmacy ID sent by the client |
 | Command modules (anything that changes data) | Audit Port inside the command transaction | Commit a change without its audit event |
@@ -150,13 +146,11 @@ These are the module calls from Design §6 and the Test Plan's call graph (`docs
 flowchart LR
     subgraph I1["I1"]
         M13["M13 Reporting<br/>and Audit"]
-        M09["M09 Sales History<br/>and Forecasting"]
     end
 
     subgraph I2["I2"]
         M01["M01 Identity and<br/>Authorization"]
         M02["M02 Product Catalog"]
-        M12["M12 Dashboard<br/>and Alerts"]
     end
 
     subgraph I3["I3"]
@@ -166,14 +160,16 @@ flowchart LR
 
     subgraph I4["I4"]
         M03["M03 Stock Receiving<br/>and Lot Registry"]
+    end
+
+    subgraph I5["I5"]
+        M09["M09 Sales History<br/>and Forecasting"]
+        M12["M12 Dashboard<br/>and Alerts"]
         M05["M05 Adjustments and<br/>Cycle Counts"]
         M06["M06 Expiration<br/>Management"]
         M08["M08 Reorder Rules, Suggestions<br/>and Inventory Warnings"]
         M10["M10 Public Catalog<br/>and Availability"]
         M14["M14 POS and Offline<br/>Synchronization Adapter"]
-    end
-
-    subgraph I5["I5"]
         M11["M11 Pharmacy<br/>Proximity"]
         M15["M15 Customer Accounts<br/>and Notices"]
         M16["M16 AI Chat<br/>Interface"]
@@ -215,7 +211,7 @@ flowchart LR
 | M11 | `nearby(productId, locationOrZip) → PharmacyList` | M10 public availability, store catalog |
 | M12 | `getDashboard(storeId)`; `runDailyAlerts(storeId, date)` | Dashboard read repository, alert repository, Audit Port |
 | M13 | `AuditPort.record(event)`; `exportReport(context, type, period) → File` | Audit repository, read-only report repositories |
-| M14 | `ingestSale(externalId, lines)`; `queueOffline(event)`; `synchronize(eventId, payload, expectedVersion) → SyncResult` | M04, central event repository, Audit Port |
+| M14 | `postSale(context, sale)`; `synchronize(context, sale) → SyncResult` | M04, central event repository, Audit Port |
 | M15 | `subscribe(customer, product, store)`; `sendBackInStock()` | M10, mail adapter |
 | M16 | `answer(question, context) → Answer` | M08, M09 (read-only) |
 
@@ -353,7 +349,9 @@ erDiagram
     PURCHASE_ORDER ||--o{ DELIVERY_CHECK : "is inspected in"
     DELIVERY_CHECK ||--|{ DELIVERY_CHECK_LINE : records
     DELIVERY_CHECK |o--o| GRN : produces
-    PURCHASE_INVOICE |o--o{ GRN : "is received by"
+    PURCHASE_INVOICE |o--o{ GRN : "is selected at receipt"
+    PURCHASE_INVOICE_LINE ||--o{ INVOICE_RECEIPT_MATCH : "is matched by"
+    GRN_LINE ||--o{ INVOICE_RECEIPT_MATCH : "is allocated by"
     GRN ||--|{ GRN_LINE : contains
     LOT ||--o{ GRN_LINE : "is received in"
     GIN ||--|{ GIN_LINE : contains
@@ -403,6 +401,12 @@ erDiagram
         int tax_cents
         int line_total_cents
     }
+    INVOICE_RECEIPT_MATCH {
+        string purchase_invoice_line_id PK, FK
+        string grn_line_id PK, FK
+        int quantity
+    }
+
     DELIVERY_CHECK {
         string id PK
         string purchase_order_id FK
@@ -430,7 +434,7 @@ erDiagram
         string number
         string store_id FK
         string purchase_order_id FK "delivery only"
-        string purchase_invoice_id FK "delivery only"
+        string purchase_invoice_id FK "optional on delivery"
         string adjustment_request_id FK "correction only"
         string source "DELIVERY CORRECTION"
         string created_by
@@ -623,7 +627,7 @@ erDiagram
 - **Other ranges:** purchase-order quantities are positive; cash price is nonnegative; forecast horizon is 7, 30 or 90.
 - `(store_product_id, lot_number, supplier_id)` is unique for a lot.
 - **GRN references:**
-  - A delivery GRN references its delivery check, purchase order and purchase invoice, and never contains an already-expired product.
+  - A delivery GRN references its delivery check and purchase order. Its shipment-invoice reference is optional, and each invoice-to-receipt match records a quantity separately. A delivery GRN excludes expired product.
   - A correction GRN references its approved adjustment request.
 - **GIN references:**
   - A sale GIN references exactly one sales invoice.
@@ -711,16 +715,16 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant POS as POS simulator
-    participant M14 as M14 POS adapter
+    participant POS as Staff checkout
+    participant M14 as M14 Checkout and Synchronization
     participant M04 as M04 Documents and Sales
     participant Audit as Audit Port
     participant DB as SQLite
 
-    POS->>M14: sale event with external ID, lines and signature
-    M14->>M14: verify signature and schema
-    alt bad signature or malformed event
-        M14-->>POS: rejected and logged (D17)
+    POS->>M14: sale ID and lines with staff session
+    M14->>M14: verify session, pharmacy and schema
+    alt unauthorized or malformed sale
+        M14-->>POS: reject the request (D17)
     else valid
         M14->>M04: recordSale(storeId, eventId, lines)
         Note over M04,DB: BEGIN IMMEDIATE, one transaction
@@ -743,7 +747,7 @@ sequenceDiagram
     end
 ```
 
-> **Status:** the M04 part is implemented (Iteration 3). It includes `recordSale`, replay by event ID, first-expired-first-out allocation and the EXPIRED_LOT / INSUFFICIENT_STOCK split. M14's signed endpoint and offline queue come in Iteration 4. A rejected sale stores nothing, so a later retry with the same event ID re-checks stock.
+> **Status:** the M04 part is implemented (Iteration 3). It includes `recordSale`, replay by event ID, first-expired-first-out allocation and the EXPIRED_LOT / INSUFFICIENT_STOCK split. Checkout will use the staff session for posting and synchronization. A rejected sale stores nothing, so a later retry with the same event ID re-checks stock.
 
 ### UC-06 Physical count and stock correction (F6, F8, T05)
 
@@ -899,7 +903,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant POS as POS simulator
+    participant POS as Staff checkout
     participant Q as Durable local queue
     participant M14 as M14 Synchronization
     participant M04 as M04 Documents and Sales
@@ -909,7 +913,7 @@ sequenceDiagram
     Note over POS,Q: The queue survives a restart (T14 C2)
     Note over POS,M14: Connection restored
     loop each pending event, in creation order
-        Q->>M14: POST /sync/events with event ID and payload
+        Q->>M14: POST /stores/:id/sync/events with staff session and sale
         alt event ID already applied
             M14-->>Q: prior result, no second effect (T14 C4)
         else event cannot be applied
@@ -1047,8 +1051,8 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | POST | `/stores/:id/delivery-checks` | M03 | technician | §8 | ⬜ `Idempotency-Key` header |
 | POST | `/stores/:id/delivery-checks/:checkId/confirm` | M03 | manager | proposed (UC-01) | ⬜ Kept quantities + explanation for an incorrect delivery |
 | GET | `/stores/:id/inventory` | M04 | staff | §8 | ✅ Per-lot LotStock; `q`, `productId`, `includeEmpty`, cursor paging |
-| POST | `/stores/:id/sales-events` | M14 | POS service | §8 | ⬜ Signed; idempotent by external event ID |
-| POST | `/sync/events` | M14 | POS / store application | §8 | ⬜ Event ID, type, payload, expected version |
+| POST | `/stores/:id/sales-events` | M14 | pharmacy staff | §8 | ✅ Staff session; idempotent by sale ID |
+| POST | `/stores/:id/sync/events` | M14 | pharmacy staff | §8 | ✅ Staff session and stable sale ID |
 | POST | `/adjustments` | M05 | staff | §8 | ⬜ §8 says "lot, delta, reason"; M05 and T05 use a counted quantity. The stub follows M05: `lotId`, `countedQuantity`, `reasonCode`, `explanation` (see `TODO.md`) |
 | POST | `/adjustments/:id/approve` | M05 | manager | §8 | ⬜ `{ decision, expectedVersion }` |
 | POST | `/stores/:id/inventory-issues` | M06, M04 | staff | §8 | ⬜ Disposal or supplier return → GIN |
@@ -1059,7 +1063,7 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | POST | `/orders/:id/approve` | M07 | manager | §8 | ✅ DRAFT → APPROVED; a repeat is `409` |
 | POST | `/orders/:id/reject` | M07 | manager | proposed (UC-08 "Order rejected") | ✅ DRAFT → CANCELED with a reason; nothing is sent |
 | POST | `/orders/:id/send` | M07 | manager | proposed (T07) | ✅ Only from APPROVED (`409` otherwise); the order ID is the idempotency key; a supplier outage is `503` and the order stays APPROVED |
-| POST | `/orders/:id/purchase-invoices` | M07 | manager | §8 | ✅ Lines must match the order's products and quantities; price differences flagged; duplicate supplier number `409`; one invoice per order |
+| POST | `/orders/:id/purchase-invoices` | M07 | manager | §8 | ✅ Partial invoices accepted within outstanding billable quantities; unmatched billed quantities and price differences shown; duplicate supplier number `409` |
 | POST | `/orders/:id/cancel-remainder` | M07 | manager | proposed (UC-08) | ⬜ Supplier cancels an undelivered remainder (Iteration 4, with M03 receiving) |
 | GET | `/forecast/:storeProductId?days=30` | M09 | manager | §8 | ⬜ days ∈ {7, 30, 90} |
 | GET | `/stores/:id/recommendations` | M08 | manager | proposed | ⬜ |
@@ -1096,7 +1100,7 @@ flowchart LR
         audit["Audit Port<br/>M13 implementation"]
         db[("SQLite")]
     end
-    pos["POS simulator"] -- "HMAC-signed events" --> sr
+    pos["Staff checkout"] -- "Staff session and sale ID" --> sr
 
     c --> ps -- "projection: no quantities,<br/>Schedule II masked,<br/>location in memory only" --> svc
     s --> sr --> gate -- "allowed" --> svc
@@ -1132,15 +1136,15 @@ flowchart LR
 
 ## 10. Integration stages
 
-The Test Plan (§2.3) uses bottom-up incremental integration. In I1, drivers exercise M13 and M09 alone. In I2–I5 the team adds one unit-tested caller at a time, in this order. I6 tests the complete system (T17 performance and recovery, T18 acceptance).
+The Test Plan (§2.3) uses bottom-up incremental integration. I1 will exercise the M13 audit writer directly. Later stages will verify callers after their dependencies. The team will run I1–I4 with `npm run test:integration`. I6 will contain T17 performance and recovery and T18 acceptance.
 
 ```mermaid
 flowchart TB
-    I1["I1<br/>M13, M09"]
-    I2["I2<br/>M01, M02, M12"]
+    I1["I1<br/>M13 audit writer"]
+    I2["I2<br/>M01, M02"]
     I3["I3<br/>M04, M07"]
-    I4["I4<br/>M03, M05, M06, M08, M10, M14"]
-    I5["I5<br/>M11, M15, M16"]
+    I4["I4<br/>M03"]
+    I5["I5<br/>M05, M06, M09, M08, M10, M11, M12, M13 reports, M14, M15, M16"]
     I6["I6<br/>Full-system testing"]
 
     I1 --> I2 --> I3 --> I4 --> I5 --> I6

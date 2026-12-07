@@ -125,16 +125,16 @@ Stage = Test Plan integration stage. Status: ✅ done · 🔄 built, needs chang
 | M02 | Product Catalog | I2 | T02 | ✅ Catalog. Pharmacy-level price and reorder settings ⬜ | `server/src/modules/m02-catalog` |
 | M03 | Stock Receiving and Lot Registry | I4 | T03 | ⬜ | `server/src/modules/m03-receiving` |
 | M04 | Inventory Documents and Sales | I3 | T04 | ✅ Stock on hand; sales with first-expired-first-out allocation (sales invoice + GIN); correction GRN/GIN and disposal/return GIN for M05 and M06. POS transport arrives with M14 | `server/src/modules/m04-stock-ledger` |
-| M05 | Adjustments and Cycle Counts | I4 | T05 | ⬜ | `server/src/modules/m05-adjustments` |
-| M06 | Expiration Management | I4 | T06 | ⬜ Expiry-date rules done | `server/src/modules/m06-expiration` |
+| M05 | Adjustments and Cycle Counts | I5 | T05 | ✅ | `server/src/modules/m05-adjustments` |
+| M06 | Expiration Management | I5 | T06 | ✅ Expiration windows, daily alerts, FEFO advice and stock removal | `server/src/modules/m06-expiration` |
 | M07 | Suppliers and Purchase Orders | I3 | T07 | ✅ Suppliers and prices; orders drafted, approved or rejected, and sent; purchase invoices; receipt status from GRNs | `server/src/modules/m07-ordering` |
-| M08 | Reorder Rules, Suggestions and Inventory Warnings | I4 | T08 | ⬜ | `server/src/modules/m08-reorder` |
-| M09 | Sales History and Forecasting | I1 | T09 | ⬜ | `server/src/modules/m09-forecasting` |
-| M10 | Public Catalog and Availability | I4 | T10 | ⬜ | `server/src/modules/m10-public-catalog` |
+| M08 | Reorder Rules, Suggestions and Inventory Warnings | I5 | T08 | ⬜ | `server/src/modules/m08-reorder` |
+| M09 | Sales History and Forecasting | I5 | T09 | ⬜ | `server/src/modules/m09-forecasting` |
+| M10 | Public Catalog and Availability | I5 | T10 | ⬜ | `server/src/modules/m10-public-catalog` |
 | M11 | Pharmacy Proximity | I5 | T11 | ⬜ | `server/src/modules/m11-proximity` |
-| M12 | Dashboard and Alerts | I2 | T12 | ⬜ | `server/src/modules/m12-dashboard` |
+| M12 | Dashboard and Alerts | I5 | T12 | ⬜ | `server/src/modules/m12-dashboard` |
 | M13 | Reporting and Audit | I1 | T13 | ✅ Audit Port implementation and audit log; reports ⬜ | `server/src/modules/m13-audit-reporting` |
-| M14 | POS and Offline Synchronization Adapter | I4 | T14 | ⬜ | `server/src/modules/m14-pos-adapter` |
+| M14 | Checkout and Offline Synchronization | I5 | T14 | ✅ | `server/src/modules/m14-pos-adapter` |
 | M15 | Customer Accounts and Notices | I5 | T15 | ⬜ | `server/src/modules/m15-customers` |
 | M16 | AI Chat Interface (optional) | I5 | T16 | ⬜ | `server/src/modules/m16-ai-chat` |
 
@@ -233,11 +233,18 @@ The Vite dev server forwards `/api` requests to the backend.
 | `npm run dev` | Start server and client together in watch mode |
 | `npm run typecheck` | Type-check every workspace (also the "drivers compile" gate) |
 | `npm test` | Run all unit and integration tests |
+| `npm run test:integration` | Run I1–I4 in order and rerun earlier cases at each stage. Append `-- I2` to stop at I2 or `-- I5` to include the count, expiration and POS cases. |
 | `npm run test:coverage` | Tests with coverage; fails below 70% lines or statements (N9) |
 | `npm run build` | Typecheck + production build of the client |
 | `npm run db:migrate` / `npm run db:seed` | Apply schema migrations / load synthetic data |
 | `npm run drivers` | Run the module drivers |
 | `npm run worker` | Run the daily background jobs once (expiry alerts, forecasts, notices) |
+
+### Use checkout
+
+Sign in as a pharmacy technician or manager and open **Checkout**. Search by product name or NDC, tap a product to add it, and use the quantity keypad to adjust the selected line. Select **Complete sale** to request server approval.
+
+Open Checkout while connected so it can load and cache the pharmacy catalog. While disconnected, checkout will save completed carts in a browser queue for the signed-in cashier. On reconnection while Checkout is open, it will attempt to sync. Use **Sync pending sales** to retry or resume after signing back in on the same browser. Open **Sale sync conflicts** to see offline sales the server could not post.
 
 ### Signing in (staff)
 
@@ -356,8 +363,8 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 | **1** | ✅ PR #5 | M13 audit writer and audit log; M01 sign-in (authenticator code), sessions, lockout, roles, staff accounts; M02 catalog; staff sign-in, Products and Administration pages |
 | **2** | ✅ PR #13 | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permissions per Design Table 9.1.1; migration `002` (GRN/GIN, invoices, delivery checks, count requests, `lot_stock` view); stub routes renamed to Design §8 paths; tests named after Test Plan v1.0 (T01, T02) and Design examples (D16, D18). Offline-sync tables move to Iteration 4 with M14. |
 | **3** | ✅ this PR | **I3:** M04 stock on hand, sales with first-expired-first-out allocation (sales invoice + GIN), correction and removal documents (T04, D03, D04, D16); M07 suppliers, purchase orders (draft, approve or reject, send), purchase invoices matched to the order, receipt status from GRNs (T07, D09, D19); Stock on hand, Purchase orders and Suppliers pages |
-| **4** | proposed | **I4 inventory:** M03 delivery inspection (T03); M05 count corrections (T05); M06 expiry alerts and disposals (T06); M14 POS and offline sync with the POS simulator (T14) |
-| **5** | proposed | **I4 and I1–I2 remainder:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12) |
+| **4** | ✅ | **I4 receiving and I5 inventory:** M03 delivery inspection (T03); M05 count corrections (T05); M06 expiry alerts and disposals (T06); M14 POS and offline sync with checkout in the staff application (T14) |
+| **5** | proposed | **I5:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12) |
 | **6** | proposed | **I5 and I6:** M11 nearby pharmacies (T11); M15 notices (T15); M13 reports (T13); M16 if kept in scope (T16); T17 and the T18 acceptance run |
 
 This order builds the T18 acceptance path first. Each module is still integration-tested against its stage dependencies.
@@ -411,7 +418,7 @@ Decisions the documents settled, with the code that applies them. Open questions
 | Access control | API access gate builds an immutable RequestContext; modules write audit through the Audit Port | Design §3.2, §4.1 | ✅ |
 | Expiration | Unsellable from 00:00 pharmacy-local time on the expiration date | Design §4; T06 | ✅ `m06-expiration/service.ts`; enforced by M04 sales |
 | Sale allocation | First-expired-first-out across sellable lots; the whole sale is rejected if any line can't be filled | SRS F6, F11; Design M04 | ✅ |
-| Purchase invoice | Must list the order's products and quantities exactly; price differences are flagged, not rejected | Design M07; T07 C3 | ✅ (exact match is an Iteration 3 default, `TODO.md`) |
+| Purchase invoice | Partial invoices may bill ordered products up to the remaining quantity; price differences and unmatched billed units are shown | Design M07; T07 C3–C7 | ✅ |
 | Receipt status | Partially Received / Received derived from the GRNs linked to the order | SRS F14; Design §6 M03 | ✅ derived on read |
 | Low Stock | Positive and at or below the pharmacy's low-stock threshold; Out of Stock at 0 | Design §4 | ⬜ (M10) |
 | Self-approval | A manager can't approve their own correction | Design M05 | ⬜ (M05; the `ALLOW_SELF_APPROVAL = false` default is set) |

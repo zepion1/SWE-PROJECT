@@ -116,8 +116,6 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \subsection{2.3 Cross-cutting design decisions}\label{cross-cutting-decisions-requiring-team-approval}
 
 \begin{quote}
-· The implementation will use a TypeScript npm workspace: React and Vite for the client, Express for the server, shared TypeScript contracts, SQLite through better-sqlite3 for the prototype database, Zod for request validation and Vitest for automated tests.
-
 · The database will be the source of truth for inventory; the ML/chat layer will not write inventory or authorize purchase orders.
 
 · Every stock-changing command will use a server-side database transaction, and every external event will carry a stable idempotency key.
@@ -139,15 +137,16 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \node[component] (customer) at (-3.6,4.4) {Customer Web UI};
 \node[component] (staff) at (3.6,4.4) {Staff Web UI};
 \node[component] (api) at (0,2.9) {HTTP API\\request validation};
-\node[component] (queue) at (5.0,2.7) {Durable store queue\\pending offline events};
+\node[component] (queue) at (5.0,2.7) {Checkout on the staff device\\durable local queue};
 \node[component] (gate) at (0,1.7) {Access gate\\session, permission and pharmacy scope};
 \node[component] (services) at (0,.3) {M01--M16 application services\\business rules and transactions};
 \node[component] (db) at (-3.6,-.8) {Central relational database\\documents and audit};
 \node[component] (worker) at (3.6,-.8) {Background worker\\alerts, forecasts, notices};
-\node[component] (external) at (0,-2.6) {External adapters\\POS, supplier, mail, directions};
+\node[component] (external) at (0,-2.6) {External adapters\\supplier, mail, directions};
 \draw[link] (customer) -- node[above left]{HTTPS / JSON} (api);
 \draw[link] (staff) -- node[above right]{HTTPS / JSON} (api);
-\draw[link] (staff) -- node[right]{queue offline} (queue);
+
+\draw[link] (staff) -- (queue);
 \draw[link] (queue) -- node[above]{synchronize} (api);
 \draw[link] (api) -- (gate);
 \draw[link] (gate) -- (services);
@@ -161,7 +160,9 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 
 \subsection{3.1 Implementation technology}\label{implementation-technology}
 
-The implementation will use a browser client, a server API, shared request and response contracts, relational storage and automated tests. The staff client will persist offline transactions before displaying them as pending synchronization. Repository interfaces will isolate storage operations from application services. The selected project stack will implement these boundaries without making the module contracts depend on a programming language or framework.
+The implementation will use a browser client, a server API, shared request and response contracts, relational storage and automated tests. Checkout in the staff application will save offline sales to durable local storage before showing them as pending synchronization. Repository interfaces will isolate storage operations from application services. The module contracts will remain independent of the programming language and framework.
+
+The implementation will use a TypeScript npm workspace: React and Vite for the client, Express for the server, shared TypeScript contracts, SQLite through better-sqlite3 for the prototype database, Zod for request validation and Vitest for automated tests.
 
 \subsection{3.2 Separation and dependencies}\label{separation-and-dependencies}
 
@@ -252,7 +253,7 @@ Public routes will use no staff context. Background jobs and authenticated exter
 
 · Available-to-sell = sum of active, unexpired, non-quarantined lot quantities in a store; do not promise availability from stale inventory.
 
-· A GRN is generated after delivery inspection and is immutable. A later delivery generates another GRN linked to the same purchase order and purchase invoice.
+· A GRN is generated after delivery inspection and is immutable. A later delivery generates another GRN linked to the purchase order. Receipt matches associate accepted quantities with the applicable invoices.
 
 · Only authorized pharmacist/manager approval transitions a pending adjustment or purchase order to approved.
 
@@ -335,13 +336,14 @@ Lot & id PK, store\_product\_id FK, supplier\_id FK, lot\_number, expires\_on, s
 LotStock (SQL view) & store\_id, product\_id, lot\_id, on\_hand & Sum GRNLine quantities minus sum GINLine quantities; invoices and audit records will not affect stock \\ \hline
 PurchaseInvoice & id PK, number, supplier\_id FK, purchase\_order\_id FK, invoice\_date, currency, subtotal, tax, total & Supplier charge document; will not affect stock \\ \hline
 PurchaseInvoiceLine & id PK, purchase\_invoice\_id FK, product\_id FK, quantity, unit\_price, tax, line\_total & Purchase-invoice line values \\ \hline
+PurchaseInvoiceReceiptMatch & purchase\_invoice\_line\_id FK, grn\_line\_id FK, quantity & Matches accepted units to supplier charges independently of the immutable receipt. \\ \hline
 SalesInvoice & id PK, number, customer\_id FK?, store\_id FK, sales\_event\_id FK unique, invoice\_date, currency, subtotal, tax, total & Customer charge document; will not affect stock \\ \hline
 SalesInvoiceLine & id PK, sales\_invoice\_id FK, product\_id FK, quantity, unit\_price, tax, line\_total & Sales-invoice line values \\ \hline
 GRN & id PK, number, store\_id FK, purchase\_order\_id FK?, purchase\_invoice\_id FK?, adjustment\_request\_id FK?, source, created\_by, created\_at & Immutable receipt header; source will be DELIVERY or CORRECTION \\ \hline
 GRNLine & id PK, grn\_id FK, product\_id FK, lot\_id FK, expiration\_date, quantity & Immutable positive stock receipt quantity \\ \hline
 GIN & id PK, number, store\_id FK, sales\_invoice\_id FK?, adjustment\_request\_id FK?, source, reason, created\_by, created\_at & Immutable issue header; source will be SALE, DISPOSAL, SUPPLIER\_RETURN or CORRECTION \\ \hline
 GINLine & id PK, gin\_id FK, product\_id FK, lot\_id FK, quantity & Immutable positive stock issue quantity \\ \hline
-DeliveryCheck & id PK, purchase order FK, purchase invoice FK, store FK, result, checked by, checked at, confirmed by, confirmed at, explanation & Will preserve the physical inspection and its correct or incorrect result before GRN generation. \\ \hline
+DeliveryCheck & id PK, purchase order FK, purchase invoice FK, store FK, result, checked by, checked at, confirmed by, confirmed at, explanation & Will preserve the physical inspection and its correct or incorrect result before GRN generation. The invoice reference is optional. \\ \hline
 DeliveryCheckLine & id PK, delivery check FK, product, lot, expiration date, physical quantity, discrepancy type, kept quantity & Discrepancy type will be extra product, missing product, expired product or quantity difference. \\ \hline
 AdjustmentRequest & id PK, lot\_id FK, calculated\_quantity, counted\_quantity, reason\_code, explanation, status, requested\_by, reviewed\_by?, resulting\_grn\_id?, resulting\_gin\_id? & Approval workflow that will produce one correction GRN or GIN \\ \hline
 PurchaseOrder & id PK, store\_id FK, supplier\_id FK, status, created\_by, approved\_by?, created\_at & Ordering \\ \hline
@@ -353,8 +355,8 @@ Recommendation & id PK, store\_product\_id FK, suggested\_qty, reason, status, r
 AuditEvent & id PK, actor\_id?, store\_id?, action, entity\_type, entity\_id, before\_json?, after\_json?, at & Audit trail \\ \hline
 Alert & id PK, store\_id, alert\_type, resource\_id, severity, created\_at, viewed\_at? & Expiration / low-stock \\ \hline
 Subscription & id PK, customer\_id, store\_product\_id, status & Optional customer notification \\ \hline
-OfflineTransaction & id PK, store\_id FK, event\_id unique, event\_type, payload, expected\_version, created\_at, synchronization\_status & Durable local event awaiting central acknowledgement \\ \hline
-SynchronizationConflict & id PK, offline\_transaction\_id FK, server\_version, conflict\_code, detected\_at, resolved\_at? & Explicit version conflict requiring staff action \\ \hline
+OfflineTransaction & event\_id PK, store\_id, cashier\_id, payload & Durable event in the checkout device’s local queue \\ \hline
+SynchronizationConflict & (store\_id, event\_id) PK, payload\_hash, code, message, details, detected\_at & Offline sale blocked by current stock or product availability \\ \hline
 \end{longtable}
 }
 
@@ -362,11 +364,11 @@ SynchronizationConflict & id PK, offline\_transaction\_id FK, server\_version, c
 
 M04 will calculate stock through the LotStock SQL view. For each pharmacy, product and lot, the view will sum GRNLine quantities and subtract GINLine quantities. No service will store or directly update an on-hand balance. Lot will store identity and expiration metadata only. A stock-changing transaction will create the applicable immutable GRN or GIN, its lines and the audit event atomically.
 
-M03 will compare the technician's physical delivery entries with the purchase order and linked purchase invoice. A correct delivery will immediately generate an immutable GRN. An extra product, missing product, expired product or confirmed quantity difference will record an incorrect delivery. The technician may edit and recount a different quantity repeatedly before confirming it. For an incorrect delivery, a Pharmacist / Manager will confirm the physical quantities of ordered, unexpired products that the pharmacy will keep and will enter an explanation; M03 will exclude returned extra and expired products and will generate one GRN containing the kept quantities. Stock will change only when that GRN is created. Received purchase-order quantity will equal the sum of its linked GRN quantities, so 8 units received today and 2 tomorrow will create separate GRNs for 8 and 2 without editing either document.
+M03 will compare the technician's physical delivery entries with outstanding order quantities and, when selected, remaining quantities on the shipment invoice. A correct delivery will immediately generate an immutable GRN. An extra product, missing product, expired product or confirmed quantity difference will record an incorrect delivery. The technician may edit and recount a different quantity repeatedly before confirming it. For an incorrect delivery, a Pharmacist / Manager will confirm the physical quantities of ordered, unexpired products that the pharmacy will keep and will enter an explanation; M03 will exclude returned extra and expired products and will generate one GRN containing the kept quantities. Stock will change only when that GRN is created. Received purchase-order quantity will equal the sum of its linked GRN quantities, so 8 units received today and 2 tomorrow will create separate GRNs for 8 and 2 without editing either document.
 
 An approved physical-count correction will preserve the entered count, calculated quantity, reason and manager decision. If the counted quantity is greater, M05 will create one correction GRN for the difference. If it is lower, M05 will create one correction GIN for the difference. If it is equal, M05 will record the completed count without creating an inventory note. This rule will preserve the SRS stock formula for every correction.
 
-Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N GRNLine and GINLine; Store 1:N PurchaseOrder; PurchaseOrder 1:N PurchaseOrderLine; PurchaseOrder 1:N PurchaseInvoice and GRN; PurchaseInvoice 1:N PurchaseInvoiceLine and 1:N GRN; GRN 1:N GRNLine; GIN 1:N GINLine; DeliveryCheck 1:N DeliveryCheckLine; SalesEvent 1:N SalesEventLine and 1:1 SalesInvoice; SalesInvoice 1:N SalesInvoiceLine and 1:1 GIN for an accepted sale; Customer 1:N Subscription; Store 1:N OfflineTransaction. User N:M Store through RoleAssignment. AuditEvent will refer to its target by type and ID.
+Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N GRNLine and GINLine; Store 1:N PurchaseOrder; PurchaseOrder 1:N PurchaseOrderLine; PurchaseOrder 1:N PurchaseInvoice and GRN; PurchaseInvoice 1:N PurchaseInvoiceLine and 1:N GRN; GRN 1:N GRNLine; GIN 1:N GINLine; DeliveryCheck 1:N DeliveryCheckLine; SalesEvent 1:N SalesEventLine and 1:1 SalesInvoice; SalesInvoice 1:N SalesInvoiceLine and 1:1 GIN for an accepted sale; Customer 1:N Subscription; Store 1:N SynchronizationConflict. The checkout queue will retain its own event identifiers and pharmacy identifiers. User N:M Store through RoleAssignment. AuditEvent will refer to its target by type and ID.
 
 \subsection{5.2 Domain class relationships}\label{domain-class-relationships}
 
@@ -418,7 +420,7 @@ Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N 
 
 · For each lot, (store\_product\_id, lot\_number, supplier\_id) is unique unless a merge policy is explicitly adopted.
 
-· A delivery GRN will reference its DeliveryCheck, PurchaseOrder and PurchaseInvoice. A correction GRN will instead reference its approved AdjustmentRequest and reason.
+· A delivery GRN will reference its DeliveryCheck and PurchaseOrder. It will also reference the shipment invoice when one was selected. A later match will be recorded separately from the immutable GRN. A correction GRN will instead reference its approved AdjustmentRequest and reason.
 
 · A sale GIN will reference exactly one SalesInvoice. A correction, disposal or supplier-return GIN will record its non-sale source and reason.
 
@@ -521,7 +523,7 @@ Abstract & Compare a physical delivery with its purchase order and invoice, then
 Subparts & DeliveryCheckValidator, PurchaseLineMatcher, GRNGenerator \\ \hline
 Imports & M02 Product Catalog, M07 Suppliers and Purchase Orders, GRNRepository, LotRepository, Audit Port \\ \hline
 Exports/signatures & inspectDelivery(purchaseOrderId,purchaseInvoiceId,\newline entries,technicianId,idempotencyKey)-\textgreater DeliveryCheckResult \\ \hline
-Inputs & Purchase order; linked purchase invoice; entered NDC, lot number, expiration date and nonnegative whole-number physical count \\ \hline
+Inputs & Purchase order; optional shipment invoice; entered NDC, lot number, expiration date and nonnegative whole-number physical count \\ \hline
 Outputs & Correct or incorrect delivery result; named discrepancies; generated GRN after required confirmation \\ \hline
 Preconditions & Purchase order belongs to the technician's pharmacy and has Approved, Sent or Partially Received status. \\ \hline
 Postconditions and invariants & Every generated GRN will be immutable and will contain the physical quantities the pharmacy keeps. Repeating the same request will create no duplicate check or GRN. \\ \hline
@@ -553,7 +555,7 @@ Subparts & FEFOLotSelector, GINService, SalesInvoiceService, LotStockQuery, Idem
 Imports & M02 Product Catalog, GRNRepository, GINRepository, SalesInvoiceRepository, SalesEventRepository, LotRepository, Audit Port \\ \hline
 Exports/signatures & recordSale(storeId,eventId,lines)-\textgreater SaleResult; createCorrectionNote(requestId,lotId,signedDifference,reason)-\textgreater GRN or GIN; createGIN(source,lines,reason)-\textgreater GIN; getLotStock(storeId,filters)-\textgreater LotStockView \\ \hline
 Inputs & uniquely identified sale lines or an authorized issue request \\ \hline
-Outputs & GIN and sales invoice references, calculated stock view, or explicit rejection \\ \hline
+Outputs & GIN and sales invoice references, pharmacy-scoped sales and movement document views, calculated stock view, or explicit rejection \\ \hline
 Preconditions & Every quantity will be positive; every sale product will be active; selected lots will be unexpired and have sufficient calculated stock. \\ \hline
 Postconditions and invariants & A successful sale will create one SalesInvoice and one GIN atomically; LotStock will remain the sum of GRNLine quantities minus GINLine quantities. \\ \hline
 Error handling & Insufficient eligible stock, concurrent document conflict, malformed sale line, or repeated event identifier \\ \hline
@@ -648,10 +650,10 @@ Exports/signatures & draftOrder(lines)-\textgreater PurchaseOrder; approveOrder(
 Inputs & supplier, order lines, quantities and prices; purchase-invoice number, date, currency, totals and lines \\ \hline
 Outputs & purchase-order status, supplier dispatch result, or linked PurchaseInvoice \\ \hline
 Preconditions & Supplier active; positive lines; manager authorization for approval. \\ \hline
-Postconditions and invariants & Only an approved order will be sent; every PurchaseInvoice will reference its PurchaseOrder and supplier; invoice records will not change stock. \\ \hline
-Error handling & Duplicate approval, duplicate supplier invoice number, invoice/order product mismatch, incomplete supplier contact or adapter failure \\ \hline
+Postconditions and invariants & Only an approved order will be sent. Each invoice references its purchase order and supplier. Multiple invoices may bill an order within its per-product quantity limits. Invoice entry leaves stock unchanged. \\ \hline
+Error handling & Duplicate approval, duplicate supplier invoice number, unordered invoice product, cumulative billing above the ordered quantity less cancellations, incomplete supplier contact or adapter failure \\ \hline
 Side effects & Purchase-order, purchase-invoice and audit records; external dispatch only after approval \\ \hline
-Representative test cases & Technician attempts approval; repeated supplier invoice; invoice line absent from order; failed send retry; partial shipment. \\ \hline
+Representative test cases & Technician attempts approval; repeated supplier invoice; invoice line absent from order; failed send retry; invoice before or after a partial shipment; cumulative overbilling. \\ \hline
 \end{longtable}
 }
 
@@ -841,7 +843,7 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 \end{longtable}
 }
 
-\subsection{M14 POS and Offline Synchronization Adapter (F6, F10, Reliability)}\label{m14-pos-integration-adapter-f6-f10}
+\subsection{M14 Checkout and Offline Synchronization (F6, F10, Reliability)}\label{m14-pos-integration-adapter-f6-f10}
 \designtabletitle{Table 6.14.1. M14 POS and Offline Synchronization Design}
 
 {\def\LTcaptype{none} % do not increment counter
@@ -861,14 +863,14 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 Abstract & Validate POS sales and synchronize durably queued store transactions after reconnection. \\ \hline
 Subparts & EventValidator, POSMapper, OfflineQueue, SynchronizationService, ConflictRecorder \\ \hline
 Imports & M04 Inventory Documents and Sales, central event repository, Audit Port \\ \hline
-Exports/signatures & ingestSale(externalId,lines)-\textgreater Acknowledgment; queueOffline(event)-\textgreater PendingEvent; synchronize(eventId,payload,expectedVersion)-\textgreater SyncResult \\ \hline
-Inputs & Authenticated sale event or queued store transaction with stable event ID and expected version \\ \hline
+Exports/signatures & postSale(context,sale)-\textgreater Acknowledgment; queueOffline(event)-\textgreater PendingEvent; synchronize(storeId,eventId,payload)-\textgreater SyncResult \\ \hline
+Inputs & Checkout sale or synchronization request with a staff session and stable sale ID \\ \hline
 Outputs & accepted, already processed, synchronized, conflicted or failed result \\ \hline
 Preconditions & The source will be authenticated; schema and event ID will be present; a queued event will remain durable until acknowledged. \\ \hline
-Postconditions and invariants & Each event identifier will affect central state at most once; acknowledgement will precede removal from the local queue. \\ \hline
-Error handling & The adapter will reject a bad signature or malformed event, retry a dependency outage with the same ID, return the prior result for a duplicate, and record an explicit version conflict. \\ \hline
+Postconditions and invariants & Checkout will cache the pharmacy catalog after an online visit. Each sale identifier will affect central state at most once; acknowledgement will precede removal from the local queue. \\ \hline
+Error handling & The application will reject a missing session, a pharmacy mismatch, or a malformed sale, retry a dependency outage with the same ID, return the prior result for a duplicate, and record a conflict when current sellable stock cannot fulfill the offline sale or a product is unavailable at that pharmacy. \\ \hline
 Side effects & OfflineTransaction, optional SynchronizationConflict, downstream inventory documents and audit events \\ \hline
-Representative test cases & Duplicate event; outage before send; timeout after commit; reconnect and synchronize; version conflict; multi-line sale. \\ \hline
+Representative test cases & Duplicate event; outage before send; timeout after commit; reconnect and synchronize; insufficient sellable stock; multi-line sale. \\ \hline
 \end{longtable}
 }
 
@@ -960,7 +962,7 @@ M10 & PublicProjection will join active products with safe availability categori
 M11 & LocationResolver will create a temporary origin from consented coordinates or ZIP code; DistanceSorter will rank only participating pharmacies with safe availability and then discard the origin. & In-memory origin and ranked result list; no persisted location \\ \hline
 M12 & DashboardQuery will combine low-stock, expiration, order and warning projections for the authenticated pharmacy without permitting writes. & Pharmacy-scoped dashboard projection and alert summary \\ \hline
 M13 & AuditWriter will append an event in the same database transaction as each accepted command; ReportQueries will read document-derived aggregates and ExportSerializer will escape spreadsheet formulas. & Append-only audit event and report projection \\ \hline
-M14 & OfflineQueue will retain each event until acknowledgement; SynchronizationService will apply a new ID once, return a prior result for a duplicate and persist a conflict when versions differ. & Durable OfflineTransaction and SynchronizationConflict records \\ \hline
+M14 & OfflineQueue will retain each event until acknowledgement; SynchronizationService will apply a new ID once, return a prior result for a duplicate and persist a conflict when the offline sale cannot be posted because sellable stock or the product is unavailable. & Durable OfflineTransaction and SynchronizationConflict records \\ \hline
 M15 & CustomerAuth will verify email ownership; SubscriptionService will enforce one active customer-product-pharmacy subscription; NotificationWorker will record one delivery per availability transition. & Customer credential, subscription uniqueness key and delivery log \\ \hline
 M16 & IntentRouter will accept inventory questions only; ReadOnlyToolGateway will retrieve pharmacy-scoped facts; Guardrail will reject medical advice and every mutation request. & Read-only tool allow-list and cited-fact collection \\ \hline
 \end{longtable}
@@ -971,7 +973,7 @@ M16 & IntentRouter will accept inventory questions only; ReadOnlyToolGateway wil
 
 \textbf{UC-01 Receive stock}
 
-M03 will list receivable purchase orders for the signed-in technician's pharmacy and will reject access to another pharmacy's order. It will compare the technician's NDC, lot number, expiration date and physical count entries with the purchase order and linked purchase invoice. An exact delivery will generate an immutable GRN immediately. An extra product, missing product, expired product or confirmed quantity difference will record an incorrect result. After a Pharmacist / Manager confirms the quantities the pharmacy will keep and enters an explanation, M03 will generate an immutable GRN for those quantities. M04 will include the new GRN in the stock view. M07 will derive Partially Received or Received from all GRNs linked to the purchase order. Idempotency keys will prevent duplicate checks and GRNs.
+M03 will list receivable purchase orders for the signed-in technician's pharmacy and will reject access to another pharmacy's order. It will compare the technician's NDC, lot number, expiration date and physical count entries with the outstanding order and the selected invoice, when available. An exact delivery will generate an immutable GRN immediately. An extra product, missing product, expired product or confirmed quantity difference will record an incorrect result. After a Pharmacist / Manager confirms the quantities the pharmacy will keep and enters an explanation, M03 will generate an immutable GRN for those quantities. M04 will include the new GRN in the stock view. M07 will derive Partially Received or Received from all GRNs linked to the purchase order. Idempotency keys will prevent duplicate checks and GRNs.
 
 \textbf{UC-02 Staff sign in}
 
@@ -999,7 +1001,9 @@ M06 will classify lots by the pharmacy's local date and will create expiration a
 
 \textbf{UC-08 Reorder stock and track the purchase order}
 
-M08 will detect the reorder point and will provide a quantity to M07. M07 will create the draft, record the manager decision, send an approved order through the supplier adapter and derive Partially Received or Received from GRNs generated by UC-01. A manager-recorded supplier cancellation will close an undelivered remainder without generating a GRN or changing stock.
+M08 will detect the reorder point and will provide a quantity to M07. M07 will create the draft, record the manager decision, send an approved order through the supplier adapter and derive Partially Received or Received from GRNs generated by UC-01. A manager-recorded supplier cancellation will close an undelivered remainder without generating a GRN or changing stock. M07 will compare each invoice unit price with the order price and track invoiced and matched quantities separately.
+
+Receipt matching will use a separate allocation for each invoice line and GRN line, with a positive matched quantity. A GRN linked to an invoice will be matched to that invoice. Receipts entered without an invoice will be matched by product and order, oldest available quantities first. The transaction that records either document will update the matches. Unmatched billed quantities will remain visible as awaiting receipt.
 
 \textbf{UC-09 Assess forecasts, warnings and reorder recommendations}
 
@@ -1023,7 +1027,7 @@ M12 will aggregate low-stock items, expiration alerts, pending orders and AI war
 
 \textbf{UC-14 Synchronize transactions after an outage}
 
-The store queue will assign each local transaction a stable event identifier. On reconnection, the server will apply each identifier once, return an existing result for a duplicate and return the current version for a conflict requiring staff action.
+Checkout will assign each local sale a stable event identifier. On reconnection, the server will post each sale once, return the original result on retry, or record a conflict for staff when current sellable stock or product availability prevents the sale. A conflict will create no sales invoice or GIN and will leave stock unchanged.
 
 \textbf{UC-15 Ask the inventory assistant}
 
@@ -1094,11 +1098,11 @@ HTTP endpoints below are proposed external contracts. Internal module signatures
 POST & /auth/login & username and password & email challenge ID & M01 \\ \hline
 POST & /auth/verify & challenge ID and emailed code & staff session & M01 \\ \hline
 GET & /products & query, pagination & catalog view & M02 \\ \hline
-POST & /stores/\{id\}/delivery-checks & purchase order, purchase invoice, physical entries, idempotency key & delivery result and GRN & M03 \\ \hline
+POST & /stores/\{id\}/delivery-checks & purchase order, optional shipment invoice, physical entries, idempotency key & delivery result and GRN & M03 \\ \hline
 GET & /stores/\{id\}/inventory & filters & per-lot authorized stock view & M04 \\ \hline
-POST & /stores/\{id\}/sales-events & POS event ID, lines & sale acknowledgment & M14 \\ \hline
-POST & /sync/events & stable event ID, event type, payload, expected version & applied result, prior result, or explicit conflict & M14 \\ \hline
-POST & /adjustments & lot, delta, reason & pending request & M05 \\ \hline
+POST & /stores/\{id\}/sales-events & staff session, sale ID, timestamp, lines & sale acknowledgement or rejection & M14 \\ \hline
+POST & /stores/\{id\}/sync/events & staff session, sale ID, timestamp and lines & applied result, prior result, or stock or product conflict & M14 \\ \hline
+POST & /adjustments & lot, counted quantity, reason code, explanation & count acknowledgement or pending correction & M05 \\ \hline
 POST & /adjustments/\{id\}/approve & version, decision & final adjustment status & M05 \\ \hline
 POST & /stores/\{id\}/inventory-issues & source, lot lines, reason & GIN reference or quantity rejection & M06/M04 \\ \hline
 GET & /stores/\{id\}/expiring?days=30 & expiry threshold & expiry list & M06 \\ \hline
@@ -1233,7 +1237,7 @@ D13 & M10 & Public search standard product & No exact quantity field \\ \hline
 D14 & M11 & Decline GPS, enter ZIP & Location results without saving GPS \\ \hline
 D15 & M12 & Run daily alerts twice & No duplicated alert \\ \hline
 D16 & M13 & Mutation and audit DB failure & Full rollback \\ \hline
-D17 & M14 & Bad POS signature & Request rejected and logged \\ \hline
+D17 & M14 & Missing checkout session or different pharmacy & Request rejected without a stock movement \\ \hline
 D18 & API access gate & Unauthorized pharmacy access & FORBIDDEN before a business module is called \\ \hline
 D19 & M07 & Partial delivery & Order remains partially received \\ \hline
 D20 & M15 & Customer unsubscribes & No further notifications \\ \hline
@@ -1263,11 +1267,11 @@ D20 & M15 & Customer unsubscribes & No further notifications \\ \hline
 \endhead
 
 \endlastfoot
-I1 & M13, M09 & Unit-test drivers and test data \\ \hline
-I2 & M01, M02, M12 & Tested M13 audit writer \\ \hline
-I3 & M04, M07 & Tested catalog and audit writer \\ \hline
-I4 & M03, M05, M06, M08, M10, M14 & Tested inventory, order, forecast, catalog and audit operations \\ \hline
-I5 & M11, M15, M16 & Tested availability, reorder and forecast operations \\ \hline
+I1 & M13 audit writer & Unit-test driver and test data \\ \hline
+I2 & M01, M02 & M13 audit writer \\ \hline
+I3 & M04, M07 & Catalog and audit writer \\ \hline
+I4 & M03 & Catalog, purchase orders, inventory receipt records and audit writer \\ \hline
+I5 & M05, M06, M09, M08, M10, M11, M12, M13 reports, M14, M15, M16 & Dependencies in the order specified by the Test Plan \\ \hline
 I6 & Full-system testing & All 16 modules integrated \\ \hline
 \end{longtable}
 }
@@ -1293,7 +1297,7 @@ M10 & Public Catalog and Availability & \\ \hline
 M11 & Pharmacy Proximity & \\ \hline
 M12 & Dashboard and Alerts & \\ \hline
 M13 & Reporting and Audit & \\ \hline
-M14 & POS and Offline Synchronization Adapter & \\ \hline
+M14 & Checkout and Offline Synchronization & \\ \hline
 M15 & Customer Accounts and Notices & \\ \hline
 M16 & AI Chat Interface & \\ \hline
 \end{longtable}
@@ -1333,7 +1337,7 @@ F10 & M04/M06 & FEFOLotSelector will exclude expired lots; daily alerts will ide
 F11 & M06/M04/M13 & FEFO advice, disposal or supplier-return GIN, and loss report \\ \hline
 F12 & M07/M08 & Supplier, StoreProduct reorder point and supplier price data \\ \hline
 F13 & M07/M08 & ThresholdEngine and manager-approved draft PurchaseOrder \\ \hline
-F14 & M07/M03 & Purchase-order state machine and received quantity derived from linked GRNs \\ \hline
+F14 & M07/M03 & Purchase-order state machine, GRN receipt quantities, and per-product invoice matching \\ \hline
 F15 & M08/M12 & Expiration-risk and unusual-activity warning with stored rationale \\ \hline
 F16 & M09 & HistoryAggregator and 7-, 30- or 90-day Forecast \\ \hline
 F17 & M08/M09 & Recommendation with quantity, rationale and accept/change/reject decision \\ \hline
@@ -1447,7 +1451,7 @@ persist SalesInvoice and SalesInvoiceLines with subtotal, tax, total and currenc
 
 persist one SALE GIN linked to the SalesInvoice
 
-append\_audit(actor=POS\_SERVICE, action=SALE, refs=SalesInvoice and GIN)
+append\_audit(actor=SIGNED\_IN\_STAFF, action=SALE, refs=SalesInvoice and GIN)
 
 commit; return SaleResult(SalesInvoice, GIN)
 \end{quote}
@@ -1461,7 +1465,7 @@ for lot in lots\_with\_on\_hand(store):
 
 days\_left = local\_date(lot.expiresOn) - today
 
-if days\_left \textless{} 0: label = EXPIRED
+if days\_left \textless= 0: label = EXPIRED
 
 else if days\_left \textless= 30: label = WITHIN\_30
 
@@ -1515,6 +1519,8 @@ require request is PENDING and version = expectedVersion
 
 if decision = REJECT: save REJECTED decision and audit; commit; return
 
+require current LotStock = calculatedQuantityAtRequest
+
 difference = countedQuantity - calculatedQuantityAtRequest
 
 if difference \textgreater{} 0: create CORRECTION GRN and GRNLine(quantity=difference)
@@ -1537,13 +1543,13 @@ if central result exists for eventId: return prior result
 
 begin transaction and lock referenced aggregate
 
-if currentVersion != expectedVersion: save SynchronizationConflict; commit; return VERSION\_CONFLICT
+apply the sale through M04 using current sellable stock
 
-apply payload through the owning application service
+if M04 rejects the sale for stock or product availability: record SynchronizationConflict and audit; commit; return CONFLICT
 
 save eventId with result; commit; return acknowledgement
 
-store application will remove the local event only after acknowledgement
+Checkout will remove the sale from pending work only after acknowledgement
 \end{quote}
 
 Document sources: Montclair State University, CSIT 515 Software Engineering \& Reliability, Fall 2026, ``Project Due Dates'' (especially pp. 4--5); Seal-SIMD, ``AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System,'' SRS v0.3, November 10, 2026.

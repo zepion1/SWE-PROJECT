@@ -1,3 +1,4 @@
+import { matchPurchaseReceipts } from "../src/db/purchase-invoice-matching";
 /**
  * Inventory fixtures for the Test Plan stage I3 tests (T04, T07) on pharmacies PH-A
  * and PH-B (seedTestPlanFixtures). Stock is received the way the design requires:
@@ -95,6 +96,7 @@ export function receiveDelivery(
         lot.quantity,
       );
     });
+    matchPurchaseReceipts(db, input.orderId);
   })();
   return grnId;
 }

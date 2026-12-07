@@ -70,7 +70,7 @@ export function LoginPage() {
       <main id="main" className="rh-main" style={{ maxWidth: 420 }}>
         <h1>Staff sign-in</h1>
         {challenge === null ? (
-          <form onSubmit={submitCredentials} className="rh-card" aria-describedby={message ? "login-error" : undefined}>
+          <form key="credentials" onSubmit={submitCredentials} className="rh-card" aria-describedby={message ? "login-error" : undefined}>
             <div className="rh-field">
               <label htmlFor="username">Username</label>
               <input id="username" name="username" autoComplete="username" autoCapitalize="none" required />
@@ -85,7 +85,7 @@ export function LoginPage() {
             {error}
           </form>
         ) : (
-          <form onSubmit={submitCode} className="rh-card" aria-describedby={message ? "login-error" : undefined}>
+          <form key="verification" onSubmit={submitCode} className="rh-card" aria-describedby={message ? "login-error" : undefined}>
             <p role="status">
               We emailed a 6-digit sign-in code to <strong>{challenge.sentTo}</strong>. It expires in 10 minutes.
             </p>

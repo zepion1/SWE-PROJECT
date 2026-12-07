@@ -15,7 +15,7 @@ describe("worker and module drivers", () => {
   });
 
   it("drivers run against the mocked context and return a structured result", async () => {
-    expect(await m03.run()).toMatchObject({ status: "ERROR", errorCode: "NOT_IMPLEMENTED" }); // Iteration 4
+    expect(await m03.run()).toMatchObject({ status: "OK", errorCode: null });
     for (const driver of [m04, m06, m07]) {
       expect(await driver.run(), driver.module).toMatchObject({ status: "OK", errorCode: null });
     }

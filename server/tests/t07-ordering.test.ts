@@ -79,20 +79,47 @@ describe("T07 M07 Suppliers and Purchase Orders", () => {
     expect(actions.map((a) => a.action)).toEqual(["ORDER_DRAFTED", "ORDER_APPROVED", "ORDER_SENT"]);
   });
 
-  it("T07 C3: an invoice for 9 units is rejected as inconsistent with the 10-unit order", async () => {
+  it("T07 C3 and C6: accepts a partial invoice and rejects cumulative overbilling", async () => {
     await approveAndSend();
-    const res = await api("post", `/orders/${po100}/purchase-invoices`).send({ ...PI_100, lines: [{ ...PI_100.lines[0], quantity: 9 }] });
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatchObject({
-      code: "VALIDATION_ERROR",
-      details: { quantityMismatches: [{ productId: EXAMPLE_MED, orderedQuantity: 10, invoicedQuantity: 9 }] },
+    const link = (number: string, quantity: number) => api("post", `/orders/${po100}/purchase-invoices`)
+      .send({ ...PI_100, number, lines: [{ ...PI_100.lines[0], quantity }] });
+    const first = await link("PI-100", 8);
+    expect(first.status).toBe(201);
+    expect(await order()).toMatchObject({
+      status: "SENT", lines: [{ quantity: 10, receivedQuantity: 0, invoicedQuantity: 8 }],
+      invoices: [{ number: "PI-100", totalCents: 3200, lines: [{ quantity: 8, matchedQuantity: 0 }] }],
     });
-    expect(count(t.db, "purchase_invoices")).toBe(0);
+    const overbilled = await link("PI-101", 3);
+    expect(overbilled.status).toBe(400);
+    expect(overbilled.body.error.details).toMatchObject({ productId: EXAMPLE_MED, availableQuantity: 2, invoicedQuantity: 3 });
+    expect(count(t.db, "purchase_invoices")).toBe(1);
+    expect((await link("PI-101", 2)).status).toBe(201);
+    expect(count(t.db, "purchase_invoices")).toBe(2);
+    expect(count(t.db, "grns")).toBe(0);
+  });
 
-    const ok = await api("post", `/orders/${po100}/purchase-invoices`).send(PI_100);
-    expect(ok.status).toBe(201);
-    expect(ok.body.data).toMatchObject({ number: "PI-100", supplierId: SUP_01, currency: "USD", subtotalCents: 4000, taxCents: 0, totalCents: 4000, priceDifferences: [] });
-    expect((await order()).invoices).toEqual([{ id: ok.body.data.id, number: "PI-100", invoiceDate: "2026-11-27", totalCents: 4000 }]);
+  it("preserves estimated order tax and returns the linked invoice's own line charges", async () => {
+    const draft = await api("post", "/orders").send({
+      supplierId: SUP_01,
+      lines: [{ productId: EXAMPLE_MED, quantity: 10, unitPriceCents: 400, estimatedTaxCents: 250 }],
+    });
+    expect(draft.status).toBe(201);
+    const id = draft.body.data.id as string;
+    expect(draft.body.data).toMatchObject({
+      subtotalCents: 4000, estimatedTaxCents: 250, totalCents: 4250,
+      lines: [{ productId: EXAMPLE_MED, unitPriceCents: 400, estimatedTaxCents: 250 }],
+    });
+    expect((await api("post", `/orders/${id}/approve`)).status).toBe(200);
+    const linked = await api("post", `/orders/${id}/purchase-invoices`).send({
+      ...PI_100, lines: [{ productId: EXAMPLE_MED, quantity: 10, unitPriceCents: 420, taxCents: 300 }],
+    });
+    expect(linked.status).toBe(201);
+    expect((await api("get", `/orders/${id}`)).body.data).toMatchObject({
+      subtotalCents: 4000, estimatedTaxCents: 250, totalCents: 4250,
+      invoices: [{ subtotalCents: 4200, taxCents: 300, totalCents: 4500,
+        lines: [{ productId: EXAMPLE_MED, quantity: 10, unitPriceCents: 420, taxCents: 300, totalCents: 4500 }],
+      }],
+    });
   });
 
   it("T07 C4, C5 / D19: GRN totals of 8 and then 10 derive Partially Received and Received", async () => {
@@ -146,11 +173,11 @@ describe("T07 M07 Suppliers and Purchase Orders", () => {
     await api("post", `/orders/${po100}/approve`);
 
     const extra = await link({ lines: [...PI_100.lines, { productId: OTHER_MED, quantity: 1, unitPriceCents: 300 }] });
-    expect(extra.body.error.details).toMatchObject({ unexpectedProducts: [OTHER_MED], missingProducts: [] });
+    expect(extra.body.error.details).toMatchObject({ productId: OTHER_MED });
     const missing = await link({ lines: [{ productId: OTHER_MED, quantity: 10, unitPriceCents: 400 }] });
-    expect(missing.body.error.details).toMatchObject({ unexpectedProducts: [OTHER_MED], missingProducts: [EXAMPLE_MED] });
+    expect(missing.body.error.details).toMatchObject({ productId: OTHER_MED });
     const split = await link({ lines: [{ productId: EXAMPLE_MED, quantity: 5, unitPriceCents: 400 }, { productId: EXAMPLE_MED, quantity: 5, unitPriceCents: 400 }] });
-    expect(split.body.error.details).toMatchObject({ duplicateProducts: [EXAMPLE_MED] });
+    expect(split.body.error.details).toMatchObject({ productId: EXAMPLE_MED });
     expect((await link({ totalCents: 3900 })).body.error.code).toBe("VALIDATION_ERROR");
     expect((await link({ invoiceDate: "2026-02-30" })).status).toBe(400);
     expect((await link({ currency: "U$D" })).status).toBe(400);
@@ -164,7 +191,7 @@ describe("T07 M07 Suppliers and Purchase Orders", () => {
       totalCents: 4250,
       priceDifferences: [{ productId: EXAMPLE_MED, orderedUnitPriceCents: 400, invoicedUnitPriceCents: 420 }],
     });
-    expect((await link({})).status).toBe(409); // one invoice per order
+    expect((await link({})).status).toBe(409); // same supplier invoice number
 
     // A repeated supplier invoice number on another order.
     const other = await api("post", "/orders").send({ supplierId: SUP_01, lines: [{ productId: EXAMPLE_MED, quantity: 10, unitPriceCents: 400 }] });

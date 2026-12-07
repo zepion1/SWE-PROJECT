@@ -1,3 +1,4 @@
+import { matchPurchaseReceipts } from "./purchase-invoice-matching";
 import { addDays, localDate, systemClock, type Clock } from "../core/clock";
 import { hashPassword } from "../core/crypto";
 import type { Db } from "./connection";
@@ -229,4 +230,5 @@ function seedDelivery(db: Db, d: SeedDelivery, n: number, now: Date, today: stri
       `INSERT OR IGNORE INTO grn_lines (id, grn_id, product_id, lot_id, expiration_date, quantity) VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(`${grnId}-${i + 1}`, grnId, l.productId, l.lotId, expiresOn, l.quantity);
   });
+  matchPurchaseReceipts(db, poId);
 }

@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
-import { ok, param, parse } from "../../core/http";
-import { serviceContext } from "../../core/request-context";
+import { ok, parse } from "../../core/http";
 import type { AppContext } from "../../context";
+import { createAccessGate, requestContext } from "../m01-identity/access-gate";
 
 const saleEventBody = z.object({
   externalEventId: z.string().min(1).max(128),
@@ -22,12 +22,22 @@ const saleEventBody = z.object({
 export function posRouter(ctx: AppContext): Router {
   const r = Router();
 
-  // Authenticated by the POS signature (X-POS-Signature), not by a staff session.
-  // The adapter acts under the POS_ADAPTER service context for the named pharmacy.
-  r.post("/stores/:storeId/sales-events", (req, res) => {
-    const context = serviceContext("POS_ADAPTER", req.requestId, param(req, "storeId"));
-    const event = parse(saleEventBody, req.body);
-    ok(req, res, ctx.pos.ingestSale(context, event, req.rawBody ?? "", req.header("x-pos-signature")));
+  const gate = createAccessGate(ctx.identity);
+
+  r.get("/checkout/products", gate("RECORD_SALE"), (req, res) => {
+    ok(req, res, ctx.pos.listProducts(requestContext(req)));
+  });
+
+  r.post("/stores/:storeId/sales-events", gate("RECORD_SALE", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.pos.postSale(requestContext(req), parse(saleEventBody, req.body)));
+  });
+
+  r.post("/stores/:storeId/sync/events", gate("RECORD_SALE", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.pos.synchronize(requestContext(req), parse(saleEventBody, req.body)));
+  });
+
+  r.get("/sync/conflicts", gate("VIEW_LOTS"), (req, res) => {
+    ok(req, res, ctx.pos.listConflicts(requestContext(req)));
   });
 
   return r;

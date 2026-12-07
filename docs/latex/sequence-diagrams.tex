@@ -34,7 +34,7 @@
 
 \subsubsection*{UC-01. Receive stock}
 \sdparticipants{UC-01 Receive stock}{Pharmacy Technician}{Receiving Interface}{M03 Receiving Service}{Purchase Order and Stock Repositories}
-\sdflow{submit NDC, lot, expiration date and count}{inspectDelivery(orderId, entries)}{load order, invoice and prior GRNs}{expected and previously received quantities}{delivery entries accepted}{GRN number and received quantities}{delivery entries not accepted}{specific discrepancy and retained entries}
+\sdflow{submit NDC, lot, expiration date and count}{inspectDelivery(orderId, entries)}{load order, prior GRNs and any selected invoice}{outstanding order and shipment quantities}{delivery entries accepted}{GRN number and received quantities}{delivery entries not accepted}{specific discrepancy and retained entries}
 
 \subsubsection*{UC-02. Staff sign in}
 \sdparticipants{UC-02 Staff sign in}{Staff Member}{Sign-in Interface}{M01 Identity Service}{Account Repository and Email Provider}
@@ -49,7 +49,7 @@
 \sdflow{submit selected record values}{save selected record}{check required fields, numeric ranges and referenced IDs}{result of each stated check}{fields present, numbers in range and IDs found}{saved record and audit reference}{at least one stated check fails}{failed check and submitted field}
 
 \subsubsection*{UC-05. Record a point-of-sale sale}
-\sdparticipants{UC-05 Record sale}{Point-of-Sale System}{M14 POS Adapter}{M04 Sales Service}{Stock and Document Repositories}
+\sdparticipants{UC-05 Record sale}{Pharmacy Staff}{Checkout Interface / M14}{M04 Sales Service}{Stock and Document Repositories}
 \sdflow{send uniquely identified sale}{recordSale(event)}{lock lots and allocate FEFO quantities}{allocation and transaction result}{every line can be fulfilled}{GIN, invoice and acknowledgement}{any line cannot be fulfilled}{product, lot constraint and shortage}
 
 \subsubsection*{UC-06. Perform a physical count and correct stock}

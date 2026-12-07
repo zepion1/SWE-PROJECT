@@ -24,7 +24,7 @@ const supplierPatch = supplierBody.partial().extend({ active: z.boolean().option
 const orderBody = z.object({
   supplierId: z.string().min(1),
   lines: z
-    .array(z.object({ productId: z.string().min(1), quantity: z.number().int().positive(), unitPriceCents: cents.optional() }))
+    .array(z.object({ productId: z.string().min(1), quantity: z.number().int().positive(), unitPriceCents: cents.optional(), estimatedTaxCents: cents.optional() }))
     .min(1)
     .max(200),
 });
@@ -79,6 +79,11 @@ export function orderingRouter(ctx: AppContext): Router {
 
   r.post("/orders", gate("DRAFT_ORDER"), (req, res) => {
     ok(req, res, ctx.ordering.draftOrder(requestContext(req), parse(orderBody, req.body)), 201);
+  });
+
+  r.post("/orders/:id/cancel-remainder", gate("APPROVE_ORDER"), (req, res) => {
+    const { supplierReference } = parse(z.object({ supplierReference: z.string().trim().min(1).max(200) }), req.body);
+    ok(req, res, ctx.ordering.cancelRemainder(requestContext(req), param(req, "id"), supplierReference));
   });
 
   r.post("/orders/:id/approve", gate("APPROVE_ORDER"), (req, res) => {

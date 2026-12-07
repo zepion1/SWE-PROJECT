@@ -103,6 +103,7 @@ export interface StockView {
   strength: string;
   dosageForm: string;
   scheduleClass: ScheduleClass;
+  active: boolean;
   /** Units in ACTIVE, unexpired lots: what a sale may take. */
   sellableQty: number;
   /** Units in every lot, including expired and quarantined ones. */
@@ -125,6 +126,19 @@ export interface DeliveryCheckResult {
   /** Set when a GRN was generated: at once for a correct delivery, after confirmation otherwise. */
   grnId: string | null;
   discrepancies: { ndc: string; lotNumber: string; type: DiscrepancyType }[];
+}
+
+export interface DeliveryCheckView {
+  deliveryCheckId: string;
+  orderNumber: string;
+  invoiceNumber: string | null;
+  purchaseOrderId: string;
+  purchaseInvoiceId: string | null;
+  lines: (DeliveryEntry & {
+    id: string;
+    discrepancyType: DiscrepancyType | null;
+    keptQuantity: number | null;
+  })[];
 }
 
 export interface SaleResult {
@@ -152,6 +166,8 @@ export interface PurchaseOrderView {
   approvedAt: string | null;
   sentAt: string | null;
   supplierConfirmation: string | null;
+  subtotalCents: number;
+  estimatedTaxCents: number;
   totalCents: number;
   lines: {
     productId: string;
@@ -159,10 +175,29 @@ export interface PurchaseOrderView {
     productName: string;
     quantity: number;
     unitPriceCents: number;
+    estimatedTaxCents: number;
     /** Sum of GRN line quantities for this product on GRNs linked to the order. */
     receivedQuantity: number;
+    invoicedQuantity: number;
+    canceledQuantity?: number;
   }[];
-  invoices: { id: string; number: string; invoiceDate: string; totalCents: number }[];
+  invoices: {
+    id: string;
+    number: string;
+    invoiceDate: string;
+    currency: string;
+    subtotalCents: number;
+    taxCents: number;
+    totalCents: number;
+    lines: {
+      productId: string;
+      quantity: number;
+      matchedQuantity: number;
+      unitPriceCents: number;
+      taxCents: number;
+      totalCents: number;
+    }[];
+  }[];
 }
 
 export interface SupplierView {
@@ -234,4 +269,39 @@ export interface NearbyPharmacy {
   address: string;
   distanceMiles: number;
   directionsUrl: string | null;
+}
+
+export interface SaleSummary {
+  id: string;
+  number: string;
+  soldAt: string;
+  totalCents: number;
+}
+
+export interface SaleDetail extends SaleSummary {
+  subtotalCents: number;
+  taxCents: number;
+  ginId: string | null;
+  ginNumber: string | null;
+  lines: { id: string; product: string; ndc: string; quantity: number; unitPriceCents: number; taxCents: number; totalCents: number }[];
+}
+
+export type MovementKind = "GRN" | "GIN";
+
+export interface MovementSummary {
+  id: string;
+  kind: MovementKind;
+  number: string;
+  source: "DELIVERY" | "CORRECTION" | "SALE" | "DISPOSAL" | "SUPPLIER_RETURN";
+  createdAt: string;
+}
+
+export interface MovementDetail extends MovementSummary {
+  createdBy: string;
+  reason: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  orderId: string | null;
+  orderNumber: string | null;
+  lines: { id: string; product: string; ndc: string; lotNumber: string; expiresOn: string; quantity: number }[];
 }

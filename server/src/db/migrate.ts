@@ -27,10 +27,22 @@ export function runMigrations(db: Db, dir = MIGRATIONS_DIR): string[] {
 
   for (const file of pending) {
     const sql = fs.readFileSync(path.join(dir, file), "utf8");
-    db.transaction(() => {
-      db.exec(sql);
-      db.prepare("INSERT INTO schema_migrations (name) VALUES (?)").run(file);
-    })();
+    // SQLite requires this table rebuild to run with foreign keys disabled on this connection.
+    const rebuild = file === "005_partial_purchase_invoices.sql";
+    const restoreForeignKeys = rebuild && db.pragma("foreign_keys", { simple: true }) === 1;
+    if (restoreForeignKeys) db.pragma("foreign_keys = OFF");
+    try {
+      db.transaction(() => {
+        if (db.prepare("SELECT 1 FROM schema_migrations WHERE name = ?").get(file)) return;
+        db.exec(sql);
+        if (rebuild && db.prepare("PRAGMA foreign_key_check").all().length > 0) {
+          throw new Error(`Migration ${file} left broken foreign keys`);
+        }
+        db.prepare("INSERT INTO schema_migrations (name) VALUES (?)").run(file);
+      }).immediate();
+    } finally {
+      if (restoreForeignKeys) db.pragma("foreign_keys = ON");
+    }
   }
   return pending;
 }

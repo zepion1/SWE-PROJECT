@@ -31,7 +31,7 @@ import { contextPharmacy, type RequestContext } from "../../core/request-context
 import type { Infra } from "../../context";
 import { writeTransaction } from "../../db/connection";
 import { nextDocumentNumber } from "../../db/document-numbers";
-import { classifyExpiry, isSellable, type ExpirationService } from "../m06-expiration/service";
+import { classifyExpiry, isSellable, pharmacyLocalDate } from "../../core/stock-expiry";
 
 export interface SaleLine {
   productId: string;
@@ -65,6 +65,7 @@ export interface LotStockFilter {
   productId?: string;
   /** Also list lots whose calculated stock is 0. */
   includeEmpty: boolean;
+  includeInactive?: boolean;
   limit: number;
   cursor?: string;
 }
@@ -98,7 +99,6 @@ export class StockLedgerService {
   constructor(
     private readonly infra: Infra,
     private readonly audit: AuditPort,
-    private readonly expiration: ExpirationService,
   ) {}
 
   // ---- Sales (UC-05) ---------------------------------------------------------
@@ -126,7 +126,7 @@ export class StockLedgerService {
         return { ...(JSON.parse(prior.result_json) as SaleResult), replayed: true };
       }
 
-      const today = this.expiration.todayForStore(storeId);
+      const today = pharmacyLocalDate(this.infra, storeId, clock.now());
       const allocations = this.allocateFefo(storeId, input.lines, today);
 
       const now = clock.now().toISOString();
@@ -160,7 +160,7 @@ export class StockLedgerService {
         salesInvoiceNumber,
         storeId,
         salesEventId,
-        this.expiration.localDateAt(storeId, soldAt),
+        pharmacyLocalDate(this.infra, storeId, soldAt),
         subtotalCents,
         taxCents,
         subtotalCents + taxCents,
@@ -343,11 +343,12 @@ export class StockLedgerService {
 
   // ---- Stock on hand (F7) --------------------------------------------------------
 
-  /** Design M04: getLotStock(storeId, filters) -> LotStockView, for the context pharmacy's listed products. */
+  /** Design M04: getLotStock(storeId, filters) -> LotStockView, for products listed at the context pharmacy. */
   getLotStock(context: RequestContext, filter: LotStockFilter): Page<StockView> {
     const storeId = contextPharmacy(context);
     const { db, clock } = this.infra;
-    const where = ["sp.store_id = ?", "sp.active = 1", "p.active = 1"];
+    const where: string[] = [];
+    if (!filter.includeInactive) where.push("p.active = 1", "sp.active = 1");
     const params: (string | number)[] = [storeId];
     if (filter.productId) {
       where.push("p.id = ?");
@@ -362,9 +363,10 @@ export class StockLedgerService {
     const offset = decodeCursor(filter.cursor);
     const products = db
       .prepare(
-        `SELECT p.id, p.ndc, p.brand_name, p.generic_name, p.strength, p.dosage_form, p.schedule_class
-         FROM store_products sp JOIN products p ON p.id = sp.product_id
-         WHERE ${where.join(" AND ")}
+        `SELECT p.id, p.ndc, p.brand_name, p.generic_name, p.strength, p.dosage_form, p.schedule_class,
+                p.active AND sp.active AS active
+         FROM products p JOIN store_products sp ON sp.product_id = p.id AND sp.store_id = ?
+         ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
          ORDER BY p.generic_name COLLATE NOCASE, p.strength, p.brand_name IS NOT NULL, p.brand_name, p.id
          LIMIT ? OFFSET ?`,
       )
@@ -376,9 +378,10 @@ export class StockLedgerService {
       strength: string;
       dosage_form: string;
       schedule_class: ScheduleClass;
+      active: number;
     }[];
 
-    const today = this.expiration.todayForStore(storeId);
+    const today = pharmacyLocalDate(this.infra, storeId, clock.now());
     const lotsOf = db.prepare(
       `${LOT_SELECT} WHERE ls.store_id = ? AND ls.product_id = ? ${filter.includeEmpty ? "" : "AND ls.on_hand > 0"} ORDER BY l.expires_on, l.id`,
     );
@@ -393,7 +396,8 @@ export class StockLedgerService {
         strength: p.strength,
         dosageForm: p.dosage_form,
         scheduleClass: p.schedule_class,
-        sellableQty: lots.filter((l) => l.status === "ACTIVE").reduce((sum, l) => sum + l.onHand, 0),
+        active: Boolean(p.active),
+        sellableQty: p.active ? lots.filter((l) => l.status === "ACTIVE").reduce((sum, l) => sum + l.onHand, 0) : 0,
         onHand: lots.reduce((sum, l) => sum + l.onHand, 0),
         lots,
         asOf,
@@ -413,16 +417,18 @@ export class StockLedgerService {
     return lot;
   }
 
-  /** Lost-value unit: what the pharmacy paid on the purchase invoice that received the lot, else its cash price. */
+  /** Lost-value unit: the earliest matched supplier invoice price for this lot, else its cash price. */
   private unitValueCents(lot: LotRow): number {
     const paid = this.infra.db
       .prepare(
         `SELECT pil.unit_price_cents AS cents
          FROM grn_lines gl
          JOIN grns g ON g.id = gl.grn_id AND g.source = 'DELIVERY'
-         JOIN purchase_invoice_lines pil ON pil.purchase_invoice_id = g.purchase_invoice_id AND pil.product_id = gl.product_id
+         JOIN purchase_invoice_receipt_matches m ON m.grn_line_id = gl.id
+         JOIN purchase_invoice_lines pil ON pil.id = m.purchase_invoice_line_id
+         JOIN purchase_invoices pi ON pi.id = pil.purchase_invoice_id
          WHERE gl.lot_id = ?
-         ORDER BY g.created_at LIMIT 1`,
+         ORDER BY g.created_at, g.rowid, pi.created_at, pi.rowid LIMIT 1`,
       )
       .get(lot.lot_id) as { cents: number } | undefined;
     if (paid) return paid.cents;

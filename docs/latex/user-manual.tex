@@ -1,0 +1,297 @@
+% Compile twice with XeLaTeX from docs/latex to populate the contents page.
+\input{common.tex}
+\setmainfont[
+  Path=assets/fonts/source-sans-3/,
+  Extension=.otf,
+  UprightFont=*-Regular,
+  BoldFont=*-Bold,
+  ItalicFont=*-It,
+  BoldItalicFont=*-BoldIt
+]{SourceSans3}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{manualcallout}{HTML}{174B77}
+\captionsetup[figure]{labelsep=period,font=it}
+\captionsetup[table]{labelsep=period,font=it}
+
+% Coordinates run from the top-left of the cropped screenshot (0,0) to (1,1).
+\newcommand{\pointto}[5]{%
+  \node[circle,fill=manualcallout,draw=white,text=white,inner sep=0pt,minimum size=13pt,font=\sffamily\bfseries\scriptsize]
+    (marker) at (#2,#3) {#1};
+  \draw[white,line width=2.8pt] (marker) -- (#4,#5);
+  \draw[manualcallout,line width=1.25pt,-{Stealth[length=4pt]}] (marker) -- (#4,#5);
+}
+\newcommand{\screen}[6]{%
+  \begin{figure}[htbp]
+    \centering
+    \renewcommand{\thefigure}{#2}
+    \begin{tikzpicture}
+      \node[inner sep=0] (shot) {\includegraphics[width=\linewidth,height=.53\textheight,keepaspectratio]{assets/user-manual/#1}};
+      \begin{scope}[shift={(shot.north west)},x={($(shot.north east)-(shot.north west)$)},y={($(shot.south west)-(shot.north west)$)}]
+        #5
+      \end{scope}
+    \end{tikzpicture}
+    \caption{#3}\label{#4}
+    \begin{minipage}{.97\linewidth}\small #6\end{minipage}
+  \end{figure}%
+}
+
+\begin{document}
+\projecttitle{AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System}
+\documentsubtitle{RedHawk Pharmacy User Manual}
+\begin{center}
+Iteration 4 prototype\\
+Team Seal-SIMD
+\end{center}
+
+\tableofcontents
+\clearpage
+
+\section{1. Introduction}
+
+\subsection{1.1. What RedHawk Pharmacy does}
+
+RedHawk Pharmacy helps pharmacy staff order products, receive deliveries, track stock by lot and expiration date, and record sales. Technicians and managers work with records for their assigned pharmacy. A System Administrator manages staff accounts and can review the audit log.
+
+\subsection{1.2. How inventory changes}
+
+\begin{itemize}
+\item \textbf{Receiving.} When staff accept a delivery, the system creates a goods received note (GRN) for the quantities kept. Those quantities add to stock on hand. A purchase order or supplier invoice records what was ordered or billed. The receipt records what actually arrived and was accepted.
+\item \textbf{Checkout.} The system checks whether it can fill the sale from eligible lots and uses the earliest-expiring eligible stock first. A successful checkout creates a sales invoice and a goods issue note (GIN). The GIN records the lots and quantities taken out of stock.
+\item \textbf{Counts and removals.} A physical count records what staff observed. A manager's approval posts any correction to stock. A disposal or supplier return creates a GIN for the quantity removed.
+\end{itemize}
+
+\textbf{Inventory} shows what is on hand and how much can be sold. \textbf{Inventory movements} lists goods received notes and goods issue notes. It supports reconciliation by showing how those receipts and issues account for the current stock balance. \textbf{Sales history} shows completed sales and their invoices. If a sale was entered while offline, Checkout shows it as pending until the server processes it.
+
+\clearpage
+\subsection{1.3. Glossary}\label{manual-glossary}
+
+{\def\LTcaptype{none}
+\begin{longtable}[]{|
+  >{\centering\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.3205}}|
+  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.6795}}|}
+\caption*{Table 1.3.1. Glossary}\\
+\hline
+\textbf{Term} & \textbf{Definition} \\
+\hline
+\endhead
+\endlastfoot
+NDC & National Drug Code. Use it to identify a product and search for it in RedHawk Pharmacy. \\ \hline
+Lot & A batch of a product with a lot number and an expiration date. The system tracks stock by lot. \\ \hline
+On hand & The units recorded at the pharmacy for a product or lot, including units that cannot be sold. \\ \hline
+Sellable & The units currently eligible for checkout. \\ \hline
+GRN & Goods received note. Records stock added from a delivery or an approved upward count correction. \\ \hline
+GIN & Goods issue note. Records stock removed for a sale, disposal, supplier return, or approved downward count correction. \\ \hline
+Purchase order (PO) & The order sent to a supplier. It records the products, quantities, and prices agreed for the order. \\ \hline
+Purchase invoice & The supplier's bill for items on a purchase order. It records the quantities and prices charged. \\ \hline
+Sales invoice & The record of a completed sale, including products, quantities, prices, tax, and total. \\ \hline
+Reconciliation & Checking how posted receipts and issues account for the stock balance shown in Inventory. \\ \hline
+Sale sync conflict & An offline sale the server could not post when it was sent for synchronization. \\ \hline
+\end{longtable}}
+
+\section{2. Open RedHawk Pharmacy}
+
+\textbf{Demo address (placeholder)} \url{https://redhawk-demo.example.invalid}
+
+Open the demo address in your web browser.
+
+Appendix A contains optional instructions for self-hosting RedHawk Pharmacy (running the server on your own machine).
+
+\section{3. Sign in as staff}
+
+To access the pharmacy staff screens, select \textbf{Staff sign-in}. Enter your demo username and password, then enter the six-digit sign-in code. Codes expire after ten minutes and can be used once.
+
+The sidebar shows the screens available to your role. To try the handoff between a technician and a Pharmacist / Manager, use both accounts at the same pharmacy. Sign out before switching accounts.
+
+\clearpage
+\section{4. Inventory and movement documents}
+\subsection{4.1. Find products and lots}
+
+Open \textbf{Inventory} and search by brand name, generic name, or National Drug Code (NDC). Figure~\ref{fig:inventory} shows the search and lot controls. \textbf{On hand} includes physical units represented by posted stock movements. \textbf{Sellable} counts the units currently eligible for checkout. Expand a product row to see its lots, quantities, expiration dates, and statuses. Check \textbf{Show depleted lots} to see previously stocked lots with zero units.
+
+Managers can select \textbf{Add product} to create a listing for their pharmacy. Enter the product details and the pharmacy's cash price. The activation control in \textbf{Status} lets a manager deactivate or reactivate a listing. Use \textbf{Show inactive} to find inactive listings.
+
+\screen{inventory.png}{4.1.1}{Find on-hand stock and open a product's lots.}{fig:inventory}{
+  \pointto{1}{.3125}{.3854}{.3125}{.4537}
+  \pointto{2}{.9125}{.5106}{.9500}{.5903}
+  \pointto{3}{.8375}{.3741}{.687}{.4310}
+}{\textbf{1} Search by name or NDC. \quad \textbf{2} Expand the product row. \quad \textbf{3} Show depleted lots.}
+
+\clearpage
+\subsection{4.2. Review posted stock movements}
+Open \textbf{Inventory movements} to find posted documents by number or filter by document type (Figure~\ref{fig:movements}). A goods received note (GRN) adds stock. A goods issue note (GIN) subtracts stock. Open a document to see its source, time, and lot quantities. A sale GIN links back to its sales invoice.
+
+\screen{movements.png}{4.2.1}{Find and open posted stock movements.}{fig:movements}{
+  \pointto{1}{.25}{.25}{.25}{.34}
+  \pointto{2}{.76}{.25}{.76}{.36}
+  \pointto{3}{.20}{.57}{.125}{.57}
+}{\textbf{1} Search by document number. \quad \textbf{2} Filter to GRNs or GINs. \quad \textbf{3} Open a note.}
+
+\clearpage
+\section{5. Suppliers, purchase orders, and invoices}
+
+\begin{enumerate}
+\item As a manager, open \textbf{Suppliers} to add a supplier or review its contacts and available prices.
+\item Open \textbf{Purchase orders} and select \textbf{New purchase order} (Figure~\ref{fig:orders}, marker 1). Choose a supplier. Search for each product by name or NDC and enter the ordered quantity, unit price, and any estimated line tax. Review the total.
+\item Select \textbf{Save draft} if you intend to review the order later. Open the draft, choose \textbf{Approve}, then \textbf{Send to supplier}, or reject the draft with a reason. Select \textbf{Send now} when the order is ready to send immediately. The local demonstration records dispatch through the demo supplier adapter.
+\item On an eligible order, expand \textbf{Record purchase invoice}. Enter the supplier's invoice number and date, the billed quantities, unit prices, and tax. Review the comparison with the purchase order, then select \textbf{Link invoice}.
+\item Open the purchase order later to review its invoices and quantities received. If the supplier cancels the entire outstanding remainder, use \textbf{Cancel undelivered remainder} and enter the supplier reference.
+\end{enumerate}
+
+A supplier can invoice part of an order, and later invoices can cover the remainder. The app will reject an invoice for an unordered product or a cumulative billed quantity above the ordered quantity after cancellations. Recording a purchase invoice changes billing records. Receiving stock requires a GRN.
+
+\screen{orders.png}{5.1}{Start an order or open an existing order.}{fig:orders}{
+  \pointto{1}{.25}{.29}{.18}{.34}
+  \pointto{2}{.50}{.31}{.45}{.39}
+  \pointto{3}{.13}{.65}{.10}{.65}
+}{\textbf{1} Create a purchase order. \quad \textbf{2} Filter the list by status. \quad \textbf{3} Open an order and its invoices.}
+
+\clearpage
+\section{6. Receive a delivery}
+
+\begin{enumerate}
+\item As a technician, open \textbf{Deliveries} and choose an order under \textbf{Ready for inspection}. Select the shipment invoice if it is available. Use \textbf{Receive without selecting an invoice} when the invoice for the delivery is unavailable. A later invoice can match quantities already received on the order.
+\item Count the packages. Record the printed NDC, lot number, expiration date and quantity for each lot. NDC suggestions are available while typing, and the technician can enter the NDC printed on a package.
+\item Select \textbf{Review delivery} and check the summary. Use \textbf{Edit counts} to return to the form. For a matching delivery, select \textbf{Confirm and receive} to create a GRN. For a discrepancy, select \textbf{Send for manager review}.
+\item As a manager, open \textbf{Deliveries}, then open the delivery under \textbf{Awaiting confirmation}. Enter how many eligible units to keep and explain the decision. Select \textbf{Confirm kept quantities}. Extra or expired products cannot be kept through this inspection. Only quantities confirmed as kept add stock.
+\end{enumerate}
+
+For a partial delivery, the order will show received and remaining quantities. Use a separate inspection for the next shipment. Each accepted receipt has its own GRN under \textbf{Inventory movements}.
+
+\screen{deliveries.png}{6.1}{The manager's delivery review queue.}{fig:deliveries}{
+  \pointto{1}{.34}{.55}{.28}{.55}
+}{\textbf{1} Look under \textbf{Awaiting confirmation} for deliveries sent by a technician. The example queue is empty.}
+
+\section{7. Record a physical count}
+
+\begin{enumerate}
+\item Open \textbf{Counts \& corrections} and select \textbf{Record count}. Follow the numbered controls in Figure~\ref{fig:count}. Search by product name or NDC and select the counted lot. You can also start from \textbf{Count} beside an expanded lot in Inventory.
+\item Enter the actual quantity you counted, select a reason, and enter an explanation. Select \textbf{Record count}.
+\item A matching count is recorded without a stock movement. A difference creates a request under \textbf{Counts \& corrections}.
+\item A different Pharmacist / Manager opens the request and selects \textbf{Approve correction} or \textbf{Reject correction}. An approved increase creates a correction GRN. An approved decrease creates a correction GIN. If stock has changed since the count, reject the stale request and record a fresh count.
+\end{enumerate}
+
+\screen{count.png}{7.1}{Enter the result of a physical count.}{fig:count}{
+  \pointto{1}{.36}{.10}{.31}{.17}
+  \pointto{2}{.37}{.31}{.31}{.38}
+  \pointto{3}{.37}{.59}{.32}{.63}
+  \pointto{4}{.22}{.86}{.18}{.86}
+}{\textbf{1} Search and select the counted lot. \quad \textbf{2} Enter the physical quantity. \quad \textbf{3} Give the reason and explanation. \quad \textbf{4} Record the count.}
+
+\section{8. Review expiration and record stock removals}
+
+Open \textbf{Expiring items}. Choose a 30-, 60-, or 90-day window to see expired lots and lots expiring within that period. If today's expiration alerts are available, expand them and open an alert to see its lot. A lot becomes unsellable on its expiration date in the pharmacy's local time. The \textbf{Use first} label identifies the eligible lot with the earliest expiration.
+
+Select \textbf{Record removal} from \textbf{Expiring items} or \textbf{Remove stock} from an Inventory lot. Choose \textbf{Disposal} or \textbf{Supplier return}, enter a quantity and reason, then select \textbf{Record removal}. A supplier return can include unexpired stock. The confirmation shows the GIN number and value of the stock removed.
+
+\screen{expiration.png}{8.1}{Choose an expiration window and open a removal form.}{fig:expiration}{
+  \pointto{1}{.33}{.24}{.26}{.27}
+  \pointto{2}{.52}{.31}{.52}{.39}
+  \pointto{3}{.79}{.59}{.83}{.59}
+}{\textbf{1} Expand today's alerts. \quad \textbf{2} Select the expiration window. \quad \textbf{3} Start a disposal or supplier return.}
+
+\clearpage
+\section{9. Checkout and sales history}
+\subsection{9.1. Ring up a sale}
+
+\begin{enumerate}
+\item As a technician or manager, open \textbf{Checkout}. Search by name or NDC, then select a result to add it to the cart (Figure~\ref{fig:checkout}, marker 1).
+\item Select a cart line and use the number pad to enter its quantity. Check the quantity, unit price, line total and overall total.
+\item Select \textbf{Complete sale}. An approved sale shows a sales invoice number. The app creates one invoice and one GIN, using eligible stock from the earliest-expiring lots. If the sale is rejected, the cart remains available for correction.
+\item Open the invoice from the confirmation or use \textbf{Sales history} to search by invoice number. Open the linked GIN to see which lots supplied the sale.
+\end{enumerate}
+
+\screen{checkout.png}{9.1.1}{Ring up a sale.}{fig:checkout}{
+  \pointto{1}{.34}{.22}{.34}{.28}
+  \pointto{2}{.72}{.17}{.78}{.22}
+  \pointto{3}{.81}{.60}{.90}{.62}
+  \pointto{4}{.67}{.79}{.67}{.74}
+}{\textbf{1} Find and add a product. \quad \textbf{2} Set the selected line's quantity. \quad \textbf{3} Check the total. \quad \textbf{4} Complete the sale.}
+\clearpage
+\subsection{9.2. Look up a completed sale}
+Open \textbf{Sales history} from the sidebar or the link at the top of Checkout. The invoice shows unit prices, quantities, tax and the total. Use the invoice's GIN link to confirm the lots and quantities issued.
+
+\screen{sales-history.png}{9.2.1}{Find a completed sale and open its invoice.}{fig:sales}{
+  \pointto{1}{.4375}{.4122}{.4375}{.5224}
+  \pointto{2}{.1750}{.7551}{.120}{.6780}
+}{\textbf{1} Search by invoice number. \quad \textbf{2} Open the invoice and follow its GIN link.}
+
+\subsection{9.3. Checkout during a connection outage}
+
+Open Checkout while signed in and connected so it can load the pharmacy catalog. Keep the page open during the outage. When you finish a sale while disconnected, Checkout stores it in the browser and marks it pending synchronization. Central inventory changes when the server accepts the sale.
+
+On reconnection while Checkout is open, the app attempts to synchronize pending sales. Use \textbf{Sync pending sales} to retry or to resume after signing back in on the same browser and account. The server uses each sale's saved identifier, so retrying after a lost reply does not post it twice.
+
+Open \textbf{Sale sync conflicts} to review offline sales the server could not post, such as when too few sellable units remain. A conflicted sale creates neither an invoice nor a GIN and leaves central stock unchanged.
+
+\clearpage
+\section{10. Administration}
+
+Sign in as a System Administrator and open \textbf{Administration}. Select \textbf{Create staff account}, enter the username, email, display name and password, and choose the role and pharmacy. Open a locked account to select \textbf{Unlock account}. Use the audit log to look up recorded actions and their actors.
+
+\section{11. Troubleshooting and current scope}
+
+\begin{itemize}
+\item If the hosted demo does not open, check the address and try again.
+\item If a sign-in code has expired, start sign-in again. Five consecutive failed password or code attempts can lock the account. Use an administrator account to unlock it.
+\item If a sale is rejected, check the product's \textbf{Sellable} quantity and lot expiration dates. If a pending sale is missing after reopening Checkout, check that you are using the original browser and account.
+\item If expected units have not appeared in Inventory, look for the receipt GRN or check whether the delivery is awaiting manager confirmation.
+\end{itemize}
+
+This edition covers the workflows available through Iteration 4. Barcode scanner integration is deferred.
+
+\clearpage
+\section{12. Reorder suggestions and stock alerts}
+
+\section{13. Demand forecasts}
+
+\section{14. Public medication search}
+
+\section{15. Staff dashboard}
+
+\section{16. Find nearby pharmacies}
+
+\section{17. Reports}
+
+\section{18. Customer accounts and notifications}
+
+\section{19. Inventory assistant (optional)}
+
+\clearpage
+\appendix
+\section{Appendix A. Self-hosting (optional)}
+
+\subsection{A.1. Prerequisites and setup}
+
+\textbf{Prerequisites.} Node.js 24, npm 10 or later, and a terminal. From the project folder, run the commands below. The seed command adds synthetic demonstration accounts and inventory. Run it on initial setup or when populating a fresh database.
+
+\begin{verbatim}
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev
+\end{verbatim}
+
+Keep the development terminal open and visit \url{http://localhost:5173/staff/login}. On an existing installation, stop the server before applying migrations, then start it again. If the local site does not connect, check that the development command is running and that you opened port 5173.
+
+\subsection{A.2. Local accounts and environment}
+
+\begin{center}
+\renewcommand{\thetable}{A.2.1}
+\captionof{table}{Local demonstration accounts}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Demo username & Role & Pharmacy \\
+\midrule
+\texttt{manager} & Pharmacist / Manager & Montclair \\
+\texttt{tech} & Technician & Montclair \\
+\texttt{tech.clifton} & Technician & Clifton \\
+\texttt{admin} & System Administrator & Administration \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The seeded accounts use the local demo password \verb|ChangeMe!123|. The default local setup needs no environment file. With the default development settings, the sign-in code is \texttt{123456}. If you set \texttt{MFA\_MODE=email} for local testing, read the random code from the message printed in the server terminal.
+
+\end{document}

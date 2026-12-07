@@ -1,4 +1,4 @@
-// M14 POS and Offline Synchronization Adapter: driver for ingestSale(externalId, lines) -> Acknowledgment
+// M14 POS and Offline Synchronization Adapter: driver for postSale(context, sale) -> Acknowledgment
 import type { PosSaleEvent } from "../modules/m14-pos-adapter/service";
 import { DRIVER_NOW, defineDriver, fixtures } from "./harness";
 
@@ -9,5 +9,5 @@ const sampleInput: PosSaleEvent = {
 };
 
 export default defineDriver("M14 POS and Offline Synchronization Adapter", sampleInput, (ctx, input) =>
-  ctx.pos.ingestSale(fixtures.pos, input, JSON.stringify(input), "dev-signature"),
+  ctx.pos.postSale(fixtures.technician, input),
 );
