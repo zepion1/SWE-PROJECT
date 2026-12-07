@@ -355,7 +355,7 @@ Each row below will be executed as a separate test case. A case will pass only w
 6 & POS & Submit event \texttt{EVT-100} twice. & One sale effect, one GIN, and one invoice will exist. & Replay \\\hline
 7 & Technician & Search PH-A Inventory for a product listed only at PH-B and a different inactive product listed at PH-A. Repeat with Show inactive selected. & The PH-B product and its lots and quantities will be absent in both searches. The inactive PH-A product will appear only with Show inactive and will show on-hand stock and zero sellable units. & Pharmacy scope \\\hline
 8 & Manager & Add an active product at PH-A, then query PH-A Inventory by its product ID. & The product will appear as active with zero on hand, zero sellable units, and no lots. & Zero stock \\\hline
-9 & Technician & Search for a sale by invoice number, open its GIN, and filter movements to GRNs. Try the sale and GIN from a different pharmacy. & The sale and note will show their linked documents and posted quantities; the other pharmacy will receive 404. & Document views \\\hline}
+9 & Technician & Search for a sale by invoice number, open its GIN, and filter movements to GRNs. Try the sale and GIN from a different pharmacy. & The sale and note will show their linked documents and posted quantities; the other pharmacy will receive 404. & Document views \\\hline
 }
 
 \testScript{T05}{M05 Adjustments and Cycle Counts}{
