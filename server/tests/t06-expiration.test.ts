@@ -64,15 +64,20 @@ describe("T06 expiration", () => {
     const t = fixture();
     receiveStock(t.db, "PH-A", lots);
     const staff = bearer(await signIn(t.app, T01.username, T01.password));
-    const remove = (lotId: string, quantity: number, source: string) =>
-      request(t.app).post("/api/v1/stores/PH-A/inventory-issues").set(staff).send({ lotId, quantity, source, reason: "Recorded by staff" });
-    expect((await remove("before", 6, "DISPOSAL")).status).toBe(409);
+    const remove = (lotId: string, quantity: number, source: string, reason?: string) =>
+      request(t.app).post("/api/v1/stores/PH-A/inventory-issues").set(staff).send({ lotId, quantity, source, reason });
+    expect((await remove("before", 6, "DISPOSAL", "Expired")).status).toBe(409);
     expect(count(t.db, "gins")).toBe(0);
-    const disposal = await remove("before", 2, "DISPOSAL");
-    const returned = await remove("after", 1, "SUPPLIER_RETURN");
+    expect((await remove("before", 2, "DISPOSAL")).status).toBe(400);
+    expect(count(t.db, "gins")).toBe(0);
+    const disposal = await remove("before", 2, "DISPOSAL", "Expired packaging quarantined");
+    expect((await remove("after", 1, "SUPPLIER_RETURN")).status).toBe(400);
+    expect((await remove("after", 1, "DISPOSAL")).status).toBe(400);
+    const returned = await remove("after", 1, "SUPPLIER_RETURN", "Recorded by staff");
     expect(disposal.status).toBe(201);
     expect(returned.status).toBe(201);
     expect(disposal.body.data).toMatchObject({ lostValueCents: 800 });
+    expect(t.db.prepare("SELECT reason FROM gins WHERE id = ?").get(disposal.body.data.ginId)).toEqual({ reason: "Expired packaging quarantined" });
     expect(returned.body.data).toMatchObject({ lostValueCents: 400 });
     expect(onHand(t.db, "before")).toBe(3);
     expect(onHand(t.db, "after")).toBe(4);

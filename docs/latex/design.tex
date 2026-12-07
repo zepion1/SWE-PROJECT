@@ -997,7 +997,7 @@ M05 will compare the physical count with M04's calculated stock. A difference wi
 
 \textbf{UC-07 Manage expiration and stock removal}
 
-M06 will classify lots by the pharmacy's local date and will create expiration alerts. Disposal or supplier return will pass a validated quantity to M04, which will create the GIN and write the lost value through the Audit Port in the same transaction.
+M06 will classify lots by the pharmacy's local date and will create expiration alerts. The removal form will prefill Expired in the editable reason field for disposal of an expired lot. The server will require a reason for every removal. M06 will pass the quantity and submitted reason to M04, which will create the GIN and write the lost value through the Audit Port in the same transaction.
 
 \textbf{UC-08 Reorder stock and track the purchase order}
 
@@ -1104,7 +1104,7 @@ POST & /stores/\{id\}/sales-events & staff session, sale ID, timestamp, lines & 
 POST & /stores/\{id\}/sync/events & staff session, sale ID, timestamp and lines & applied result, prior result, or stock or product conflict & M14 \\ \hline
 POST & /adjustments & lot, counted quantity, reason code, explanation & count acknowledgement or pending correction & M05 \\ \hline
 POST & /adjustments/\{id\}/approve & version, decision & final adjustment status & M05 \\ \hline
-POST & /stores/\{id\}/inventory-issues & source, lot lines, reason & GIN reference or quantity rejection & M06/M04 \\ \hline
+POST & /stores/\{id\}/inventory-issues & source, lot, quantity, reason & GIN reference or quantity rejection & M06/M04 \\ \hline
 GET & /stores/\{id\}/expiring?days=30 & expiry threshold & expiry list & M06 \\ \hline
 POST & /orders & supplier, lines & draft order & M07 \\ \hline
 POST & /orders/\{id\}/approve & reviewer decision & approved order & M07 \\ \hline

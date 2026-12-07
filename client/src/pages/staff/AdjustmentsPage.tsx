@@ -115,8 +115,10 @@ export function RecordCountPage() {
 
   return (
     <section className="rh-card">
-      <BackLink to="/staff/adjustments" label="Back to counts and corrections" />
-      <h1>Record physical count</h1>
+      <header className="rh-card-heading">
+        <BackLink to="/staff/adjustments" label="Back to counts and corrections" />
+        <h1>Record physical count</h1>
+      </header>
       {error && <p role="alert" className="rh-alert">{error}</p>}
       <form onSubmit={submit}>
         {productId ? (
@@ -180,8 +182,10 @@ export function AdjustmentDetailPage() {
 
   return (
     <section className="rh-card">
-      <BackLink to="/staff/adjustments" label="Back to counts and corrections" />
-      <h1>Review stock correction</h1>
+      <header className="rh-card-heading">
+        <BackLink to="/staff/adjustments" label="Back to counts and corrections" />
+        <h1>Review stock correction</h1>
+      </header>
       {error && <p role="alert" className="rh-alert">{error}</p>}
       {item && <>
         <h2>{item.productName} · Lot {item.lotNumber}</h2>

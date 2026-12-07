@@ -93,7 +93,10 @@ export function StockRemovalPage() {
       const item = page.items.find((candidate) => candidate.lots.some((entry) => entry.lotId === lotId));
       if (item) {
         setStock(item);
-        if (item.lots.find((entry) => entry.lotId === lotId)?.expiryBucket === "EXPIRED") setSource("DISPOSAL");
+        if (item.lots.find((entry) => entry.lotId === lotId)?.expiryBucket === "EXPIRED") {
+          setSource("DISPOSAL");
+          setReason("Expired");
+        }
       } else setError("Lot not found");
     }).catch((err) => setError(describeError(err)));
   }, [storePath, productId, lotId]);
@@ -113,20 +116,32 @@ export function StockRemovalPage() {
 
   return (
     <section className="rh-card">
-      <BackLink to={params.get("from") === "inventory" ? "/staff/inventory" : "/staff/expiring"} label="Back to lot list" />
-      <h1>Record stock removal</h1>
+      <header className="rh-card-heading">
+        <BackLink to={params.get("from") === "inventory" ? "/staff/inventory" : "/staff/expiring"} label="Back to lot list" />
+        <h1>Record stock removal</h1>
+      </header>
       {lot && <p>{stock?.name} {stock?.strength} · Lot {lot.lotNumber}</p>}
       {error && <p role="alert" className="rh-alert">{error}</p>}
       {result ? <p role="status">Recorded {result.ginNumber}. Stock value removed: {formatCents(result.lostValueCents)}.</p> :
         lot && <form onSubmit={submit}>
           <div className="rh-field"><label htmlFor="removal-source">Removal type</label>
-            <select id="removal-source" value={source} onChange={(e) => setSource(e.target.value)}>
+            <select id="removal-source" value={source} onChange={(event) => {
+              const next = event.target.value;
+              setSource(next);
+              if (lot.expiryBucket === "EXPIRED") {
+                if (next === "DISPOSAL" && !reason) setReason("Expired");
+                if (next === "SUPPLIER_RETURN" && reason === "Expired") setReason("");
+              }
+            }}>
               <option value="DISPOSAL">Disposal</option><option value="SUPPLIER_RETURN">Supplier return</option>
             </select></div>
           <div className="rh-field"><label htmlFor="removal-quantity">Quantity ({lot.onHand} on hand)</label>
             <input id="removal-quantity" type="number" required min="1" max={lot.onHand} step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></div>
-          <div className="rh-field"><label htmlFor="removal-reason">Reason</label>
-            <textarea id="removal-reason" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></div>
+          <div className="rh-field">
+            <label htmlFor="removal-reason">Reason</label>
+            <textarea id="removal-reason" className="rh-removal-reason" rows={3} required
+              maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </div>
           <button className="rh-button" disabled={pending || lot.onHand === 0}>Record removal</button>
         </form>}
     </section>

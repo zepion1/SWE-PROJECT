@@ -217,6 +217,14 @@ a.rh-button {
   border: 1px solid #8a8a8a;
   border-radius: var(--rh-radius);
 }
+.rh-removal-reason {
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid #8a8a8a;
+  border-radius: var(--rh-radius);
+  resize: vertical;
+}
+
 .rh-search {
   display: flex;
   gap: 8px;
