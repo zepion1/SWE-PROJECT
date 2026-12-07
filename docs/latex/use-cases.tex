@@ -94,7 +94,7 @@
 
 \textbf{Basic course of events}
 \begin{enumerate}
-\item The cashier will search for products by name or NDC, add items to the cart, enter quantities with the touchscreen number pad, review the running total, and select Complete sale.
+\item The cashier searches for products by name or NDC, adds items to the cart, enters quantities with the touchscreen number pad, reviews the running total, and selects Complete sale.
 \item The system will verify that enough unexpired stock exists and select the lots expiring first.
 \item The system will create a GIN and sales invoice linked to the checkout sale identifier.
 \item The stock view will subtract the GIN quantities and the system will acknowledge the sale.
@@ -102,7 +102,7 @@
 
 \textbf{Insufficient or expired stock.} The system will reject the sale event, create no GIN and return the exact reason.
 
-\compactactivity{UC-05}{The cashier will submit the cart from the store application.}{System will check unexpired stock and select the earliest-expiring eligible lots.}{Can every sale line be fulfilled?}{System will create the GIN and sales invoice and acknowledge the sale.}{System will reject the event and return the exact stock reason.}
+\compactactivity{UC-05}{The cashier submits the cart from the store application.}{System will check unexpired stock and select the earliest-expiring eligible lots.}{Can every sale line be fulfilled?}{System will create the GIN and sales invoice and acknowledge the sale.}{System will reject the event and return the exact stock reason.}
 
 \clearpage
 \subsubsection*{UC-06. Perform a physical count and correct stock}
@@ -133,13 +133,13 @@
 \begin{enumerate}
 \item Each day, the system will classify lots as expired or expiring within 30, 60 or 90 days and will create the corresponding alerts.
 \item Staff open an alert and view the affected product, lot, expiration date, quantity and use-first recommendation.
-\item Staff record the quantity disposed of or returned to the supplier and the reason.
+\item Staff enter the quantity and reason for the removal. For disposal of an expired lot, the form will prefill the reason with Expired and will allow staff to edit it before submitting.
 \item The system will create the applicable GIN, update stock and record the lost value.
 \end{enumerate}
 
 \textbf{Invalid removal quantity.} The system will reject a quantity greater than the current lot stock and create no GIN.
 
-\compactactivity{UC-07}{Scheduler creates expiration alerts; staff record disposal or supplier return.}{System will check the requested removal against current lot stock.}{Is the removal quantity available?}{System will create the GIN, update stock and record lost value.}{System will reject the quantity and create no GIN.}
+\compactactivity{UC-07}{The scheduler will create expiration alerts. Staff record a disposal or supplier return.}{System will check the requested removal against current lot stock.}{Is the removal quantity available?}{System will create the GIN, update stock and record lost value.}{System will reject the quantity and create no GIN.}
 
 \clearpage
 \subsubsection*{UC-08. Reorder stock and track the purchase order}
@@ -157,7 +157,7 @@
 
 \textbf{Order rejected.} The system will record the rejection and send nothing to the supplier.
 
-\textbf{Supplier bills a partial shipment.} The manager records the products and quantities billed. The system matches billed quantities to accepted receipts as either document arrives, shows any billed quantities awaiting receipt, and flags unit-price differences. The remaining order quantities stay open for later shipments and invoices. The system rejects unordered products and cumulative billing beyond the ordered quantities less cancellations. Invoice entry leaves stock unchanged.
+\textbf{Supplier bills a partial shipment.} The manager records the products and quantities billed. The system will match billed quantities to accepted receipts as either document arrives, show any billed quantities awaiting receipt, and flag unit-price differences. The remaining order quantities will stay open for later shipments and invoices. The system will reject unordered products and cumulative billing beyond the ordered quantities less cancellations. Invoice entry will leave stock unchanged.
 
 \textbf{Supplier cancels an undelivered remainder.} The Pharmacist / Manager records the cancelled quantity and supplier reference. The system will close that remainder without generating a GRN or increasing stock.
 
@@ -270,7 +270,7 @@
 
 \textbf{Previously processed event.} The server will return the existing result and will not apply the transaction again.
 
-\textbf{Conflicting event.} If sellable stock is insufficient or the product is unavailable at the pharmacy, the server will record a synchronization conflict. The pharmacy staff will see the rejected sale in the Sale sync conflicts list. The server will leave stock unchanged and will create neither a sales invoice nor a GIN.
+\textbf{Conflicting event.} If sellable stock is insufficient or the product is unavailable at the pharmacy, the server will record a synchronization conflict. The system will show the rejected sale to pharmacy staff in the Sale sync conflicts list. The server will leave stock unchanged and will create neither a sales invoice nor a GIN.
 
 \compactactivity{UC-14}{Checkout will send a queued sale with its stable event identifier.}{The server will check the identifier and current sellable stock.}{Can the server post the sale?}{The server will post and acknowledge it; checkout will clear it from the pending queue.}{The server will return the prior result for a retry or record a conflict that pharmacy staff will be able to view.}
 

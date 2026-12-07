@@ -58,8 +58,10 @@ export function SaleDetailPage() {
   const sale = result?.data;
 
   return <section className="rh-card">
-    <BackLink to="/staff/sales" label="Back to sales history" />
-    <h1>{sale?.number ?? "Sales invoice"}</h1>
+    <header className="rh-card-heading">
+      <BackLink to="/staff/sales" label="Back to sales history" />
+      <h1>{sale?.number ?? "Sales invoice"}</h1>
+    </header>
     {result?.error && <p className="rh-alert" role="alert">{result.error}</p>}
     {sale && <>
       <p>Sold {new Date(sale.soldAt).toLocaleString()}</p>
@@ -129,8 +131,10 @@ export function InventoryMovementDetailPage() {
   const note = result?.data;
 
   return <section className="rh-card">
-    <BackLink to="/staff/inventory-movements" label="Back to inventory movements" />
-    <h1>{note?.number ?? "Inventory movement"}</h1>
+    <header className="rh-card-heading">
+      <BackLink to="/staff/inventory-movements" label="Back to inventory movements" />
+      <h1>{note?.number ?? "Inventory movement"}</h1>
+    </header>
     {result?.error && <p className="rh-alert" role="alert">{result.error}</p>}
     {note && <>
       <p>{note.kind === "GRN" ? "Goods received note" : "Goods issue note"} · {sources[note.source]}</p>

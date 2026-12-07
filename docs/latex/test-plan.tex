@@ -355,7 +355,7 @@ Each row below will be executed as a separate test case. A case will pass only w
 6 & POS & Submit event \texttt{EVT-100} twice. & One sale effect, one GIN, and one invoice will exist. & Replay \\\hline
 7 & Technician & Search PH-A Inventory for a product listed only at PH-B and a different inactive product listed at PH-A. Repeat with Show inactive selected. & The PH-B product and its lots and quantities will be absent in both searches. The inactive PH-A product will appear only with Show inactive and will show on-hand stock and zero sellable units. & Pharmacy scope \\\hline
 8 & Manager & Add an active product at PH-A, then query PH-A Inventory by its product ID. & The product will appear as active with zero on hand, zero sellable units, and no lots. & Zero stock \\\hline
-9 & Technician & Search for a sale by invoice number, open its GIN, and filter movements to GRNs. Try the sale and GIN from a different pharmacy. & The sale and note will show their linked documents and posted quantities; the other pharmacy will receive 404. & Document views \\\hline}
+9 & Technician & Search for a sale by invoice number, open its GIN, and filter movements to GRNs. Try the sale and GIN from a different pharmacy. & The sale and note will show their linked documents and posted quantities; the other pharmacy will receive 404. & Document views \\\hline
 }
 
 \testScript{T05}{M05 Adjustments and Cycle Counts}{
@@ -372,7 +372,7 @@ Each row below will be executed as a separate test case. A case will pass only w
 3 & Scheduler & Classify a lot expiring \texttt{2026-11-29}. & The lot will remain unexpired and sellable. & After boundary \\\hline
 4 & Scheduler & Run the daily alert job twice for the same fixtures. & One alert per lot, threshold, and run date will exist. & Deduplication \\\hline
 5 & POS & Attempt a sale from each of the three lots. & Sales from the first two will fail; the third will be eligible. & Enforcement \\\hline
-6 & Technician & Attempt to dispose of 6 from stock 5. Dispose of 2 from the expired lot and return 1 from the unexpired lot. & The first attempt will create no GIN. The disposal and return will each create a GIN. Lost values will be \$8 and \$4, respectively. & Stock removal \\\hline}
+6 & Technician & Attempt to dispose of 6 from stock 5. Clear the prefilled Expired reason and attempt to dispose of 2 from the expired lot. Enter a different reason and submit. Attempt an unexpired disposal and a return without a reason, then return 1 with a reason. & The over-stock and missing-reason attempts will create no GIN. The expired disposal will create a GIN with the reason entered by staff. The return with a reason will create one GIN. Lost values will be \$8 and \$4, respectively. & Stock removal \\\hline}
 
 \testScript{T07}{M07 Suppliers and Purchase Orders}{
 1 & Pharmacist & Dispatch unapproved PO-100. & Dispatch will be denied and the supplier adapter will not be called. & Forbidden transition \\\hline

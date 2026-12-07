@@ -864,3 +864,21 @@ it("opens a completed sale, follows its GIN, and shows the stock-out lot", async
   expect(screen.getByText("−2")).toBeTruthy();
   expect(screen.getByRole("link", { name: "SI-000001" }).getAttribute("href")).toBe("/staff/sales/sale-1");
 });
+
+it("prefills an expired disposal reason and submits the edited text", async () => {
+  signedInAs(technician);
+  routes["GET /stores/store-montclair/inventory"] = [200, { items: [amoxStock], nextCursor: null }];
+  routes["POST /stores/store-montclair/inventory-issues"] = (body) => {
+    expect(body).toEqual({ lotId: "lot-amox-0", source: "DISPOSAL", quantity: 1, reason: "Damaged package" });
+    return [201, { ginNumber: "GIN-000002", lostValueCents: 400 }];
+  };
+  renderAt("/staff/expiring/remove/lot-amox-0?productId=prod-amox");
+  const reason = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Reason" });
+  expect(reason.value).toBe("Expired");
+  fireEvent.change(reason, { target: { value: "" } });
+  expect(reason.validity.valueMissing).toBe(true);
+  fireEvent.change(reason, { target: { value: "Damaged package" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: /Quantity/ }), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record removal" }));
+  expect(await screen.findByText(/Recorded GIN-000002/)).toBeTruthy();
+});

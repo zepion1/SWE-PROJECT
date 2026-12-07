@@ -241,7 +241,7 @@ F8 & Physical counts & During a physical count (cycle count), staff members will
 \textbf{Expiration Management}} \\ \hline
 F9 & Expiration tracking & The system will keep the expiration date of every lot and show a dashboard of items that have expired or will expire within 30, 60, or 90 days. \\ \hline
 F10 & Expiration alerts and sale block & Once a day, the system will alert the Pharmacist/Manager and the Technician about expired and soon-to-expire items. Expired stock won't be able to be sold: the system will block the sale. \\ \hline
-F11 & Use-first advice and disposal records & When a product has more than one lot on hand, the system will recommend using the lot that expires first. When expired items are disposed of, or when products are returned to the supplier, staff members will record it and the system will calculate the lost value in dollars. \\ \hline
+F11 & Use-first advice and disposal records & When a product has more than one lot on hand, the system will recommend using the lot that expires first. When expired items are disposed of, or when products are returned to the supplier, staff members will record it and the system will calculate the lost value in dollars. The system will require a reason for every removal. When staff dispose of an expired lot, the system will prefill the reason with Expired and allow staff to edit or replace the text before submitting. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Reordering and Suppliers}} \\ \hline
 F12 & Supplier records and reorder points & Staff members will keep a record for each supplier (contact details, delivery lead time, minimum order, prices) and set a reorder point for each product: the stock level at which the system will recommend ordering more. \\ \hline
@@ -401,7 +401,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \item The system will record a quantity discrepancy and an incorrect delivery.
 \end{enumerate}
 
-\textbf{Completion of an incorrect delivery.} The Pharmacist / Manager confirms the physical quantities of ordered, unexpired products that the pharmacy will keep and enters an explanation. Extra and expired products will be returned to the supplier and excluded from the GRN. The system will generate one GRN containing the confirmed kept quantities, link it to the purchase order and any selected invoice, update stock, and derive the purchase-order status from the total quantities on its linked GRNs. A later delivery will generate a separate GRN. A later invoice can be matched against accepted quantities without changing the GRN or stock.
+\textbf{Completion of an incorrect delivery.} The Pharmacist / Manager confirms the physical quantities of ordered, unexpired products that the pharmacy will keep and enters an explanation. Extra and expired products will be returned to the supplier and excluded from the GRN. The system will generate one GRN containing the confirmed kept quantities, link it to the purchase order and any selected invoice, update stock, and derive the purchase-order status from the total quantities on its linked GRNs. A later delivery will generate a separate GRN. The system will be able to match a later invoice against accepted quantities without changing the GRN or stock.
 
 \clearpage
 \subsubsection*{UC-01 activity diagram. Receive stock}
