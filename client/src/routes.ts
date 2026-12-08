@@ -153,14 +153,6 @@ export const staffScreens: ScreenSpec[] = [
 
 export const publicScreens: ScreenSpec[] = [
   {
-    path: "/nearby",
-    title: "Find a pharmacy",
-    module: "M11",
-    requirements: ["F21"],
-    iteration: 5,
-    summary: "Nearest RedHawk pharmacies with your item in stock, by ZIP code or (with consent) your location.",
-  },
-  {
     path: "/account",
     title: "My account",
     module: "M15",

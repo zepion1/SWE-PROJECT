@@ -16,7 +16,6 @@ export function PublicLayout() {
             <NavLink to="/" end>
               Search
             </NavLink>
-            <NavLink to="/nearby">Find a pharmacy</NavLink>
             <NavLink to="/account">My account</NavLink>
             <NavLink to="/staff/login">Staff sign-in</NavLink>
           </nav>
