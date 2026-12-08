@@ -52,7 +52,7 @@ Team Seal-SIMD
 
 \subsection{1.1. What RedHawk Pharmacy does}
 
-RedHawk Pharmacy helps pharmacy staff order products, receive deliveries, track stock by lot and expiration date, and record sales. Technicians and managers work with records for their assigned pharmacy. A System Administrator manages staff accounts and can review the audit log.
+RedHawk Pharmacy helps pharmacy staff order products, receive deliveries, track stock by lot and expiration date, and record sales. Technicians and managers work with records for their assigned pharmacy. A System Administrator manages staff accounts and can review the audit log. Customers can use the public medication search to check availability and cash prices without a staff account.
 
 \subsection{1.2. How inventory changes}
 
@@ -94,7 +94,7 @@ Sale sync conflict & An offline sale the server could not post when it was sent 
 
 \textbf{Demo address (placeholder)} \url{https://redhawk-demo.example.invalid}
 
-Open the demo address in your web browser.
+Open the demo address in your web browser. The home page opens to the public medication search. Staff use \textbf{Staff sign-in} to reach their pharmacy’s work area.
 
 Appendix A contains optional instructions for self-hosting RedHawk Pharmacy (running the server on your own machine).
 
@@ -108,9 +108,9 @@ The sidebar shows the screens available to your role. To try the handoff between
 \section{4. Inventory and movement documents}
 \subsection{4.1. Find products and lots}
 
-Open \textbf{Inventory} and search by brand name, generic name, or National Drug Code (NDC). Figure~\ref{fig:inventory} shows the search and lot controls. \textbf{On hand} includes physical units represented by posted stock movements. \textbf{Sellable} counts the units currently eligible for checkout. Expand a product row to see its lots, quantities, expiration dates, and statuses. Check \textbf{Show depleted lots} to see previously stocked lots with zero units.
+Use \textbf{Inventory} to check how much stock the pharmacy has and how much is eligible for sale. Search by brand name, generic name, or National Drug Code (NDC). Figure~\ref{fig:inventory} shows the search and lot controls. \textbf{On hand} includes physical units represented by posted stock movements. \textbf{Sellable} counts the units currently eligible for checkout. Expand a product row to see its lots, quantities, expiration dates, and statuses. Check \textbf{Show depleted lots} to see previously stocked lots with zero units.
 
-Managers can select \textbf{Add product} to create a listing for their pharmacy. Enter the product details and the pharmacy's cash price. The activation control in \textbf{Status} lets a manager deactivate or reactivate a listing. Use \textbf{Show inactive} to find inactive listings.
+Managers can select \textbf{Add product} to create a listing for their pharmacy. Enter the product details and the pharmacy's cash price. The activation control in \textbf{Status} lets a manager deactivate or reactivate a listing. Deactivating a listing takes it out of sale and public search at that pharmacy. Use \textbf{Show inactive} to find and reactivate it.
 
 \screen{inventory.png}{4.1.1}{Find on-hand stock and open a product's lots.}{fig:inventory}{
   \pointto{1}{.3125}{.3854}{.3125}{.4537}
@@ -131,11 +131,13 @@ Open \textbf{Inventory movements} to find posted documents by number or filter b
 \clearpage
 \section{5. Suppliers, purchase orders, and invoices}
 
+Use a purchase order to tell a supplier what the pharmacy wants to buy. Use the purchase invoice to record what the supplier charged. The order shows what was ordered, received, and billed separately, so staff can check a delivery or invoice against the original order.
+
 \begin{enumerate}
 \item As a manager, open \textbf{Suppliers} to add a supplier or review its contacts and available prices.
 \item Open \textbf{Purchase orders} and select \textbf{New purchase order} (Figure~\ref{fig:orders}, marker 1). Choose a supplier. Search for each product by name or NDC and enter the ordered quantity, unit price, and any estimated line tax. Review the total.
 \item Select \textbf{Save draft} if you intend to review the order later. Open the draft, choose \textbf{Approve}, then \textbf{Send to supplier}, or reject the draft with a reason. Select \textbf{Send now} when the order is ready to send immediately. The local demonstration records dispatch through the demo supplier adapter.
-\item On an eligible order, expand \textbf{Record purchase invoice}. Enter the supplier's invoice number and date, the billed quantities, unit prices, and tax. Review the comparison with the purchase order, then select \textbf{Link invoice}.
+\item When an approved order still has units eligible for billing, expand \textbf{Record purchase invoice}. Enter the supplier's invoice number and date, the billed quantities, unit prices, and tax. Review the comparison with the purchase order, then select \textbf{Link invoice}.
 \item Open the purchase order later to review its invoices and quantities received. If the supplier cancels the entire outstanding remainder, use \textbf{Cancel undelivered remainder} and enter the supplier reference.
 \end{enumerate}
 
@@ -150,6 +152,8 @@ A supplier can invoice part of an order, and later invoices can cover the remain
 \clearpage
 \section{6. Receive a delivery}
 
+Inspect a delivery to record what arrived and what the pharmacy keeps. A technician counts the stock, and a manager resolves any discrepancy before those quantities are posted.
+
 \begin{enumerate}
 \item As a technician, open \textbf{Deliveries} and choose an order under \textbf{Ready for inspection}. Select the shipment invoice if it is available. Use \textbf{Receive without selecting an invoice} when the invoice for the delivery is unavailable. A later invoice can match quantities already received on the order.
 \item Count the packages. Record the printed NDC, lot number, expiration date and quantity for each lot. NDC suggestions are available while typing, and the technician can enter the NDC printed on a package.
@@ -163,7 +167,10 @@ For a partial delivery, the order will show received and remaining quantities. U
   \pointto{1}{.34}{.55}{.28}{.55}
 }{\textbf{1} Look under \textbf{Awaiting confirmation} for deliveries sent by a technician. The example queue is empty.}
 
+\clearpage
 \section{7. Record a physical count}
+
+Use a physical count to compare what is on the shelf with the quantity in Inventory. Enter the total you counted for the lot. The app calculates the difference if a correction is needed.
 
 \begin{enumerate}
 \item Open \textbf{Counts \& corrections} and select \textbf{Record count}. Follow the numbered controls in Figure~\ref{fig:count}. Search by product name or NDC and select the counted lot. You can also start from \textbf{Count} beside an expanded lot in Inventory.
@@ -179,11 +186,12 @@ For a partial delivery, the order will show received and remaining quantities. U
   \pointto{4}{.22}{.86}{.18}{.86}
 }{\textbf{1} Search and select the counted lot. \quad \textbf{2} Enter the physical quantity. \quad \textbf{3} Give the reason and explanation. \quad \textbf{4} Record the count.}
 
+\clearpage
 \section{8. Review expiration and record stock removals}
 
-Open \textbf{Expiring items}. Choose a 30-, 60-, or 90-day window to see expired lots and lots expiring within that period. If today's expiration alerts are available, expand them and open an alert to see its lot. A lot becomes unsellable on its expiration date in the pharmacy's local time. The \textbf{Use first} label identifies the eligible lot with the earliest expiration.
+Use \textbf{Expiring items} to plan which lots to use first and identify stock that needs removal. Choose a 30-, 60-, or 90-day window to see expired lots and lots expiring within that period. If today's expiration alerts are available, expand them and open an alert to see its lot. A lot becomes unsellable on its expiration date in the pharmacy's local time. The \textbf{Use first} label identifies the eligible lot with the earliest expiration.
 
-Select \textbf{Record removal} from \textbf{Expiring items} or \textbf{Remove stock} from an Inventory lot. Choose \textbf{Disposal} or \textbf{Supplier return} and enter the quantity. The \textbf{Reason} field starts with \textbf{Expired} when disposing of an expired lot. You can edit or replace that text. Every removal requires a reason. Select \textbf{Record removal}. A supplier return can include unexpired stock. The confirmation shows the GIN number and value of the stock removed.
+Select \textbf{Record removal} from \textbf{Expiring items} or \textbf{Remove stock} from an Inventory lot. Choose \textbf{Disposal} for units the pharmacy discards or \textbf{Supplier return} for units it sends back. Enter the quantity being removed. The \textbf{Reason} field starts with \textbf{Expired} when disposing of an expired lot. You can edit or replace that text. Every removal requires a reason. Select \textbf{Record removal}. A supplier return can include unexpired stock. The confirmation shows the GIN number and value of the stock removed.
 
 \screen{expiration.png}{8.1}{Choose an expiration window and open a removal form.}{fig:expiration}{
   \pointto{1}{.33}{.24}{.26}{.27}
@@ -195,9 +203,11 @@ Select \textbf{Record removal} from \textbf{Expiring items} or \textbf{Remove st
 \section{9. Checkout and sales history}
 \subsection{9.1. Ring up a sale}
 
+Use Checkout to assemble a sale and verify what the customer will be charged. Completing an online sale checks availability and posts the sale and stock issue together.
+
 \begin{enumerate}
 \item As a technician or manager, open \textbf{Checkout}. Search by name or NDC, then select a result to add it to the cart (Figure~\ref{fig:checkout}, marker 1).
-\item Select a cart line and use the number pad to enter its quantity. Check the quantity, unit price, line total and overall total.
+\item Select a cart line and use the number pad to enter its quantity. Use the remove button beside a line to take it out of the sale. Check the quantity, unit price, line total and overall total.
 \item Select \textbf{Complete sale}. An approved sale shows a sales invoice number. The app creates one invoice and one GIN, using eligible stock from the earliest-expiring lots. If the sale is rejected, the cart remains available for correction.
 \item Open the invoice from the confirmation or use \textbf{Sales history} to search by invoice number. Open the linked GIN to see which lots supplied the sale.
 \end{enumerate}
@@ -219,6 +229,8 @@ Open \textbf{Sales history} from the sidebar or the link at the top of Checkout.
 
 \subsection{9.3. Checkout during a connection outage}
 
+Offline checkout lets staff continue keeping a record of sales during an outage. Pending sales still need the server to check and post them after reconnection.
+
 Open Checkout while signed in and connected so it can load the pharmacy catalog. Keep the page open during the outage. When you finish a sale while disconnected, Checkout stores it in the browser and marks it pending synchronization. Central inventory changes when the server accepts the sale.
 
 On reconnection while Checkout is open, the app attempts to synchronize pending sales. Use \textbf{Sync pending sales} to retry or to resume after signing back in on the same browser and account. The server uses each sale's saved identifier, so retrying after a lost reply does not post it twice.
@@ -228,7 +240,7 @@ Open \textbf{Sale sync conflicts} to review offline sales the server could not p
 \clearpage
 \section{10. Administration}
 
-Sign in as a System Administrator and open \textbf{Administration}. Select \textbf{Create staff account}, enter the username, email, display name and password, and choose the role and pharmacy. Open a locked account to select \textbf{Unlock account}. Use the audit log to look up recorded actions and their actors.
+Use \textbf{Administration} to give staff their own accounts or to see who recorded an action. Sign in as a System Administrator. Select \textbf{Create staff account}, enter the username, email, display name and password, and choose the role and pharmacy. The role determines the staff member’s permissions, and the pharmacy determines which store records they can work with. Open a locked account and select \textbf{Unlock account} to restore sign-in access. Use the audit log to look up recorded actions and their actors.
 
 \section{11. Troubleshooting and current scope}
 
@@ -244,8 +256,9 @@ Barcode scanner integration is deferred.
 \clearpage
 \section{12. Reorder suggestions and stock alerts}
 
-Open \textbf{Forecasts \& recommendations} as a Pharmacist/Manager, choose \textbf{Stock thresholds}, and select a product.
-Under \textbf{Stock thresholds}, set the low-stock threshold for the dashboard and the reorder point for replenishment suggestions. Enter a target stock if the pharmacy needs a specific replenishment level, then select \textbf{Save thresholds}.
+Reorder recommendations help managers decide when to buy more and how much to order. The \textbf{low-stock threshold} flags a product on the dashboard. The \textbf{reorder point} is the sellable quantity at or below which the app can suggest buying more. The \textbf{target stock} is the quantity you want after replenishment. For example, with 5 sellable units, a reorder point of 20 and a target of 40, the app suggests ordering 35 units.
+
+In \textbf{Forecasts \& recommendations}, select \textbf{Stock thresholds}, choose a product, and enter its settings. Leave the target blank to use the app’s calculated target. Select \textbf{Save thresholds}.
 
 \screen{i5-thresholds.png}{12.1}{Set the selected product’s stock thresholds.}{fig:i5-thresholds}{
   \pointto{1}{0.67}{0.31}{0.67}{0.43}
@@ -261,7 +274,7 @@ Return to the recommendation list and select \textbf{Refresh recommendations} to
 }{\textbf{1} Refresh the list. \quad \textbf{2} Select the product name.}
 
 \clearpage
-To act on a reorder suggestion, keep or edit the quantity. Select \textbf{Send now} to approve the purchase order and send it to the supplier, or \textbf{Save draft} to review it later. Select \textbf{View purchase order} to see its status. Select \textbf{Dismiss} to remove a recommendation from the pending list.
+The recommendation shows the sellable stock, the point that triggered the recommendation, and the replenishment target. Keep the suggested quantity or enter the amount you want to order. Select \textbf{Send now} to approve the purchase order and send it to the supplier, or \textbf{Save draft} to review it later. Select \textbf{View purchase order} to see its status. Select \textbf{Dismiss} to remove a recommendation from the pending list.
 
 \screen{i5-reorder.png}{12.3}{Review and act on a reorder recommendation.}{fig:i5-reorder}{
   \pointto{1}{0.44}{0.62}{0.44}{0.75}
@@ -272,7 +285,7 @@ To act on a reorder suggestion, keep or edit the quantity. Select \textbf{Send n
 
 \section{13. Demand forecasts}
 
-In \textbf{Forecasts \& recommendations}, open \textbf{Demand forecast} and select a product and a 7-, 30-, or 90-day period, then select \textbf{View forecast}. The estimate uses recorded sales. When sales history is limited, the page labels the result as provisional. Forecasts do not change stock or send purchase orders.
+A demand forecast estimates how many units customers may buy over the period you choose. Managers can use it when planning replenishment. In \textbf{Forecasts \& recommendations}, open \textbf{Demand forecast} and select a product and a 7-, 30-, or 90-day period, then select \textbf{View forecast}. The estimate uses recorded sales. When sales history is limited, use the result as a rough estimate. For a product with no recorded sales, the forecast shows zero and includes the limited-history note. Forecasts do not change stock or send purchase orders.
 
 \screen{i5-forecast.png}{13.1}{View estimated demand and the sales-history note.}{fig:i5-forecast}{
   \pointto{1}{0.32}{0.36}{0.32}{0.53}
@@ -283,7 +296,7 @@ In \textbf{Forecasts \& recommendations}, open \textbf{Demand forecast} and sele
 \clearpage
 \section{14. Public medication search}
 
-On the public home page, enter a brand name, generic name, or NDC in \textbf{Medication} and select \textbf{Search}. Results show the cash price and an availability category. Insurance pricing can differ. For Schedule II products, contact the pharmacy for availability.
+Use the public search to check whether a medication is available and see its cash price before visiting a pharmacy. On the public home page, enter a brand name, generic name, or NDC in \textbf{Medication} and select \textbf{Search}. Each match shows its strength, form, cash price, and availability. \textbf{Low Stock} means some sellable units remain. \textbf{Out of Stock} means none are available. The cash price is the price before insurance. For Schedule II products, contact the pharmacy for availability.
 
 \screen{i5-search.png}{14.1}{Search for a medication and read its availability and price.}{fig:i5-search}{
   \pointto{1}{0.28}{0.27}{0.28}{0.35}
@@ -294,7 +307,7 @@ On the public home page, enter a brand name, generic name, or NDC in \textbf{Med
 \clearpage
 \section{15. Staff dashboard}
 
-Select \textbf{Dashboard} to see low-stock products, expiring and expired lots, and pending orders for your pharmacy. Use the links across the top to switch between dashboard views. \textbf{Low stock} shows how many sellable units remain and the configured threshold for each product. Select the heading of the displayed panel to open its workflow. Pharmacist/Managers can also open \textbf{Reorder recommendations} or \textbf{Inventory warnings} from the dashboard.
+Select \textbf{Dashboard} to see low-stock products, expiring and expired lots, and pending orders for your pharmacy. Use the links across the top to switch between dashboard views. \textbf{Low stock} shows how many sellable units remain and the configured threshold for each product. Select the heading of the displayed panel to open its workflow. Managers can also open \textbf{Reorder recommendations} to review suggested purchases or \textbf{Inventory warnings} to investigate stock activity. A movement warning compares the day’s total units received and issued with the product’s average daily movement at that pharmacy over the preceding 30 days. A warning appears when the total exceeds both 5 units and three times that daily average. A normal bulk delivery can trigger one. Use \textbf{Inventory movements} to check which receipts or issues account for the total.
 
 \screen{i5-dashboard.png}{15.1}{Switch dashboard views and check low-stock quantities.}{fig:i5-dashboard}{
   \pointto{1}{0.86}{0.1}{0.86}{0.16}
@@ -325,7 +338,7 @@ npm run db:seed
 npm run dev
 \end{verbatim}
 
-Keep the development terminal open and visit \url{http://localhost:5173/staff/login}. On an existing installation, stop the server before applying migrations, then start it again. If the local site does not connect, check that the development command is running and that you opened port 5173.
+Keep the development terminal open and visit \url{http://localhost:5173}. Use the home page for public search, or select \textbf{Staff sign-in} for the staff screens. On an existing installation, stop the server before applying migrations, then start it again. If the local site does not connect, check that the development command is running and that you opened port 5173.
 
 \subsection{A.2. Local accounts and environment}
 
