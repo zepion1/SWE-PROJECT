@@ -916,3 +916,26 @@ describe("reorder recommendation order actions", () => {
     ]);
   });
 });
+
+it("looks up pharmacies for the selected medication and returns to the same results", async () => {
+  routes["GET /public/search"] = [200, [{
+    productId: "prod-amox", name: "Amoxicillin", availability: "In Stock", cashPrice: "10.99",
+    strength: "500 mg", dosageForm: "Capsule", genericAlternatives: [], pricingNote: "Insurance pricing may differ",
+  }]];
+  routes["GET /public/nearby"] = [200, [{
+    storeId: "store-montclair", name: "RedHawk Pharmacy Montclair", address: "1 Normal Ave, Montclair, NJ",
+    distanceMiles: 0.5, directionsUrl: null,
+  }]];
+
+  renderAt("/");
+  fireEvent.change(screen.getByLabelText("Medication"), { target: { value: "Amoxicillin" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Find a pharmacy for Amoxicillin" }));
+  expect(screen.getByRole("heading", { name: "Find a pharmacy for Amoxicillin" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("ZIP code"), { target: { value: "07043" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find pharmacies" }));
+  expect(await screen.findByText("RedHawk Pharmacy Montclair")).toBeTruthy();
+  expect(urls).toContain("/api/v1/public/nearby?productId=prod-amox&zip=07043");
+  fireEvent.click(screen.getByRole("link", { name: "Back to medication search" }));
+  expect(screen.getByRole("link", { name: "Find a pharmacy for Amoxicillin" })).toBeTruthy();
+});

@@ -38,7 +38,7 @@ export class StubGeocoder implements GeocoderPort {
   }
 
   directionsUrl(to: { lat: number; lng: number }) {
-    return this.available ? `https://maps.example/directions?to=${to.lat},${to.lng}` : null;
+    return this.available ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${to.lat},${to.lng}`)}` : null;
   }
 }
 

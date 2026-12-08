@@ -4,6 +4,7 @@ import { AuthProvider } from "./auth/AuthContext";
 import { Placeholder } from "./components/Placeholder";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { StaffLayout } from "./layouts/StaffLayout";
+import { NearbyPage } from "./pages/public/NearbyPage";
 import { SearchPage } from "./pages/public/SearchPage";
 import { AdminPage, AuditLogPage, NewStaffAccountPage, StaffAccountPage } from "./pages/staff/AdminPage";
 import { DeliveriesPage, InspectDeliveryPage, ReviewDeliveryPage } from "./pages/staff/DeliveriesPage";
@@ -48,6 +49,7 @@ export function App() {
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<SearchPage />} />
+          <Route path="/nearby" element={<NearbyPage />} />
           {publicScreens.map((s) => (
             <Route key={s.path} path={s.path} element={<Placeholder spec={s} />} />
           ))}

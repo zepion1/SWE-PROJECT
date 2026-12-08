@@ -20,6 +20,7 @@ export function proximityRouter(ctx: AppContext): Router {
 
   // Location data stays in this handler's memory: do not log req.query here (T57).
   r.get("/public/nearby", async (req, res) => {
+    res.set("Cache-Control", "no-store");
     const q = parse(nearbyQuery, req.query);
     const origin: Origin = q.zip !== undefined ? { zip: q.zip } : { lat: q.lat!, lng: q.lng! };
     ok(req, res, await ctx.proximity.nearby(q.productId, origin));
