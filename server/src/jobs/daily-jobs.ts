@@ -36,6 +36,7 @@ export async function runDailyJobs(ctx: AppContext): Promise<JobOutcome[]> {
   const outcomes: JobOutcome[] = [];
 
   for (const { id: storeId } of stores) {
+    outcomes.push(await attempt(`reorder:${storeId}`, () => ctx.reorder.evaluateStore(storeId)));
     outcomes.push(
       await attempt(`expiry-alerts:${storeId}`, () =>
         ctx.dashboard.runDailyAlerts(storeId, ctx.expiration.todayForStore(storeId)),

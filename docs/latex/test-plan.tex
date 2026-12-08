@@ -135,7 +135,7 @@ O9 & Tests will produce repeatable checks of existing behavior and acceptance re
 
 \subsection{2.3 Bottom-Up Incremental Integration Plan}\label{integration-plan}
 
-The team will use bottom-up incremental integration. I1 will exercise the M13 audit writer directly. In I2--I5, the team will test callers after their dependencies. Each stage will add its named tests and rerun the earlier cases. The team will run I1--I4 with \texttt{npm run test:integration}. The team will use \texttt{npm run test:integration -- I5} to add the I5 count, expiration, and POS cases. The runner will stop if any stage fails. I5 cases will run in the dependency order shown in Table 2.3.1. I6 will test the complete system.
+The team will use bottom-up incremental integration. I1 will exercise the M13 audit writer directly. In I2--I5, the team will test callers after their dependencies. Each stage will add its named tests and rerun the earlier cases. The team will run I1--I4 with \texttt{npm run test:integration}. The team will use \texttt{npm run test:integration -- I5} to add the I5 count, expiration, POS, forecast, reorder, medication-search, and dashboard cases. The runner will stop if any stage fails. I5 will exercise forecasting, reorder, public availability, and the dashboard after the underlying identity, catalog, stock and ordering tests. I6 will test the complete system.
 
 Figure 2.3.1 shows the planned calls among M01--M16. Each arrow points from caller to callee. M05 and M14 will each be integrated with M04 after M04 passes its tests. Drivers will invoke modules with no numbered caller. Work Paper 2 lists the module names.
 
@@ -389,7 +389,9 @@ Each row below will be executed as a separate test case. A case will pass only w
 2 & Scheduler & Evaluate stock 5. & One suggestion for 7 units will be active. & Boundary \\\hline
 3 & Scheduler & Evaluate stock 6. & No reorder suggestion will be created. & Above boundary \\\hline
 4 & Scheduler & Repeat case 1. & No duplicate active suggestion will be created. & Replay \\\hline
-5 & Manager & Accept 8, change to 10, and reject in reset cases. & Draft requests will be 8, 10, and none respectively. & Decisions \\\hline}
+5 & Manager & Accept 8, change to 10, and reject in reset cases. & Draft requests will be 8, 10, and none respectively. & Decisions \\\hline
+6 & Scheduler & With no prior movement, evaluate days with 5 and 6 units received. & Only the 6-unit day will be flagged. & Minimum boundary \\\hline
+7 & Scheduler & With 60 units moved across the preceding 30 complete days, evaluate 6 units and then 7 on a pharmacy-local day. Replay the last event and repeat evaluation. & Only 7 units will trigger a warning. Replay and repeat evaluation will leave one warning for that product and day. & Historical boundary and replay \\\hline}
 
 \testScript{T09}{M09 Sales History and Forecasting}{
 1 & Manager & Request a 7-day forecast for 30 days of sales at 2 units/day. & A deterministic forecast labeled 7 days will return. & Supported \\\hline

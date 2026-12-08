@@ -17,6 +17,10 @@ export function forecastingRouter(ctx: AppContext): Router {
   const r = Router();
   const gate = createAccessGate(ctx.identity);
 
+  r.get("/stores/:storeId/forecast-products", gate("REVIEW_FORECASTS", { pharmacyParam: "storeId" }), (req, res) => {
+    ok(req, res, ctx.forecasting.listProducts(requestContext(req)));
+  });
+
   // The listing must belong to the context pharmacy; the service filters by it.
   r.get("/forecast/:storeProductId", gate("REVIEW_FORECASTS"), (req, res) => {
     const { days } = parse(forecastQuery, req.query);

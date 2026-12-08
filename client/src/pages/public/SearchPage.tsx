@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { INSURANCE_PRICING_NOTE, type PublicProductResult } from "@pharma/shared";
-import { api, ApiClientError } from "../../api/client";
+import { type PublicProductResult } from "@pharma/shared";
+import { api, describeError } from "../../api/client";
 
 /**
  * Customer medication search (M10: F19, F20, F22). Wired to GET /api/v1/public/search.
@@ -20,11 +20,7 @@ export function SearchPage() {
       setResults(await api.get<PublicProductResult[]>(`/public/search?q=${encodeURIComponent(query)}`));
     } catch (err) {
       setResults(null);
-      if (err instanceof ApiClientError && err.code === "NOT_IMPLEMENTED") {
-        setMessage("Medication search is coming in Iteration 5.");
-      } else {
-        setMessage(err instanceof Error ? err.message : "Search failed");
-      }
+      setMessage(describeError(err));
     } finally {
       setBusy(false);
     }
@@ -44,7 +40,6 @@ export function SearchPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="e.g. Atorvastatin or 09999-0102-30"
-            minLength={2}
             required
           />
         </div>
@@ -59,12 +54,16 @@ export function SearchPage() {
         </div>
       ) : null}
 
-      {results ? (
+      {results?.length === 0 && <p role="status">No medications matched your search.</p>}
+      {results?.length ? (
         <ul aria-label="Search results">
           {results.map((r) => (
             <li key={r.productId} className="rh-card" style={{ marginTop: 12 }}>
               <strong>{r.name}</strong> {r.strength} {r.dosageForm} · {r.availability} · ${r.cashPrice}
-              <div className="rh-muted">{INSURANCE_PRICING_NOTE}</div>
+              <div className="rh-muted">{r.pricingNote}</div>
+              {r.genericAlternatives.length > 0 && (
+                <div>Generic alternatives: {r.genericAlternatives.map((item) => item.name).join(", ")}</div>
+              )}
             </li>
           ))}
         </ul>

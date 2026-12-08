@@ -23,22 +23,27 @@ const context = createContext({ db, adapters: createAdapters(config) });
 const app = createApp(context, clientDirectory);
 
 const lastAlertDate = new Map<string, string>();
-function publishExpirationAlerts() {
+function publishDailyAlerts() {
   const stores = db.prepare("SELECT id FROM stores WHERE active = 1").all() as { id: string }[];
   for (const { id } of stores) {
     try {
       const date = context.expiration.todayForStore(id);
       if (lastAlertDate.get(id) === date) continue;
-      context.expiration.runDailyAlerts(id, date);
+      try {
+        context.reorder.evaluateStore(id);
+      } catch (error) {
+        console.error(`Reorder evaluation failed for ${id}`, error);
+      }
+      context.dashboard.runDailyAlerts(id, date);
       lastAlertDate.set(id, date);
     } catch (error) {
-      console.error(`Expiration alert job failed for ${id}`, error);
+      console.error(`Daily alert job failed for ${id}`, error);
     }
   }
 }
 
-publishExpirationAlerts();
-const alertTimer = setInterval(publishExpirationAlerts, 60_000);
+publishDailyAlerts();
+const alertTimer = setInterval(publishDailyAlerts, 60_000);
 alertTimer.unref();
 const server = app.listen(config.port, () => {
   console.log(`API listening on http://localhost:${config.port}${API_PREFIX} (${config.nodeEnv}, MFA: ${config.mfaMode})`);

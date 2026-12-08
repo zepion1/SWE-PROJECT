@@ -882,3 +882,37 @@ it("prefills an expired disposal reason and submits the edited text", async () =
   fireEvent.click(screen.getByRole("button", { name: "Record removal" }));
   expect(await screen.findByText(/Recorded GIN-000002/)).toBeTruthy();
 });
+
+describe("reorder recommendation order actions", () => {
+  it.each([
+    { action: "Save draft", sent: false, expected: "Draft created" },
+    { action: "Send now", sent: true, expected: "Sent" },
+    { action: "Send now", sent: false, expected: "Approved for sending" },
+  ])("$action shows $expected", async ({ action, sent, expected }) => {
+    signedInAs(manager);
+    const recommendation = {
+      id: "recommendation-1", kind: "REORDER", productName: "Amoxicillin", suggestedQty: 8,
+      status: "PROPOSED", reason: "Low stock", draftOrderId: null, orderStatus: null,
+    };
+    routes["GET /stores/store-montclair/recommendations"] = [200, [recommendation]];
+    routes["POST /recommendations/recommendation-1/review"] = [200, {
+      ...recommendation, status: "ACCEPTED", draftOrderId: "po-1", orderStatus: "DRAFT",
+    }];
+    const approved = { ...draftOrder, status: "APPROVED" };
+    routes["POST /orders/po-1/approve"] = [200, approved];
+    routes["POST /orders/po-1/send"] = sent
+      ? [200, { ...draftOrder, status: "SENT" }]
+      : [503, { code: "DEPENDENCY_UNAVAILABLE", message: "Supplier dispatch is unavailable" }];
+    routes["GET /orders/po-1"] = [200, approved];
+
+    renderAt("/staff/forecasts/recommendations/recommendation-1");
+    fireEvent.click(await screen.findByRole("button", { name: action }));
+
+    expect(await screen.findByText(expected, { exact: false })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "View purchase order" }).getAttribute("href")).toBe("/staff/orders/po-1");
+    expect(calls.filter((call) => call.startsWith("POST /"))).toEqual([
+      "POST /recommendations/recommendation-1/review",
+      ...(action === "Send now" ? ["POST /orders/po-1/approve", "POST /orders/po-1/send"] : []),
+    ]);
+  });
+});

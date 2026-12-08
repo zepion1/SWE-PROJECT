@@ -18,6 +18,19 @@ export function reorderRouter(ctx: AppContext): Router {
     ok(req, res, ctx.reorder.listRecommendations(requestContext(req)));
   });
 
+  r.post("/stores/:storeId/recommendations/refresh", gate("REVIEW_FORECASTS", { pharmacyParam: "storeId" }), (req, res) => {
+    ctx.reorder.evaluateStore(param(req, "storeId"));
+    ok(req, res, ctx.reorder.listRecommendations(requestContext(req)));
+  });
+
+  r.patch("/reorder-settings/:storeProductId", gate("REVIEW_FORECASTS"), (req, res) => {
+    const quantity = z.number().int().nonnegative().max(1_000_000);
+    ctx.reorder.updateSettings(requestContext(req), param(req, "storeProductId"), parse(z.object({
+      reorderPoint: quantity, lowStockThreshold: quantity, reorderTarget: quantity.nullable(),
+    }), req.body));
+    ok(req, res, { saved: true });
+  });
+
   // The recommendation must belong to the context pharmacy; the service filters by it.
   r.post("/recommendations/:id/review", gate("REVIEW_FORECASTS"), (req, res) => {
     ok(req, res, ctx.reorder.reviewSuggestion(requestContext(req), param(req, "id"), parse(reviewBody, req.body)));

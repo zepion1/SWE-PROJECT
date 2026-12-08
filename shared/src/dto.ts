@@ -11,6 +11,8 @@ import type {
   LotStatus,
   PublicAvailabilityLabel,
   PurchaseOrderStatus,
+  RecommendationKind,
+  RecommendationStatus,
   Role,
   ScheduleClass,
 } from "./domain";
@@ -227,6 +229,15 @@ export interface PurchaseInvoiceView {
   priceDifferences: { productId: string; orderedUnitPriceCents: number; invoicedUnitPriceCents: number }[];
 }
 
+export interface ForecastProduct {
+  id: string;
+  name: string;
+  ndc: string;
+  reorderPoint: number;
+  lowStockThreshold: number;
+  reorderTarget: number | null;
+}
+
 export interface ForecastView {
   storeProductId: string;
   horizonDays: ForecastHorizon;
@@ -236,9 +247,22 @@ export interface ForecastView {
   generatedAt: string;
 }
 
+export interface RecommendationView {
+  id: string;
+  storeProductId: string;
+  kind: RecommendationKind;
+  suggestedQty: number | null;
+  reason: string;
+  status: RecommendationStatus;
+  modelVersion: string | null;
+  productName: string;
+  draftOrderId: string | null;
+  orderStatus: PurchaseOrderStatus | null;
+}
+
 export interface DashboardSummary {
   storeId: string;
-  lowStock: { productId: string; name: string }[];
+  lowStock: { productId: string; name: string; sellableQty: number; lowStockThreshold: number }[];
   expiring: { lotId: string; productName: string; bucket: ExpiryBucket }[];
   pendingOrders: { orderId: string; status: PurchaseOrderStatus }[];
   aiAlerts: { alertId: string; type: AlertType; message: string }[];

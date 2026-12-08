@@ -10,7 +10,7 @@ describe("worker and module drivers", () => {
   it("daily jobs isolate failures and report unbuilt modules as skipped", async () => {
     const { ctx } = createTestApp({ seed: true });
     const outcomes = await runDailyJobs(ctx);
-    expect(outcomes.length).toBe(5); // 3 stores + forecasts + notices
+    expect(outcomes.length).toBe(8); // Reorder and alert jobs at three stores, plus forecasts and notices
     expect(outcomes.every((o) => o.status !== "FAILED")).toBe(true);
   });
 
