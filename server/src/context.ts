@@ -67,7 +67,7 @@ export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapter
   const reorder = new ReorderService(infra, forecasting, ordering, audit);
   const publicCatalog = new PublicCatalogService(infra, expiration);
   const proximity = new ProximityService(infra, publicCatalog);
-  const dashboard = new DashboardService(infra, expiration);
+  const dashboard = new DashboardService(infra, expiration, ordering);
   const pos = new PosAdapterService(infra, ledger, audit);
   const customers = new CustomerService(infra);
   const chat = new ChatService(infra, forecasting, reorder);

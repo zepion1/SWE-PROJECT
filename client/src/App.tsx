@@ -13,6 +13,7 @@ import { CheckoutPage } from "./pages/staff/CheckoutPage";
 import { ExpirationPage, StockRemovalPage } from "./pages/staff/ExpirationPage";
 import { PosConflictsPage } from "./pages/staff/PosConflictsPage";
 import { InventoryPage } from "./pages/staff/InventoryPage";
+import { DashboardPage, ForecastsPage } from "./pages/staff/DashboardPage";
 import { LoginPage } from "./pages/staff/LoginPage";
 import { NewOrderPage, OrderDetailPage, OrdersPage } from "./pages/staff/OrdersPage";
 import { NewProductPage, ProductDetailPage } from "./pages/staff/ProductsPage";
@@ -21,6 +22,8 @@ import { publicScreens, staffScreens } from "./routes";
 
 /** Screens that are built. Every other screen in routes.ts renders its <Placeholder>. */
 const BUILT_STAFF_PAGES: Record<string, ComponentType> = {
+  "/staff": DashboardPage,
+  "/staff/forecasts": ForecastsPage,
   "/staff/inventory": InventoryPage,
   "/staff/receive": DeliveriesPage,
   "/staff/adjustments": AdjustmentsPage,
@@ -52,6 +55,9 @@ export function App() {
 
         <Route path="/staff/login" element={<LoginPage />} />
         <Route element={<StaffLayout />}>
+          <Route path="/staff/forecasts/demand" element={<ForecastsPage key="demand" screen="forecast" />} />
+          <Route path="/staff/forecasts/thresholds" element={<ForecastsPage key="thresholds" screen="settings" />} />
+          <Route path="/staff/forecasts/recommendations/:recommendationId" element={<ForecastsPage key="review" screen="review" />} />
           <Route path="/staff/sales/:saleId" element={<SaleDetailPage />} />
           <Route path="/staff/inventory-movements/:kind/:movementId" element={<InventoryMovementDetailPage />} />
           <Route path="/staff/adjustments/new" element={<RecordCountPage />} />

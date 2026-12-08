@@ -364,7 +364,7 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 | **2** | ✅ PR #13 | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permissions per Design Table 9.1.1; migration `002` (GRN/GIN, invoices, delivery checks, count requests, `lot_stock` view); stub routes renamed to Design §8 paths; tests named after Test Plan v1.0 (T01, T02) and Design examples (D16, D18). Offline-sync tables move to Iteration 4 with M14. |
 | **3** | ✅ this PR | **I3:** M04 stock on hand, sales with first-expired-first-out allocation (sales invoice + GIN), correction and removal documents (T04, D03, D04, D16); M07 suppliers, purchase orders (draft, approve or reject, send), purchase invoices matched to the order, receipt status from GRNs (T07, D09, D19); Stock on hand, Purchase orders and Suppliers pages |
 | **4** | ✅ | **I4 receiving and I5 inventory:** M03 delivery inspection (T03); M05 count corrections (T05); M06 expiry alerts and disposals (T06); M14 POS and offline sync with checkout in the staff application (T14) |
-| **5** | proposed | **I5:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12) |
+| **5** | Demo baseline | **I5:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12). The ML forecast model remains on hold. |
 | **6** | proposed | **I5 and I6:** M11 nearby pharmacies (T11); M15 notices (T15); M13 reports (T13); M16 if kept in scope (T16); T17 and the T18 acceptance run |
 
 This order builds the T18 acceptance path first. Each module is still integration-tested against its stage dependencies.

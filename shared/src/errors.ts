@@ -10,6 +10,7 @@ export const ERROR_HTTP_STATUS = {
   CONFLICT: 409,
   INSUFFICIENT_STOCK: 409,
   EXPIRED_LOT: 409,
+  RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
   /** Skeleton only: the endpoint exists but its module is not built yet. */
   NOT_IMPLEMENTED: 501,

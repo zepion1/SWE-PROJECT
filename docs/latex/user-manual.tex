@@ -41,7 +41,7 @@
 \projecttitle{AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System}
 \documentsubtitle{RedHawk Pharmacy User Manual}
 \begin{center}
-Iteration 4 prototype\\
+Iteration 5 prototype\\
 Team Seal-SIMD
 \end{center}
 
@@ -239,17 +239,69 @@ Sign in as a System Administrator and open \textbf{Administration}. Select \text
 \item If expected units have not appeared in Inventory, look for the receipt GRN or check whether the delivery is awaiting manager confirmation.
 \end{itemize}
 
-This edition covers the workflows available through Iteration 4. Barcode scanner integration is deferred.
+Barcode scanner integration is deferred.
 
 \clearpage
 \section{12. Reorder suggestions and stock alerts}
 
+Open \textbf{Forecasts \& recommendations} as a Pharmacist/Manager, choose \textbf{Stock thresholds}, and select a product.
+Under \textbf{Stock thresholds}, set the low-stock threshold for the dashboard and the reorder point for replenishment suggestions. Enter a target stock if the pharmacy needs a specific replenishment level, then select \textbf{Save thresholds}.
+
+\screen{i5-thresholds.png}{12.1}{Set the selected product’s stock thresholds.}{fig:i5-thresholds}{
+  \pointto{1}{0.67}{0.31}{0.67}{0.43}
+  \pointto{2}{0.6}{0.8}{0.6}{0.66}
+  \pointto{3}{0.23}{0.86}{0.18}{0.83}
+}{\textbf{1} Select a product. \quad \textbf{2} Enter the thresholds and optional target. \quad \textbf{3} Save the settings.}
+
+Return to the recommendation list and select \textbf{Refresh recommendations} to evaluate current stock. Select a product in the list to open that recommendation and read its explanation.
+
+\screen{i5-recommendations.png}{12.2}{Refresh and open a reorder recommendation.}{fig:i5-recommendations}{
+  \pointto{1}{0.66}{0.27}{0.61}{0.29}
+  \pointto{2}{0.14}{0.52}{0.1}{0.52}
+}{\textbf{1} Refresh the list. \quad \textbf{2} Select the product name.}
+
+\clearpage
+To act on a reorder suggestion, keep or edit the quantity. Select \textbf{Send now} to approve the purchase order and send it to the supplier, or \textbf{Save draft} to review it later. Select \textbf{View purchase order} to see its status. Select \textbf{Dismiss} to remove a recommendation from the pending list.
+
+\screen{i5-reorder.png}{12.3}{Review and act on a reorder recommendation.}{fig:i5-reorder}{
+  \pointto{1}{0.44}{0.62}{0.44}{0.75}
+  \pointto{2}{0.69}{0.55}{0.69}{0.7}
+  \pointto{3}{0.81}{0.55}{0.81}{0.7}
+  \pointto{4}{0.92}{0.55}{0.92}{0.7}
+}{\textbf{1} Check or edit the quantity. \quad \textbf{2} Save a draft. \quad \textbf{3} Approve and send. \quad \textbf{4} Dismiss.}
+
 \section{13. Demand forecasts}
 
+In \textbf{Forecasts \& recommendations}, open \textbf{Demand forecast} and select a product and a 7-, 30-, or 90-day period, then select \textbf{View forecast}. The estimate uses recorded sales. When sales history is limited, the page labels the result as provisional. Forecasts do not change stock or send purchase orders.
+
+\screen{i5-forecast.png}{13.1}{View estimated demand and the sales-history note.}{fig:i5-forecast}{
+  \pointto{1}{0.32}{0.36}{0.32}{0.53}
+  \pointto{2}{0.69}{0.36}{0.69}{0.53}
+  \pointto{3}{0.9}{0.3}{0.9}{0.45}
+}{\textbf{1} Select a product. \quad \textbf{2} Select the forecast period. \quad \textbf{3} Select View forecast to see the estimate.}
+
+\clearpage
 \section{14. Public medication search}
 
+On the public home page, enter a brand name, generic name, or NDC in \textbf{Medication} and select \textbf{Search}. Results show the cash price and an availability category. Insurance pricing can differ. For Schedule II products, contact the pharmacy for availability.
+
+\screen{i5-search.png}{14.1}{Search for a medication and read its availability and price.}{fig:i5-search}{
+  \pointto{1}{0.28}{0.27}{0.28}{0.35}
+  \pointto{2}{0.94}{0.25}{0.94}{0.34}
+  \pointto{3}{0.48}{0.79}{0.37}{0.82}
+}{\textbf{1} Enter a name or NDC. \quad \textbf{2} Run the search. \quad \textbf{3} Read the availability and cash price.}
+
+\clearpage
 \section{15. Staff dashboard}
 
+Select \textbf{Dashboard} to see low-stock products, expiring and expired lots, and pending orders for your pharmacy. Use the links across the top to switch between dashboard views. \textbf{Low stock} shows how many sellable units remain and the configured threshold for each product. Select the heading of the displayed panel to open its workflow. Pharmacist/Managers can also open \textbf{Reorder recommendations} or \textbf{Inventory warnings} from the dashboard.
+
+\screen{i5-dashboard.png}{15.1}{Switch dashboard views and check low-stock quantities.}{fig:i5-dashboard}{
+  \pointto{1}{0.86}{0.1}{0.86}{0.16}
+  \pointto{2}{0.17}{0.78}{0.12}{0.78}
+}{\textbf{1} Switch dashboard views. \quad \textbf{2} Select a low-stock product to open it.}
+
+\clearpage
 \section{16. Find nearby pharmacies}
 
 \section{17. Reports}

@@ -50,10 +50,10 @@ describe("skeleton routing", () => {
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
   });
 
-  it("public search is reachable without an account and not yet implemented (501)", async () => {
+  it("public search returns a successful response without an account", async () => {
     const res = await request(app).get("/api/v1/public/search").query({ q: "atorvastatin" });
-    expect(res.status).toBe(501);
-    expect(res.body.error.code).toBe("NOT_IMPLEMENTED");
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(expect.any(Array));
   });
 
   it("nearby search requires a ZIP or a consented location", async () => {
