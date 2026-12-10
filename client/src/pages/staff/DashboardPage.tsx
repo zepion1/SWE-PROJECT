@@ -338,8 +338,10 @@ export function ForecastsPage({ screen = "list" }: { screen?: ForecastScreen }) 
           <button className={row.kind === "REORDER" ? "rh-button rh-button--secondary" : "rh-button"} disabled={busy}>
             {row.kind === "REORDER" ? "Save draft" : "Acknowledge"}
           </button>
-          {row.kind === "REORDER" && <button className="rh-button" value="send" disabled={busy}>Send now</button>}
-          <button type="button" className="rh-button rh-button--secondary" disabled={busy} onClick={() => void review(row.id, "REJECT")}>Dismiss</button>
+          {row.kind === "REORDER" && <>
+            <button className="rh-button" value="send" disabled={busy}>Send now</button>
+            <button type="button" className="rh-button rh-button--secondary" disabled={busy} onClick={() => void review(row.id, "REJECT")}>Dismiss</button>
+          </>}
         </div>
       </form> : <p>{recommendationStatus(row)}
         {row.draftOrderId && <> · <Link to={`/staff/orders/${row.draftOrderId}`}>View purchase order</Link></>}</p>}
