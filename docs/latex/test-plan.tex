@@ -303,9 +303,9 @@ T01--T15 will provide one completed Test Document for each software module in Wo
 \testDoc{T06}{M06 Expiration Management}{Reveal expiration-boundary and alert defects.}{Pharmacy-local date is \texttt{2026-11-28}. Lots expire on \texttt{2026-11-27}, \texttt{2026-11-28}, and \texttt{2026-11-29}; each has 5 units. Run the daily alert job twice. Attempt sales from all three lots. For C6, remove expired stock and return unexpired stock from separate lots valued at \$4 per unit.}{Classify the lots, run alerts twice, submit the sales, and record the removals.}{The first two lots will be expired and unsellable at 00:00 on their expiration dates. The third will remain sellable. Repeating the job will not duplicate an alert for the same lot, threshold, and run date. C6 will reject an overdraw and will record one GIN per valid removal with lost value equal to quantity times unit cost.}{Use the pharmacy timezone and a clock fixed at noon on \texttt{2026-11-28}.}{Date BVA, sale exclusion, and alert uniqueness.}
 \testDoc{T07}{M07 Suppliers and Purchase Orders}{Verify dispatch, cumulative invoice limits, and matching in both document-arrival orders.}{Supplier \texttt{SUP-01}; order \texttt{PO-100} for 10 units at \$4.00. C1: dispatch before approval. C2: approve and dispatch. C3: invoice 8 before receipt. C4: receive those 8. C5: invoice and receive the remaining 2. C6: attempt to invoice 3 after recording the invoice for 8. C7: accept 8 before an invoice exists, then enter an invoice for 8.}{Run the cases with reset fixtures where indicated.}{C1 is denied. C2 dispatches once. C3 records 8 awaiting receipt with stock unchanged. C4 matches 8 and derives Partially Received. C5 matches 2 more and derives Received. C6 rejects the second invoice and retains the original 8 billed. C7 matches the earlier GRN without modifying it or changing stock.}{Use a supplier adapter that records calls. Reset before C6 and C7.}{Order transitions, invoice validation, receipt matching, and calculated stock.}
 \testDoc{T08}{M08 Reorder Rules, Suggestions and Inventory Warnings}{Reveal threshold-boundary, decision, and duplicate-warning defects.}{For NDC \texttt{0002-8215-01}, reorder point is 5 and target is 12. Cases use calculated stock 4, 5, and 6; repeat the stock-4 evaluation; and submit Accept, Change to 10, and Reject decisions.}{Evaluate each stock value and decision from a reset fixture.}{Stock 4 and 5 will create one active suggestion for 8 and 7 units respectively; stock 6 will create none. Repetition will not duplicate the active suggestion. Accept and Change will request drafts for 8 and 10; Reject will request no draft.}{Forecast and stock fixtures will remain fixed.}{BVA, suggestion arithmetic, deduplication, and decision branches.}
-\testDoc{T09}{M09 Sales History and Forecasting}{Reveal aggregation, horizon-validation, fallback, and repeatability defects.}{Sales history contains 2 units per day for 30 days. Cases request 7, 30, 90, and 14 days; then request 7 days twice. A second product has no history.}{Submit each horizon and compare repeated results and metadata.}{The 7-, 30-, and 90-day requests will return deterministic forecasts labeled with their horizons. The 14-day request will be rejected as unsupported. Repeated 7-day requests will match. The no-history product will return the labeled insufficient-data fallback.}{The clock, timezone, history, and model version will be fixed.}{Aggregation, accepted-input classes, deterministic output, and fallback.}
+\testDoc{T09}{M09 Sales History and Forecasting}{Reveal aggregation, horizon-validation, fallback, and repeatability defects.}{At PH-A, ExampleMed has 2 units sold each day from October 30 through November 28, 2026 (60 units over 30 days). OtherMed has no sales. The test clock is November 28, 2026 at noon in New York.}{For ExampleMed, request forecasts for 7, 30, 90, and 14 days. Repeat the 7-day request with the fixture and clock fixed. For OtherMed, request a 7-day forecast.}{The 7-, 30-, and 90-day forecasts will return 14, 60, and 180 units with the corresponding horizon labels. The 7-day forecast will show sufficient history and the fixed generation time. The 14-day request will return HTTP 400. The repeated 7-day result will match all fields of the first result. OtherMed will return 0 units, an insufficient-data flag, and model version \texttt{baseline-0}.}{The clock, timezone, history, and model version will be fixed.}{Aggregation, accepted-input classes, deterministic output, and fallback.}
 \testDoc{T10}{M10 Public Catalog and Availability}{Reveal search, availability-masking, and controlled-product disclosure defects.}{Active product \texttt{ExampleMed}, generic \texttt{examplezole}, NDC \texttt{0002-8215-01}, price \$12.50, stock 7; inactive product \texttt{OldMed}; Schedule II product \texttt{ControlledMed}. Queries use each name, the NDC, \texttt{missing}, and each protected product.}{Search separately and inspect every returned field.}{The three matching queries will return ExampleMed and \$12.50 without the number 7. \texttt{missing} and OldMed will return no active match. ControlledMed will display the contact-pharmacy message and no availability quantity.}{Public responses will be compared with an allowed-field list.}{Search equivalence classes, output masking, inactive records, and controlled products.}
-\testDoc{T11}{M11 Pharmacy Proximity}{Reveal origin-validation, sorting, direction-link, and location-retention defects.}{The geocoder maps ZIP \texttt{10001} to a fixed origin. Participating pharmacies are \texttt{PH-A} at 1.0 mile and \texttt{PH-B} at 2.5 miles. Cases use consented coordinates, denied GPS plus ZIP 10001, ZIP \texttt{ABCDE}, and no origin.}{Request the nearby list for each case and inspect stored data afterward.}{Valid coordinates and ZIP will return PH-A before PH-B with direction links. Invalid and missing origins will return validation errors. No supplied origin will remain in persistent storage.}{A deterministic geocoder and known coordinates will be used.}{Fallback input, distance ordering, direction links, and privacy.}
+\testDoc{T11}{M11 Pharmacy Proximity}{Reveal origin-validation, sorting, direction-link, and location-retention defects.}{Use seeded Amoxicillin at Montclair and Clifton, coordinates 40.8649 and -74.1987, valid ZIP \texttt{07043}, invalid ZIP \texttt{ABCDE}, and an empty origin.}{Request the nearby list for each origin and inspect persistent writes.}{Valid origins will return Montclair before Clifton. Directions will include the destination and omit the customer origin. Invalid and missing input will return HTTP 400. Lookup will not persist the origin.}{Use the deterministic test location provider for the given coordinates and ZIP.}{Fallback input, distance ordering, direction links, and privacy.}
 \testDoc{T12}{M12 Dashboard and Alerts}{Reveal pharmacy-scope, category, and read-side-effect defects.}{PH-A has one low-stock item, one expiring lot, and one open order; PH-B has distinct records. A PH-A Manager and a PH-B Manager load the dashboard twice.}{Load each dashboard and compare the results and database snapshots.}{Each manager will see only that manager's pharmacy records in the correct categories. Repeated reads will return the same projections and will create no stock document or new alert.}{Database snapshots will be taken before and after every read.}{Projection categories, pharmacy scope, and query purity.}
 \testDoc{T13}{M13 Reporting and Audit}{Reveal audit atomicity, report-total, authorization, and export-encoding defects.}{PH-A has GRNs totaling 10 and GINs totaling 3. Cases run an accepted sale, a rejected sale, and a forced rollback; request the movement report; request PH-B as a PH-A user; export a product name beginning \texttt{=1+1}; and compare expiration loss and completed forecast accuracy with source records.}{Execute each case and compare the audit log, report, and exported file with source documents.}{The accepted mutation will have one audit event; rejected and rolled-back mutations will have no success event. The report will show received 10, issued 3, stock 7. Cross-pharmacy access will return 403. The exported formula-like value will be escaped as text. The loss and accuracy reports will match their source records.}{Use a fresh fixture for each independent case.}{Atomic audit, document arithmetic, authorization, and export safety.}
 \testDoc{T14}{M14 Checkout and Offline Synchronization}{Reveal cart, sale posting, queue durability, replay, and authorization defects.}{C1: ring up one unit from stock 5 and replay its ID. C2--C4: record a sale offline, reload the application, reconnect, and retry after a lost acknowledgement. C5: sync 6 units with 5 sellable. C6: attempt the same sale online. C7: submit without a staff session and for a different pharmacy. C8: select a product and enter quantity 3 using the touchscreen keypad.}{Use checkout in the staff application and exercise its authenticated sale and sync endpoints.}{C1 and C3--C4 will each post one sale and subtract stock once per fixture. C2 will retain the sale across reload. C5 will create a pharmacy-scoped conflict without documents. C6 will reject immediately. C7 will reject both requests. C8 will show and submit the correct total and quantity.}{Open checkout online to load its catalog before taking it offline. Use independent fixtures for separate sale cases. The tests will control connectivity and acknowledgements.}{Cart calculation, durable storage, stable identifiers, idempotency, and pharmacy scope.}
@@ -315,46 +315,56 @@ T01--T15 will provide one completed Test Document for each software module in Wo
 \clearpage
 \section{5. Module Test Scripts}\label{module-test-scripts}
 
-Each row below will be executed as a separate test case. A case will pass only when its observed result equals the stated evaluation criterion.
+Use a fresh test database for each case unless the row asks you to keep a preceding case or retry the same request. Apply the setup before entering the row's values. Where a row uses a generated order, invoice, or note number, write down the number shown and use it for the next action. Record the actual result, including the resulting quantity or error, and mark Pass or Fail against the Evaluation Criteria column. For API, scheduler, and fault-injection cases, use the controlled test environment with the stated clock and faults.
+
+\textbf{Shared data.} Unless a case supplies different values, use the test date November 28, 2026 at noon in New York. PH-A and PH-B use New York time. The PH-A technician signs in as \texttt{tech.a} with \texttt{Tech!234}. The managers sign in as \texttt{manager.a} at PH-A and \texttt{manager.b} at PH-B, both with \texttt{Manager!234}. Use code \texttt{123456} for these test accounts. ExampleMed is NDC \texttt{0002-8215-01}, generic \texttt{examplezole}. OtherMed is NDC \texttt{0002-9999-01}, generic \texttt{othermedine}. Both are 10 mg analgesic tablets, listed at \$12.50 at both pharmacies unless the case changes a listing. Supplier One (\texttt{SUP-01}) has a three-day lead time and no minimum order. Its ExampleMed cost is \$4.00 and OtherMed cost is \$3.00. Start with no transactions except the records the case specifies.
 
 \testScript{T01}{M01 Identity and Authorization}{
 1 & Technician & Enter \texttt{tech.a}/\texttt{Tech!234}, then OTP \texttt{123456}. & A Technician session scoped to PH-A will be created. & Valid class \\\hline
 2 & Technician & Enter \texttt{tech.a}/\texttt{Manager!234}. & The request will return 401 before an OTP field is displayed. & Mismatched pair \\\hline
-3 & Technician & Enter valid credentials and OTP \texttt{123455}. & The request will return 401 and create no session. & Invalid OTP \\\hline
-4 & Technician & Use the PH-A session to request PH-B inventory. & The request will return 403 and disclose no PH-B data. & Scope \\\hline}
+3 & Technician & Enter \texttt{tech.a}/\texttt{Tech!234}, then OTP \texttt{123455}. & The request will return 401 and create no session. & Invalid OTP \\\hline
+4 & Technician & Sign in as \texttt{tech.a} with \texttt{Tech!234} and \texttt{123456}. With that session request PH-B inventory. & The request will return 403 and disclose no PH-B data. & Scope \\\hline}
+
+\textbf{T02 setup.} Remove the ExampleMed catalog record and listings from the shared data before each case.
 
 \testScript{T02}{M02 Product Catalog}{
-1 & Pharmacist & Create NDC \texttt{0002-8215-01}, name \texttt{ExampleMed 10 mg}, for \$12.50. & One product record will be created and will appear at the manager's pharmacy with a cash price of \$12.50. & Valid class \\\hline
-2 & Pharmacist & Submit the same product without a name. & A required-name error will be returned and no row created. & Missing field \\\hline
-3 & Pharmacist & Submit NDC \texttt{ABC}. & An NDC-format error will be returned and no row created. & Invalid format \\\hline
+1 & Pharmacist & As manager.a create NDC \texttt{0002-8215-01}, ExampleMed 10 mg, generic examplezole, strength 10 mg, Tablet, Analgesic, at \$12.50. & One product record will be created and will appear at the manager's pharmacy with a cash price of \$12.50. & Valid class \\\hline
+2 & Pharmacist & Enter C1 values with the name blank. & A required-name error will be returned and no row created. & Missing field \\\hline
+3 & Pharmacist & Enter C1 values but replace the NDC with \texttt{ABC}. & An NDC-format error will be returned and no row created. & Invalid format \\\hline
 4 & Pharmacist & Submit the valid product twice. & The second request will report duplicate NDC; one row will remain. & Uniqueness \\\hline
-5 & Pharmacist & Deactivate the valid product and search publicly. & The staff record will be inactive and absent from public results. & State change \\\hline
-6 & Two managers & Add the same NDC and product details at a second pharmacy for \$15.00. Deactivate the product at the first pharmacy. & Both listings will reuse one NDC record and retain their separate prices. The first listing will be inactive and the second will remain active. & Pharmacy-specific listing \\\hline
+5 & Pharmacist & Create C1, deactivate it, and search the public catalog for \texttt{0002-8215-01}. & The staff record will be inactive and absent from public results. & State change \\\hline
+6 & Two managers & Create C1 as manager.a, then enter the same details as manager.b with price \$15.00. As manager.a deactivate the PH-A listing. & Both listings will reuse one NDC record and retain their separate prices. The first listing will be inactive and the second will remain active. & Pharmacy-specific listing \\\hline
 }
 
+\textbf{T03 setup.} At PH-A create and send a SUP-01 order for 10 ExampleMed at \$4.00 per unit and record its assigned number as PO-100 for this script. For C1--C6 select invoice PI-100 dated November 27, 2026 for 10 at \$4.00. For C7 record PI-100 for 8, and for C8--C9 follow the row for invoice timing. Enter lot \texttt{LOT-100} expiring June 30, 2027 unless the row changes it. Use manager.a for invoice entry and kept-quantity confirmation. Enter \texttt{Accept only the usable units} for any discrepancy confirmation.
+
 \testScript{T03}{M03 Stock Receiving and Lot Registry}{
-1 & Technician & For PO-100/PI-100, enter 10 units of \texttt{0002-8215-01}. & The delivery will be correct and one GRN for 10 will be created. & Exact match \\\hline
-2 & Technician & Enter 8 units and confirm the counted quantity. & A quantity-difference result and one GRN for 8 kept units will be created. & Quantity difference \\\hline
-3 & Technician & Enter no units for the ordered line. & A missing-product result will be recorded; no quantity for that line will enter a GRN. & Missing product \\\hline
-4 & Technician & Enter the ordered 10 plus \texttt{0009-0030-02}. & An extra-product result will be recorded; the extra line will be excluded from the GRN. & Extra product \\\hline
-5 & Technician & Enter 10 with expiration \texttt{2026-11-27} on \texttt{2026-11-28}. & An expired-product result will be recorded and the expired units excluded. & Expired product \\\hline
-6 & Technician & Run case 1 on a clean fixture, then resend the same request ID and payload without resetting the database. & The original result will return and no second GRN will be created. & Replay \\\hline
+1 & Technician & Enter 10 units, select Review delivery, then Confirm and receive. & One GRN for 10 will post. On hand will be 10 and the order will be Received. & Exact match \\\hline
+2 & Technician & Enter 8, send for manager review, then keep 8 with explanation \texttt{Accept only the usable units}. & The check will show Quantity difference. One GRN for 8 will post and 2 will remain open. & Quantity difference \\\hline
+3 & Technician & Enter 0 and send for review. Confirm 0 kept. & The check will show Missing product. On hand will remain 0. & Missing product \\\hline
+4 & Technician & Enter 10 ExampleMed and 1 of NDC \texttt{0009-0030-02} with the same lot and date. Send for review and keep 10 and 0 respectively. & The check will show Extra product. The GRN will contain 10 ExampleMed and no extra units. & Extra product \\\hline
+5 & Technician & Enter 10, replacing the expiration date with \texttt{2026-11-27}. Send for review and confirm 0 kept. & The check will show Expired product. On hand will remain 0. & Expired product \\\hline
+6 & Technician & Run C1 with request key \texttt{delivery-1}. Resend the identical check with the same key and no reset. & The original result will return and no second GRN will be created. & Replay \\\hline
 7 & Technician & Receive 8 units against an invoice for 8 on an order for 10. & One GRN for 8 will post and match the invoice. Two units stay open. & Partial shipment \\\hline
-8 & Technician / Manager & Inspect 8 units before an invoice exists. Accept 8 and then record an invoice for 8. & The GRN will increase stock by 8. Later matching leaves the GRN and stock unchanged. & Receipt-first match \\\hline
-9 & Manager / Technician & Invoice 8 of 10 units, then receive all 10 against the order without selecting the invoice. Record a second invoice for 2. & One GRN will add 10 to stock. The first invoice will match 8, leaving 2 unbilled. The second invoice will match the remaining 2 without changing stock or creating another GRN. & Receipt exceeds first invoice \\\hline
+8 & Technician / Manager & With no invoice, enter 8 and confirm 8 kept. Record PI-100 for 8 at the order price afterward. & The GRN will increase stock by 8. Later matching leaves the GRN and stock unchanged. & Receipt-first match \\\hline
+9 & Manager / Technician & Record PI-100 for 8. Receive 10 without selecting an invoice. Record PI-101 for 2 at the order price. & One GRN will add 10 to stock. The first invoice will match 8, leaving 2 unbilled. The second invoice will match the remaining 2 without changing stock or creating another GRN. & Receipt exceeds first invoice \\\hline
 }
+
+\textbf{T04 setup.} At PH-A start with a delivery GRN for 10 ExampleMed in LOT-T04, expiry June 30, 2027, and an issue GIN for 3 from that lot. Use ExampleMed at \$12.50 per unit with zero tax for every sale unless otherwise specified.
 
 \testScript{T04}{M04 Inventory Documents and Sales}{
 1 & POS & Sell quantity 0 when calculated stock is 7. & Validation will fail; stock will remain 7 and no GIN or invoice will be created. & Lower invalid BVA \\\hline
 2 & POS & Sell quantity 1 when calculated stock is 7. & One GIN and invoice will be created; stock will become 6. & Lower valid BVA \\\hline
 3 & POS & Sell quantity 7 when calculated stock is 7. & One GIN and invoice will be created; stock will become 0. & Upper valid BVA \\\hline
 4 & POS & Sell quantity 8 when calculated stock is 7. & Insufficient stock will be returned; stock will remain 7. & Upper invalid BVA \\\hline
-5 & Two POS clients & Simultaneously sell the only remaining unit. & Exactly one sale will commit; final stock will be 0. & Concurrency \\\hline
-6 & POS & Submit event \texttt{EVT-100} twice. & One sale effect, one GIN, and one invoice will exist. & Replay \\\hline
-7 & Technician & Search PH-A Inventory for a product listed only at PH-B and a different inactive product listed at PH-A. Repeat with Show inactive selected. & The PH-B product and its lots and quantities will be absent in both searches. The inactive PH-A product will appear only with Show inactive and will show on-hand stock and zero sellable units. & Pharmacy scope \\\hline
-8 & Manager & Add an active product at PH-A, then query PH-A Inventory by its product ID. & The product will appear as active with zero on hand, zero sellable units, and no lots. & Zero stock \\\hline
-9 & Technician & Search for a sale by invoice number, open its GIN, and filter movements to GRNs. Try the sale and GIN from a different pharmacy. & The sale and note will show their linked documents and posted quantities; the other pharmacy will receive 404. & Document views \\\hline
+5 & Two POS clients & In a fresh fixture with exactly 1 sellable ExampleMed, send two simultaneous one-unit sales with IDs \texttt{EVT-C5-A} and \texttt{EVT-C5-B}. & Exactly one sale will commit; final stock will be 0. & Concurrency \\\hline
+6 & POS & From stock 7 submit \texttt{EVT-100} for 2 ExampleMed twice with identical details. & One invoice and one new GIN will exist. Stock will be 5. & Replay \\\hline
+7 & Technician & List CatalogMed (NDC \texttt{0002-9988-01}, 5 mg analgesic tablet, \$5.00) only at PH-B with 3 units expiring June 30, 2027. Deactivate ExampleMed at PH-A with 7 units on hand. As tech.a search each NDC in PH-A Inventory, first normally and then with Show inactive. & CatalogMed will be absent in both searches. ExampleMed will only appear with Show inactive, with 7 on hand and 0 sellable. & Pharmacy scope \\\hline
+8 & Manager & At PH-A add NewMed (NDC \texttt{0002-8215-02}, 10 mg analgesic tablet, \$12.50) without receiving any units. Search by its NDC in Inventory. & The product will appear as active with zero on hand, zero sellable units, and no lots. & Zero stock \\\hline
+9 & Technician & Sell 2 ExampleMed at PH-A. Search Sales history for the generated invoice number, open it and its GIN, and filter Inventory movements to GRNs. As manager.b request the same PH-A invoice and GIN. & The invoice will show 2 at \$12.50, total \$25.00, and link to a GIN for 2 from LOT-T04. The GRN filter will show one PH-A receipt for 10. Stock will be 5 and both cross-pharmacy requests will return 404. & Document views \\\hline
 }
+
+\textbf{T05 setup.} At PH-A receive 8 ExampleMed into COUNT-LOT expiring June 30, 2027. Use tech.a for the original count and manager.a for review unless the row changes roles. For C5, tech.a attempts to approve the pending count of 10.
 
 \testScript{T05}{M05 Adjustments and Cycle Counts}{
 1 & Manager & With calculated stock 8, approve count 10 and reason \texttt{late shipment}. & One correction GRN for 2 will be created; stock will become 10. & Above \\\hline
@@ -362,25 +372,31 @@ Each row below will be executed as a separate test case. A case will pass only w
 3 & Manager & With calculated stock 8, approve count 6 and reason \texttt{damaged units}. & One correction GIN for 2 will be created; stock will become 6. & Below \\\hline
 4 & Manager & Submit count 10 with a blank reason. & Validation will fail and no correction document will be created. & Missing reason \\\hline
 5 & Technician & Attempt to approve count 10. & The request will return 403 and create no correction document. & Authorization \\\hline
-6 & Manager & Attempt self-review; attempt approval with an outdated request version and after another issue changes the lot stock. Reject the stale request as a different manager. & Self-review will return 403; stale approvals will return 409; rejection will leave current stock unchanged. & Review safeguards \\\hline}
+6 & Manager & As manager.a submit count 10 for COUNT-LOT with reason \texttt{Found units}, then attempt to approve it yourself. As tech.a submit count 10 for that lot. As manager.a attempt approval with version 2 of the new request (current version 1). Return 1 unit from COUNT-LOT with reason \texttt{Return}, attempt approval with version 1, then reject the pending request. & The self-review will return 403 and both stale approvals will return 409. The rejection will succeed with stock 7 and no correction GRN. & Review safeguards \\\hline}
+
+\textbf{T06 setup.} At PH-A prepare ExampleMed lots BEFORE, TODAY, and AFTER, each with 5 units at supplier cost \$4.00 per unit. Their expiration dates are November 27, 28, and 29, 2026 respectively. Use the 30-day expiry list.
 
 \testScript{T06}{M06 Expiration Management}{
 1 & Scheduler & On \texttt{2026-11-28}, classify a lot expiring \texttt{2026-11-27}. & The lot will be expired and unsellable. & Before boundary \\\hline
 2 & Scheduler & Classify a lot expiring \texttt{2026-11-28}. & The lot will be expired and unsellable from 00:00 local time. & Boundary \\\hline
 3 & Scheduler & Classify a lot expiring \texttt{2026-11-29}. & The lot will remain unexpired and sellable. & After boundary \\\hline
-4 & Scheduler & Run the daily alert job twice for the same fixtures. & One alert per lot, threshold, and run date will exist. & Deduplication \\\hline
-5 & POS & Attempt a sale from each of the three lots. & Sales from the first two will fail; the third will be eligible. & Enforcement \\\hline
-6 & Technician & Attempt to dispose of 6 from stock 5. Clear the prefilled Expired reason and attempt to dispose of 2 from the expired lot. Enter a different reason and submit. Attempt an unexpired disposal and a return without a reason, then return 1 with a reason. & The over-stock and missing-reason attempts will create no GIN. The expired disposal will create a GIN with the reason entered by staff. The return with a reason will create one GIN. Lost values will be \$8 and \$4, respectively. & Stock removal \\\hline}
+4 & Scheduler & With all three lots, run the PH-A daily alert job for November 28, 2026 twice. & The first run will create 3 alerts and the second will create 0. & Deduplication \\\hline
+5 & POS & In three separate resets, sell 1 ExampleMed at \$12.50, no tax, with only one of BEFORE, TODAY, or AFTER stocked at a time. & BEFORE and TODAY will reject the sale and stay at 5. AFTER will post one GIN and drop to 4. & Enforcement \\\hline
+6 & Technician & On BEFORE, attempt disposal of 6 with reason \texttt{Expired}, then disposal of 2 with a blank reason. Dispose of 2 with reason \texttt{Expired packaging quarantined}. On AFTER, attempt disposal and return of 1 with a blank reason, then return 1 with reason \texttt{Recorded by staff}. & Over-stock and blank-reason requests will create no GIN. The valid disposal and return will create one GIN each, with loss \$8 and \$4 and remaining stock 3 and 4 respectively. & Stock removal \\\hline}
+
+\textbf{T07 setup.} Use a draft PH-A order (PO-100 in this script) for 10 ExampleMed at \$4.00 from SUP-01. Run C2--C5 in order without resetting. Use PI-100 dated November 27, 2026 at \$4.00 per unit. For receipts use LOT-100 expiring June 30, 2027. For C6 start from the invoiced state in C3. For C7 approve and dispatch a fresh order before receiving.
 
 \testScript{T07}{M07 Suppliers and Purchase Orders}{
 1 & Pharmacist & Dispatch unapproved PO-100. & Dispatch will be denied and the supplier adapter will not be called. & Forbidden transition \\\hline
 2 & Manager & Approve and dispatch PO-100. & The order will become dispatched and the adapter will be called once. & Valid transition \\\hline
 3 & Manager & Link PI-100 for 8 units before receipt. & Eight invoiced units will await receipt. Stock remains unchanged. & Partial invoice \\\hline
-4 & Technician & Receive the 8 units on PI-100. & The invoice will match 8 and the order will be Partially Received. & Partial receipt \\\hline
-5 & Manager / Technician & Link a second invoice for 2 units and receive those units. & Both invoices will match; the order will be Received. & Complete \\\hline
+4 & Technician & Receive the 8 units on PI-100. & The invoice will match 8 and the order will be Partially Received with 2 remaining. & Partial receipt \\\hline
+5 & Manager / Technician & After C4, record \texttt{PI-101} for 2 ExampleMed at \$4.00 and receive 2 against it. & Both invoices will match; the order will be Received. & Complete \\\hline
 6 & Manager & On a separate fixture invoiced for 8 of 10, attempt to invoice 3 more. & The second invoice will be rejected. The first remains recorded. & Cumulative overbilling \\\hline
-7 & Technician / Manager & On a fresh order, accept 8 before entering an invoice for 8. & The later invoice will match the earlier GRN without changing it or altering stock. & Receipt-first match \\\hline
+7 & Technician / Manager & On a fresh PO-100 with no invoice, receive 8 and confirm 8 kept. Record PI-100 for 8 at the order price. & The later invoice will match the earlier GRN without changing it or altering stock. & Receipt-first match \\\hline
 }
+
+\textbf{T08 setup.} At PH-A use ExampleMed with reorder point 5, low-stock threshold 5, target 12, and no usable sales forecast. For C1--C5 put the row's stock in A-LOT expiring December 12, 2026. Use stock 4 for all three independent C5 decisions. For C6--C7 use separate resets and record movement for ExampleMed only.
 
 \testScript{T08}{M08 Reorder Rules, Suggestions and Inventory Warnings}{
 1 & Scheduler & Evaluate stock 4 with reorder point 5 and target 12. & One suggestion for 8 units will be active. & Below boundary \\\hline
@@ -392,64 +408,76 @@ Each row below will be executed as a separate test case. A case will pass only w
 7 & Scheduler & With 60 units moved across the preceding 30 complete days, evaluate 6 units and then 7 on a pharmacy-local day. Replay the last event and repeat evaluation. & Only 7 units will trigger a warning. Replay and repeat evaluation will leave one warning for that product and day. & Historical boundary and replay \\\hline}
 
 \testScript{T09}{M09 Sales History and Forecasting}{
-1 & Manager & Request a 7-day forecast for 30 days of sales at 2 units/day. & A deterministic forecast labeled 7 days will return. & Supported \\\hline
-2 & Manager & Request 30-day and 90-day forecasts. & Deterministic results with the requested horizon metadata will return. & Supported \\\hline
-3 & Manager & Request a 14-day forecast. & The request will be rejected as an unsupported horizon. & Invalid class \\\hline
-4 & Manager & Repeat the 7-day request without changing fixtures. & The value and metadata will exactly match case 1. & Repeatability \\\hline
-5 & Manager & Request a forecast for a product with no history. & A labeled insufficient-data fallback will return. & Fallback \\\hline}
+1 & Manager & At PH-A, request 7 days for ExampleMed with 2 units sold each day from October 30 through November 28, 2026. Run at noon New York time on November 28. & The 7-day forecast will show 14 units, sufficient history, and the fixed generation time. & Supported \\\hline
+2 & Manager & Request 30 and 90 days for ExampleMed with the same fixture. & The 30-day forecast will show 60 units and the 90-day forecast will show 180 units. & Supported \\\hline
+3 & Manager & Request 14 days for ExampleMed with the same fixture. & The request will return HTTP 400. & Invalid class \\\hline
+4 & Manager & Repeat the 7-day request for ExampleMed with the same history and clock. & The result will show 14 units and match all fields from case 1. & Repeatability \\\hline
+5 & Manager & Request 7 days for OtherMed at PH-A with no sales history. & The result will show 0 units, an insufficient-data flag, and model version \texttt{baseline-0}. & Fallback \\\hline}
+
+\textbf{T10 setup.} At PH-A receive 7 sellable ExampleMed with a low-stock threshold of 5. For C4 rename OtherMed to OldMed and deactivate it. For C5 rename ExampleMed to ControlledMed and set its schedule to II, keeping the same stock.
 
 \testScript{T10}{M10 Public Catalog and Availability}{
-1 & Customer & Search \texttt{ExampleMed}, \texttt{examplezole}, and \texttt{0002-8215-01}. & Each query will return the same active product and \$12.50 price. & Valid searches \\\hline
+1 & Customer & Search \texttt{ExampleMed}, \texttt{examplezole}, and \texttt{0002-8215-01}. & Each query will return ExampleMed, In Stock, and the \$12.50 price. & Valid searches \\\hline
 2 & Customer & Inspect the result while internal stock equals 7. & No exact quantity value 7 or exact-quantity field will appear. & Privacy \\\hline
 3 & Customer & Search \texttt{missing}. & No product match will return. & No match \\\hline
 4 & Customer & Search inactive \texttt{OldMed}. & No active public result will return. & Inactive \\\hline
-5 & Customer & Search Schedule II \texttt{ControlledMed}. & A contact-pharmacy message will return without availability quantity. & Controlled product \\\hline}
+5 & Customer & Search Schedule II \texttt{ControlledMed}. & The result will display \texttt{Contact pharmacy for availability} without stock quantity. & Controlled product \\\hline}
+
+\textbf{T11 setup.} Use Amoxicillin 500 mg (NDC \texttt{09999-0201-50}) with 40 sellable units at Montclair and 3 at Clifton. Set Montclair to (40.8649, -74.1987) and Clifton to (40.8784, -74.1426). Map ZIP \texttt{07043} to the Montclair coordinates in the test location provider. Use the following coordinates and ZIP for each request rather than the current location of the tester.
 
 \testScript{T11}{M11 Pharmacy Proximity}{
-1 & Customer & Consent to the fixed test coordinates. & PH-A at 1.0 mile will precede PH-B at 2.5 miles; both will have direction links. & Coordinates \\\hline
-2 & Customer & Deny GPS and enter ZIP \texttt{10001}. & The same ordered list and links will return. & ZIP fallback \\\hline
-3 & Customer & Enter ZIP \texttt{ABCDE}. & A ZIP-validation error will return and no list will be produced. & Invalid ZIP \\\hline
-4 & Customer & Provide neither coordinates nor ZIP. & A required-origin error will return. & Missing input \\\hline
-5 & Tester & Inspect storage after cases 1 and 2. & Neither origin will be persisted. & Privacy \\\hline}
+1 & Customer & For Amoxicillin (\texttt{prod-amox}), allow location and supply latitude 40.8649, longitude -74.1987. & Montclair will appear first at approximately 0 miles, followed by Clifton. The Montclair directions link will include the destination and omit the origin. & Coordinates \\\hline
+2 & Customer & For the same product, deny location and enter ZIP \texttt{07043}. & Montclair will appear before Clifton with the same directions behavior. & ZIP fallback \\\hline
+3 & Customer & For the same product, enter ZIP \texttt{ABCDE}. & The request will return HTTP 400 with VALIDATION\_ERROR and no list. & Invalid ZIP \\\hline
+4 & Customer & For the same product, supply neither coordinates nor ZIP. & The request will return HTTP 400 with VALIDATION\_ERROR. & Missing input \\\hline
+5 & Tester & Record the persistent write count before C1 and C2. Repeat the check after both lookups. & The count will be unchanged and neither origin will be stored. & Privacy \\\hline}
+
+\textbf{T12 setup.} Receive 4 ExampleMed at PH-A into A-LOT expiring December 12, 2026. Receive 4 OtherMed at PH-B into B-LOT expiring December 28, 2026. Set both low-stock thresholds to 5. Deactivate the unused product listing at each pharmacy. Create one SUP-01 draft for 2 units of the active product at each pharmacy and record both draft numbers.
 
 \testScript{T12}{M12 Dashboard and Alerts}{
-1 & PH-A Manager & Load the dashboard. & Only PH-A's low-stock item, expiring lot, and open order will appear in their categories. & PH-A scope \\\hline
-2 & PH-B Manager & Load the dashboard. & Only PH-B fixture records will appear. & PH-B scope \\\hline
+1 & PH-A Manager & Sign in as manager.a and load the dashboard. & Low stock will show ExampleMed with 4 sellable at threshold 5. Expiring lots will show A-LOT. Pending orders will show the recorded PH-A draft only. & PH-A scope \\\hline
+2 & PH-B Manager & Sign in as manager.b and load the dashboard. & Low stock will show OtherMed with 4 sellable at threshold 5. Expiring lots will show B-LOT. Pending orders will show the recorded PH-B draft only. & PH-B scope \\\hline
 3 & PH-A Manager & Attempt to request PH-B dashboard data. & The request will return 403 and disclose no PH-B record. & Authorization \\\hline
 4 & PH-A Manager & Load the PH-A dashboard twice. & Both responses will match; no stock document or alert will be created. & Read purity \\\hline}
 
+\textbf{T13 setup.} Use manager.a and a PH-A lot of 10 ExampleMed expiring January 1, 2027 for C1--C5. Follow each row for the report type and date interval.
+
 \testScript{T13}{M13 Reporting and Audit}{
-1 & POS & Complete one accepted sale. & Exactly one success audit event will be committed with the sale. & Accepted \\\hline
-2 & POS & Submit a rejected sale and a forced-rollback sale. & Neither attempt will create a success audit event. & Rejected/rollback \\\hline
-3 & Manager & Restore PH-A to GRN 10 and GIN 3, then run the movement report. & Received will be 10, issued 3, and calculated stock 7. & Arithmetic \\\hline
-4 & PH-A Manager & Request the PH-B report. & The request will return 403 and disclose no PH-B totals. & Scope \\\hline
-5 & Manager & Export a row whose product name begins \texttt{=1+1}. & The cell will be encoded as text rather than an executable formula. & Export safety \\\hline
-6 & Manager & Return two expired units and one fresh unit from the same product, then export expiration loss. & The export will show only the value of the two expired units. & Expiration loss \\\hline
-7 & Manager & Export accuracy for a completed forecast of 3 units with 2 actual units and a forecast period that is still open. & The export will show an absolute error of 1 unit and 50 percent for the completed period. The open period will be absent. & Forecast accuracy \\\hline}
+1 & POS & From 10 ExampleMed at PH-A, sell 3 at \$12.50 with no tax and event ID \texttt{report-sale}. & One successful audit entry will link to the invoice. Stock will be 7. & Accepted \\\hline
+2 & POS & Keep C1. Sell 8 with ID \texttt{report-rejected}. Then inject a failure on audit write and sell 1 with ID \texttt{report-\allowbreak rollback}. Use the same product, price, and tax. & The requests will return 409 and 500. There will still be one successful audit entry, one sale GIN, and 7 units on hand. & Rejected/rollback \\\hline
+3 & Manager & With C1 data, run the PH-A Stock Movement report for November 28, 2026 through November 28, 2026. & Received will be 10, issued 3, and calculated stock 7. & Arithmetic \\\hline
+4 & PH-A Manager & As manager.a request the PH-B Stock Movement report for November 28, 2026 through November 28, 2026. & The request will return 403 and disclose no PH-B totals. & Scope \\\hline
+5 & Manager & With C1 data, set the ExampleMed brand name to \texttt{=1+1} and export PH-A Inventory Value for November 28, 2026. & The CSV cell will contain \texttt{\textquotesingle=1+1} as text. Stock of 7 at \$12.50 will be worth \$87.50. & Export safety \\\hline
+6 & Manager & For PH-A, receive 5 ExampleMed expiring November 27, 2026 and 10 expiring January 1, 2027 at \$4.00 each. Return 2 from the expired lot and 1 from the fresh lot in one issue. Export Expiration Loss for November 1--28, 2026. & The issue will record \$12.00 in returned value. The report will show \$8.00 in expiration loss. & Expiration loss \\\hline
+7 & Manager & At PH-A create two 7-day ExampleMed forecasts of 3 units, generated November 21 and 28, 2026. Sell 2 on November 28. On November 29 export Forecast Accuracy for November 1 through December 5, 2026. & The export will show an absolute error of 1 unit and 50 percent for the completed period. The open period will be absent. & Forecast accuracy \\\hline}
+
+\textbf{T14 setup.} For C1--C7 use tech.a, 5 sellable ExampleMed at PH-A in SALE-LOT expiring January 1, 2027, and unit price \$12.50 with no tax. Use the same browser for queue and reconnect actions. Use the configured network fault control in C4.
 
 \testScript{T14}{M14 Checkout and Offline Synchronization}{
-1 & Pharmacy Staff & Submit \texttt{EVT-100} twice from stock 5. & Stock will become 4 once; one sale result will exist. & Duplicate ID \\\hline
-2 & Pharmacy Staff & Queue a sale offline, restart, and inspect the queue. & The sale will remain pending after restart. & Durability \\\hline
-3 & Pharmacy Staff & Reconnect and synchronize the queued sale. & The event will apply once and leave the queue after acknowledgement. & Synchronization \\\hline
-4 & Network adapter & Lose the first acknowledgement and retry the queued sale. & The prior result will return; stock will not decrease again. & Lost acknowledgement \\\hline
+1 & Pharmacy Staff & Submit \texttt{EVT-100} for 1 ExampleMed twice with the same sale data. & Stock will become 4 once; one sale result will exist. & Duplicate ID \\\hline
+2 & Pharmacy Staff & Open Checkout online, disconnect, then complete a cart with 1 ExampleMed. Reload in the same browser and account. & One sale for 1 ExampleMed will remain pending after reload. Stock will still be 5. & Durability \\\hline
+3 & Pharmacy Staff & From the C2 queued sale and stock 5, reconnect and select Sync pending sales. & The queue will be empty. One invoice and sale GIN will exist, and stock will be 4. & Synchronization \\\hline
+4 & Network adapter & With a fresh C2 queue, reconnect, drop the first successful sync response, then retry the same queued sale. & The prior result will return. The queue will clear, stock will be 4, and there will be one invoice and one sale GIN. & Lost acknowledgement \\\hline
 5 & Pharmacy Staff & Synchronize an offline sale for 6 units with only 5 sellable. & The sale will appear as a conflict for its pharmacy staff. Stock will remain 5 and no invoice or GIN will exist. & Insufficient stock \\\hline
 6 & Pharmacy Staff & Request online approval for 6 units with only 5 sellable. & The sale will be rejected immediately. Stock will remain 5 and no invoice or GIN will exist. & Online rejection \\\hline
-7 & Pharmacy Staff & Submit without a session, then submit for a different pharmacy with a valid session. & The server will return 401 and 403 respectively without a stock movement. & Access control \\\hline
-8 & Pharmacy Staff & Select a product priced at \$10.99 and tap 3 on the quantity keypad. Complete the sale. & The displayed total will be \$32.97 and checkout will submit 3 units at \$10.99 each. & Touchscreen cart \\\hline}
+7 & Pharmacy Staff & Submit 1 ExampleMed to PH-A without a session as \texttt{EVT-UNAUTH}. With the tech.a session submit the same quantity to PH-B as \texttt{EVT-OTHER}. Use both online checkout and sync. & The server will return 401 and 403 respectively without a stock movement. & Access control \\\hline
+8 & Pharmacy Staff & List Amoxicillin 500 mg at \$10.99 with zero tax. Select it, tap 3 on the quantity keypad, and select Complete sale. & The displayed total will be \$32.97 and checkout will submit 3 units at \$10.99 each. & Touchscreen cart \\\hline}
+
+\textbf{T15 setup.} Register \texttt{customer@example.test} with password \texttt{A long test password} and set the test mail sender to issue code \texttt{654321}. Use the same account for C1--C5 in order. Leave ExampleMed stock at zero at both pharmacies until the case calls for receiving stock.
 
 \testScript{T15}{M15 Customer Accounts and Notices}{
 1 & Customer & Verify \texttt{customer@example.test} with \texttt{000000}. & Verification will fail and the account will remain unverified. & Invalid code \\\hline
-2 & Customer & Verify with \texttt{654321}. & The email will become verified once. & Valid code \\\hline
+2 & Customer & For \texttt{customer@example.test}, enter verification code \texttt{654321}. & The email will become verified once. & Valid code \\\hline
 3 & Customer & Subscribe twice to PH-A/NDC \texttt{0002-8215-01}. & One active subscription will remain. & Uniqueness \\\hline
-4 & Pharmacy staff and notice job & Receive the product at PH-A and run the notice job twice. & Exactly one availability notice will be captured. & Replay \\\hline
-5 & Customer and pharmacy staff & Request a notice at PH-B, unsubscribe, then receive the product there and run the notice job. & No notice will be sent for PH-B. & Opt-out \\\hline}
+4 & Pharmacy staff and notice job & With the verified customer subscribed to ExampleMed at PH-A and no stock, receive 5 units in a lot expiring January 1, 2027, then run the notice job twice. & Exactly one availability notice will be captured. & Replay \\\hline
+5 & Customer and pharmacy staff & For the same verified customer, subscribe to ExampleMed at PH-B with stock 0. Unsubscribe, receive 5 units in a lot expiring January 1, 2027, then run the notice job. & No notice will be sent for PH-B. & Opt-out \\\hline}
 
 \testScript{T17}{Performance and Recovery}{
-1 & Load tool & Run 100 representative searches against 100 pharmacies and 20,000 products per store. & Every measured search will complete within 2 seconds and return the correct product set. & Performance \\\hline
-2 & Load tool & Maintain 1,000 concurrent customer sessions for five minutes. & Requests will remain correct; elapsed times and error rate will be recorded. & Scalability \\\hline
-3 & POS & Commit EVT-200 and poll staff inventory until the new value appears. & The correct calculated stock will appear throughout the system within 5 seconds. & Propagation \\\hline
-4 & Network adapter & Disconnect, queue EVT-201, restart, reconnect, and synchronize twice. & The queue will survive restart and EVT-201 will affect stock exactly once. & Recovery \\\hline
-5 & Administrator & Restore the daily backup into a clean database and run document totals. & Restoration will finish within 4 hours and GRN-minus-GIN totals will match the backup manifest. & Backup \\\hline}
+1 & Load tool & Use 100 pharmacies with the same 20,000 synthetic products at each, all out of stock. Number products 1--20,000. Give each number a five-digit suffix for \texttt{Brand-} and \texttt{Generic-} searches and an eleven-digit NDC. Submit 100 searches with product numbers 1, 200, 399, continuing by 199, cycling brand, generic, and NDC in that order. & Each response will contain the one matching product marked Out of Stock and finish within 2 seconds. & Performance \\\hline
+2 & Load tool & On the C1 catalog, launch 1,000 search requests per batch with distinct simulated users and up to 64 simultaneous connections. Run one batch every 30 seconds for five minutes. Use successive blocks of 1,000 product numbers starting with 1, cycling brand, generic, and NDC within each batch. & All 10,000 responses will return the requested product marked Out of Stock. Record latency and error count. & Scalability \\\hline
+3 & POS & At PH-A start with 6 sellable ExampleMed, threshold 5. Sell 1 at \$12.50 with no tax as \texttt{EVT-200}. Time from submission until staff inventory and public availability return the new values. & Within 5 seconds, staff inventory will show 5 on hand and 5 sellable, and public availability will change from In Stock to Low Stock. & Propagation \\\hline
+4 & Network adapter & Keep C3 stock. Disconnect Checkout, queue 1 ExampleMed at \$12.50 with no tax as \texttt{EVT-201}, reload, reconnect, and send the same event twice. & The queued sale will survive reload. The first sync will post one sale and the second will return the same result. Stock will be 4 with two sale GINs total. & Recovery \\\hline
+5 & Administrator & Back up the C4 database and restore it into an empty database. Check the restored ExampleMed lot and count receipts and sale issues. & The restore will finish within 4 hours. One GRN for 6 and two GINs for 1 each will reconcile to 4 units on hand. & Backup \\\hline}
 
 \clearpage
 \section{6. Project Demonstration}\label{acceptance}
