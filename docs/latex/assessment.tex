@@ -1,0 +1,104 @@
+% Compile from docs/latex with XeLaTeX. Shared formatting: common.tex.
+\input{common.tex}
+
+\begin{document}
+
+\projecttitle{AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System}
+\documentsubtitle{Final Project Evaluation}
+
+\begin{center}
+Seal-SIMD \\
+Maria Molano Escobar, Marko Maksuti, Ryan Petillo, Samuel Cordova \\
+CSIT 515 Software Engineering \& Reliability, Dr. Hubert Johnson \\
+December 9, 2026
+\end{center}
+
+\section{1. Functional Performance}
+
+\subsection{1.1. Delivery against the original specification}
+
+RedHawk Pharmacy supports the main inventory workflow from purchasing and receiving through checkout, stock counts, adjustments, and expiration management. Receipts and issues explain the current balance by lot. Staff can review sales and stock movements, act on inventory warnings, and export reports. The public portal supports product search and location-based pharmacy lookup with cash prices and availability labels. It withholds Schedule II availability and supports email verification and back-in-stock subscriptions. These workflows cover the core staff and customer functions in the November 10 requirements [1].
+
+\textbf{Added or clarified.} The early design assumed that a separate point-of-sale system would send completed sales to RedHawk [2]. In the delivered system, staff complete the sale at RedHawk’s built-in checkout, which updates inventory as part of the sale. The checkout queues sales during a connection outage and replays them after reconnection. Purchasing and receiving now account for orders, invoices, and physical deliveries arriving on different schedules. Section~1.2 records the changes to the specification.
+
+\textbf{Reduced or deferred.} Receiving uses manual entry with NDC suggestions. Barcode scanning was deferred because scanner equipment was unavailable. The original specification called for a machine-learning forecast using history, trends, and seasonality. The delivered forecast uses a sales-history baseline to fit the available schedule. The optional chat module present in the early design and test plan was removed so the team could focus on inventory and customer workflows. The original map and directions requirement became a distance-sorted pharmacy list with optional directions links. The list covers the immediate task of finding a pharmacy with the product.
+
+\textbf{Demonstration boundaries.} Staff can record a dispatch and track the order, but the demo uses a simulated supplier acknowledgment. The demo uses the fixed staff sign-in code \texttt{123456} in place of emailing a one-time code. Customer verification and back-in-stock notices require a configured mail provider for inbox delivery. The demonstration uses sample pharmacy, account, and inventory records. Those limits leave live supplier delivery and operational email unverified for the demo deployment.
+
+\clearpage
+\subsection{1.2. Changes to the specification}
+
+The references below correspond to the November specification [1] and the final requirements [4]. The changes include scope decisions and rules that make the original requirements more precise.
+
+\textbf{Inventory records and receiving (F3, F5, F7).} The original called for logging inventory changes and adding deliveries to stock. The revised specification defines immutable Goods Received Notes (GRNs), derives stock per pharmacy, product, and lot from GRNs less Goods Issue Notes (GINs), and treats invoices and physical counts separately from posted stock. Staff can browse and open GRNs and GINs. Receiving is restricted to the technician's pharmacy. A delivery is checked against the outstanding order and the selected invoice when available. The specification names four discrepancy types: extra product, missing product, expired product, and quantity difference. The audit record retains the physical entries, discrepancies, manager decision and explanation, and resulting GRN. The manager confirms the eligible quantities kept before they enter stock. Each accepted delivery has its own GRN, and a later invoice can match it without changing the receipt. The scope expressly excludes room or warehouse balances within a pharmacy and stock transfers between locations.
+
+\textbf{Checkout and offline sales (F6 and reliability).} F6 now specifies product lookup by name or NDC, editable cart lines, a touchscreen quantity pad, cash prices, and a running total. The server must accept every line for an online sale to post, and the cashier sees the rejection if it fails. Staff can search completed sales by invoice number and review quantities, prices, tax, total, and the linked GIN. The earlier offline synchronization requirement now calls for a durable device queue, a visible pending status, and replay without duplicate posting.
+
+\textbf{Expiration and removals (F10--F11).} The revised specification fixes the cutoff at midnight at the start of the expiration date in pharmacy-local time. Every removal requires a reason. The expired-lot disposal form supplies an editable default of \emph{Expired}.
+
+\textbf{Orders and supplier invoices (F14).} The order now distinguishes draft, approval, dispatch, partial receipt, full receipt, closure after cancellation, and rejection. Ordered, received, and invoiced quantities appear separately. The revision permits multiple invoices against an approved order and rejects an invoice that contains an unordered product or bills beyond the order quantity after cancellations and prior billing. It also flags unit-price differences and billed quantities still unmatched to receipts.
+
+\textbf{Warnings and recommendations (F15--F18, F24).} Unusual activity now has a defined test: a product's total receipts and issues on one pharmacy-local day must exceed five units and three times its average over the prior 30 complete days, including quiet days. Replays count once. Expiration risk compares forecast demand through the lot's expiration with its quantity after allowing for earlier-expiring lots. Warnings show the figures behind each decision. The dashboard presents inventory warnings. Accepted or edited recommendations create drafts that require manager approval before dispatch. Recommendations leave stock unchanged.
+
+\textbf{Public availability and location (F19, F21--F22).} The revised specification counts unexpired units from active, non-quarantined lots when assigning availability. Zero sellable units means Out of Stock. Positive quantities at or below the pharmacy's threshold mean Low Stock. Quantities above it mean In Stock. Schedule II withholding takes precedence. The required lookup is a distance-sorted list, with the map deferred and directions optional.
+
+\clearpage
+\subsection{1.3. Improvements to the project description}
+
+Define each complete workflow, the external services it needs, and what counts as success. State who owns checkout and what counts as sending an order to a supplier. Specify the forecasting baseline, the data needed to validate it, and the fallback when history is insufficient. State which dependencies the demonstration may simulate.
+
+\subsection{1.4. Measured and originally expected performance}
+
+The November specification set a two-second search target, a five-second stock visibility target, and a scale goal of 100 pharmacies, 20,000 products per store, and 1,000 concurrent customer sessions [1]. The assessment uses the December 9 build at commit \texttt{7dbc297} [4].
+
+\textbf{Search and load.} On an Apple Silicon workstation, 100 representative brand, generic, and NDC searches took up to 16.6 ms against synthetic data for 100 pharmacies and 20,000 products per pharmacy. Over five minutes, ten batches of 1,000 simulated sessions returned 10,000 correct responses with zero errors. The slowest response under load took 780.2 ms. We ran the benchmark over HTTP on localhost with an in-memory database and a client limited to 64 open connections. The timings exclude external network latency and browser rendering.
+
+\textbf{Inventory and recovery.} In the automated recovery test, a committed sale updated both the public availability label and the staff quantity within five seconds. A replayed checkout event produced one stock issue, and restoration of the test backup completed within four hours and preserved receipt and issue balances. These results cover the test fixtures. Recovery time for a large deployed database and the 99.5\% uptime target need operational evidence.
+
+\textbf{Code size and forecast benchmark.} The application has about 13,000 physical source lines, including styles and database migrations. On the local test workstation, 1,000 runs of a 90-day forecast for one product with 90 days of sales history took 0.13 ms at the median and 0.15 ms at the 95th percentile. These timings include reading the sales records and saving the forecast. The benchmark process peaked at 338 MiB of resident memory, including the test harness and in-memory database.
+
+\textbf{Forecast accuracy.} The original target was a mean absolute percentage error of 20\% or less for products with at least six months of history. The accuracy report compares forecasts with actual sales once the forecast period ends. The automated test verifies that calculation using controlled sales data.
+
+\section{2. The Design Process}
+
+The requirements and use cases clarified who could approve stock changes. The document model gave receiving, checkout, and reporting one way to explain stock. Activity diagrams showed decisions and handoffs, such as entering delivery counts and approving the quantities to keep. Sequence diagrams identified which component made the decision and which records it created.
+
+The early design treated checkout as an adapter [2]. Walking through the user journey sooner would have revealed the need for internal checkout and a single public flow from product search to pharmacy lookup. In a future project, the overall design assignment should require a walkthrough of one staff workflow and one public workflow. The detailed design assignment should require state transitions, alternate paths, and interface contracts tied to concrete tests. A small working workflow would show where the diagrams and interface diverge.
+
+\clearpage
+
+\section{3. Testing}
+
+Bottom-up integration worked well for us. We could verify each group of components before combining it with the next. Rerunning earlier checks at each stage helped us distinguish problems in the new connection from problems in behavior we had already tested. On December 9, all integration stages passed, and the full suites passed 249 server tests and 46 client tests. The December 10 demonstration is the scheduled acceptance activity.
+
+We planned to integrate the core modules first and then connect the rest of the workflows [3]. We finished ordering and stock documents on December 2, connected receiving and checkout on December 6, and completed reports, customer accounts, and the final integration checks on December 9 [4]. Next time, we would reserve time after each workflow milestone to integrate the changes and rerun related tests.
+
+We recorded results by case and build revision. Controlled dates and stock quantities made inventory behavior easy to reproduce. For changes that crossed screens or modules, we exercised the complete workflow. For example, we tested public medication search together with the pharmacy lookup for the selected product. We kept the related test with each fix so future changes could be checked against the same behavior.
+
+\section{4. Management}
+
+We organized our four-person team around module ownership and peer review. For testing, Maria covered M01--M04, Marko M05--M08, Ryan M09--M12, and Samuel M13--M15. We used iteration branches to group related work and pull requests to review and integrate it.
+
+We carried out integration, retesting, and documentation alongside the final delivery milestones. Next time, we would estimate design review, testing, debugging, and coordination separately, name an owner and reviewer for each workflow, and update the estimates after the first complete workflow runs.
+
+\clearpage
+
+\section{5. The Real World}
+
+In an organization, pharmacy staff would validate the ordering, receiving, and checkout flows before release. A pilot would use one pharmacy, establish ownership of supplier and email delivery, set up a backup schedule and restore drills, and measure the hosted service under representative traffic. It would also require an accessibility review against Level AA of the Web Content Accessibility Guidelines (WCAG) version 2.1, verification of encryption and privacy safeguards, and a review of lot traceability with pharmacy staff. Forecast accuracy would need evaluation against sufficient sales history. These activities determine whether the system meets the original operational goals in addition to demonstrating the software workflows.
+
+Allow an estimated four to six weeks for two developers to prepare a limited pilot, assuming a single supplier connection, a mail provider, and access to pharmacy staff for review. This is a planning estimate for integration, operational setup, and verification. A full commercial release would require estimates for supplier-specific onboarding, ongoing support, and any additional work identified in the pilot.
+
+A proposed pilot price is \$2,500 for one pharmacy, with a possible subscription of \$200 per pharmacy per month after a successful pilot. This is a pricing proposal, not a market valuation. At a loaded staff cost of \$35 per hour, the subscription breaks even for the pharmacy at about six hours saved per month before inventory-loss savings. The pilot fee would be justified if onboarding, staff training, and support were included and the pilot measured those savings. The current demonstration is worth evaluating as a pilot candidate. A full commercial price would depend on measured pharmacy outcomes and the cost of reliable operation.
+
+\section{6. References}
+
+\begin{enumerate}
+\item Seal-SIMD, \textit{Software Requirements Specification}, draft v0.3, November 10, 2026, Sections 1 and 3.
+\item Seal-SIMD, \textit{Detailed Design Specification}, review draft, October 29, 2026, Sections 2, 6, and 11.
+\item Seal-SIMD, \textit{Software Test Plan}, draft v0.1, November 12, 2026, Sections 3 and 7.
+\item Seal-SIMD, RedHawk Pharmacy repository, history through \texttt{7dbc297}, December 9, 2026, and final Requirements Specification, Test Plan, and User Manual for the assessed build.
+\item H. A. Johnson, \textit{Due Dates Fall 2026}, pp. 8--9.
+\end{enumerate}
+
+\end{document}
