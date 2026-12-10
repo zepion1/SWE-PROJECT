@@ -72,7 +72,6 @@ GIN & Goods Issue Note \\\hline
 GRN & Goods Received Note \\\hline
 MFA & Multi-Factor Authentication \\\hline
 NDC & National Drug Code \\\hline
-POS & Point of Sale \\\hline
 SRS & Software Requirements Specification \\\hline
 \end{longtable}}
 
@@ -100,7 +99,7 @@ SRS & Software Requirements Specification \\\hline
 
 \endlastfoot
 Kernel K0 & Products, stores, lots, atomic stock movements, authentication/roles, audit, expiration and sale blocking, staff read screens, customer safe search, durable offline transaction queue and reconnection synchronization & First: integrated skeleton \\ \hline
-Operational K1 & Supplier and reorder thresholds, draft orders and manager approval, dashboard, POS adapter & Next \\ \hline
+Operational K1 & Supplier and reorder thresholds, draft orders and manager approval, dashboard, checkout & Next \\ \hline
 Analytics K2 & Sales history, forecast interface, 7/30/90 day baseline model, suggestions requiring approval & Next; degrade to rules when model unavailable \\ \hline
 Extensions E1 & Cycle counts, supplier transmission, disposal/FEFO, export reports, back-in-stock and generic alternatives & Only after kernel works \\ \hline
 Extensions E2 & External directions links & Optional. Embedded map deferred. \\ \hline
@@ -199,7 +198,7 @@ Jobs & Application-service commands with service identity and audited outcomes \
 
 \subsection{3.4 Deployment and failure boundaries}\label{deployment-and-failure-boundaries}
 
-For the prototype, one backend instance, one relational database, and a worker process will be sufficient. The UI will show an explicit last-updated timestamp. A temporary failed POS connection will be queued and retried with the same event ID and will not be counted twice. If a forecast is unavailable, the reorder rules will use the configured thresholds. A future deployment may separate workers and add redundancy without changing public contracts.
+For the prototype, one backend instance, one relational database, and a worker process will be sufficient. The UI will show an explicit last-updated timestamp. A checkout sale interrupted by a lost connection will be queued and retried with the same sale ID and will not be counted twice. If a forecast is unavailable, the reorder rules will use the configured thresholds. A future deployment may separate workers and add redundancy without changing public contracts.
 
 
 
@@ -236,8 +235,8 @@ Public availability & Will be Out of Stock when calculated sellable stock is 0, 
 API responses & JSON result \{data, requestId\} or \{error: \{code, message, details\}, requestId\} \\ \hline
 Authorization & The API access gate will enforce session and route permission; each module will scope repository access with the verified request context \\ \hline
 Versioning & Proposed /api/v1/*; breaking changes require a new version \\ \hline
-Mutation retries & Idempotency key for POS, stock receipt, and approved external transmissions \\ \hline
-Concurrency & Atomic compare-and-update or row lock for lot decrement \\ \hline
+Mutation retries & Idempotency key for checkout sales, stock receipt, and approved external transmissions \\ \hline
+Concurrency & Serialized write transactions; re-read calculated LotStock before creating a GIN \\ \hline
 Pagination & Cursor or bounded page limit; default 25, max 100 \\ \hline
 \end{longtable}
 }
@@ -288,7 +287,7 @@ NOT\_FOUND & Resource absent or hidden; 404 \\ \hline
 CONFLICT & Concurrent modification, duplicate or invalid state; 409 \\ \hline
 INSUFFICIENT\_STOCK & Sale exceeds sellable quantity; 409 \\ \hline
 EXPIRED\_LOT & Attempted sale of expired lot; 409 \\ \hline
-DEPENDENCY\_UNAVAILABLE & POS, supplier, forecast, or map service unavailable; 503 \\ \hline
+DEPENDENCY\_UNAVAILABLE & Supplier, email, forecast, or map service unavailable; 503 \\ \hline
 INTERNAL\_ERROR & Unexpected failure; generic public response and internal correlation ID; 500 \\ \hline
 \end{longtable}
 }
@@ -347,7 +346,7 @@ AdjustmentRequest & id PK, lot\_id FK, calculated\_quantity, counted\_quantity, 
 PurchaseOrder & id PK, store\_id FK, supplier\_id FK, status, created\_by, approved\_by?, created\_at & Ordering \\ \hline
 PurchaseOrderLine & id PK, order\_id FK, product\_id FK, qty, unit\_price & Order line items \\ \hline
 SalesEvent & id PK, external\_event\_id unique, store\_id FK, sold\_at, status & Idempotent sale header \\ \hline
-SalesEventLine & id PK, sales\_event\_id FK, product\_id FK, quantity, unit\_price, tax & One product line received from the POS system \\ \hline
+SalesEventLine & id PK, sales\_event\_id FK, product\_id FK, quantity, unit\_price, tax & One product line of a checkout sale \\ \hline
 Forecast & id PK, store\_product\_id FK, horizon\_days, predicted\_units, generated\_at, model\_version, quality? & Advisory output \\ \hline
 Recommendation & id PK, store\_product\_id FK, suggested\_qty, reason, status, reviewer\_id? & Requires human decision \\ \hline
 AuditEvent & id PK, actor\_id?, store\_id?, action, entity\_type, entity\_id, before\_json?, after\_json?, at & Audit trail \\ \hline
@@ -558,7 +557,7 @@ Preconditions & Every quantity will be positive; every sale product will be acti
 Postconditions and invariants & A successful sale will create one SalesInvoice and one GIN atomically; LotStock will remain the sum of GRNLine quantities minus GINLine quantities. \\ \hline
 Error handling & Insufficient eligible stock, concurrent document conflict, malformed sale line, or repeated event identifier \\ \hline
 Side effects & GIN, GIN lines, sales invoice, invoice lines, sales event and audit event will be committed atomically. \\ \hline
-Representative test cases & Multi-line sale; last unit sold twice; expired-only stock; repeated POS event; invoice total calculation. \\ \hline
+Representative test cases & Multi-line sale; last unit sold twice; expired-only stock; repeated checkout sale ID; invoice total calculation. \\ \hline
 \end{longtable}
 }
 
@@ -842,7 +841,7 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 }
 
 \subsection{M14 Checkout and Offline Synchronization (F6, F10, Reliability)}\label{m14-pos-integration-adapter-f6-f10}
-\designtabletitle{Table 6.14.1. M14 POS and Offline Synchronization Design}
+\designtabletitle{Table 6.14.1. M14 Checkout and Offline Synchronization Design}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -858,8 +857,8 @@ Representative test cases & Date boundary; escaped CSV injection; audit logging 
 \endhead
 
 \endlastfoot
-Abstract & Validate POS sales and synchronize durably queued store transactions after reconnection. \\ \hline
-Subparts & EventValidator, POSMapper, OfflineQueue, SynchronizationService, ConflictRecorder \\ \hline
+Abstract & Validate checkout sales and synchronize durably queued sales after reconnection. \\ \hline
+Subparts & EventValidator, SaleMapper, OfflineQueue, SynchronizationService, ConflictRecorder \\ \hline
 Imports & M04 Inventory Documents and Sales, central event repository, Audit Port \\ \hline
 Exports/signatures & postSale(context,sale)-\textgreater Acknowledgment; queueOffline(event)-\textgreater PendingEvent; synchronize(storeId,eventId,payload)-\textgreater SyncResult \\ \hline
 Inputs & Checkout sale or synchronization request with a staff session and stable sale ID \\ \hline
@@ -919,7 +918,7 @@ The following internal designs will supplement the public contracts above. Repos
 M01 & CredentialValidator will verify the username-password pair before OTP verification; SessionService will load pharmacy-scoped roles only after both checks pass. & Password hashes, OTP challenge records and session tokens \\ \hline
 M02 & ProductValidator will normalize an NDC without converting it to a number, validate required product fields and then persist the catalog change with an audit event. & Product persistence model and normalization rules \\ \hline
 M03 & PurchaseLineMatcher will compare every entered NDC and quantity with the purchase order and invoice; GRNGenerator will create one immutable GRN from kept, ordered and unexpired quantities. & DeliveryCheck aggregate, discrepancy enumeration and GRN construction transaction \\ \hline
-M04 & FEFOLotSelector will read LotStock, lock eligible lots, allocate the earliest expiration dates and atomically create the GIN, SalesInvoice and SalesEvent for an accepted sale. & Allocation list, document-number generator and invoice-total calculator \\ \hline
+M04 & FEFOLotSelector will re-read LotStock inside a serialized write transaction, allocate the earliest expiration dates and atomically create the GIN, SalesInvoice and SalesEvent for an accepted sale. & Allocation list, document-number generator and invoice-total calculator \\ \hline
 M05 & CountComparison will calculate counted minus on-hand quantity; AdjustmentStateMachine will accept one manager decision; CorrectionDocumentFactory will create the corresponding GRN or GIN. & Adjustment version, terminal state and correction-document reference \\ \hline
 M06 & ExpiryClassifier will compare each lot expiration date with the pharmacy-local date; AlertScheduler will upsert one alert per lot, threshold and run date. & Threshold classification and scheduler-run key \\ \hline
 M07 & OrderStateMachine will enforce allowed transitions; SupplierAdapter will send only an approved order; PurchaseInvoiceService will validate invoice lines and totals against the referenced order without changing stock. & Purchase-order aggregate, purchase-invoice aggregate, transition table and dispatch-attempt record \\ \hline
@@ -953,9 +952,9 @@ The API access gate will permit only a System Administrator to call the account 
 
 M02 will validate product values while M07 will validate supplier values and M08 will validate the pharmacy-specific reorder point. Each accepted command will write its audit event through the injected Audit Port in the same transaction.
 
-\textbf{UC-05 Record a point-of-sale sale}
+\textbf{UC-05 Record a checkout sale}
 
-M14 will validate the unique external sale identifier and will pass the sale to M04. M04 will lock eligible unexpired lots, allocate earliest-expiring stock, create the GIN and sales invoice, record the audit event and commit atomically. An insufficient or expired-stock result will create no document.
+M14 will validate the unique external sale identifier and will pass the sale to M04. M04 will re-read the calculated stock of eligible unexpired lots inside a serialized write transaction, allocate earliest-expiring stock, create the GIN and sales invoice, record the audit event and commit atomically. An insufficient or expired-stock result will create no document.
 
 \textbf{UC-06 Perform a physical count and correct stock}
 
@@ -1022,7 +1021,7 @@ The following sequence diagrams will refine the use cases into ordered interacti
 
 \endlastfoot
 Adjustment & PENDING → APPROVED \textbar{} REJECTED & REJECTED → APPROVED; APPROVED → APPROVED \\ \hline
-Purchase order & DRAFT → APPROVED → SENT → PARTIALLY\_RECEIVED → RECEIVED; DRAFT → CANCELED & DRAFT → SENT; CANCELED → RECEIVED \\ \hline
+Purchase order & DRAFT → APPROVED → SENT → PARTIALLY\_RECEIVED → RECEIVED; DRAFT → CANCELED (shown as Rejected) & DRAFT → SENT; CANCELED → RECEIVED \\ \hline
 Purchase order remainder & SENT or PARTIALLY\_RECEIVED → CLOSED\_FOR\_RECEIVING on recorded supplier cancellation & CLOSED\_FOR\_RECEIVING → acceptance of further deliveries \\ \hline
 Recommendation & PROPOSED → ACCEPTED \textbar{} EDITED \textbar{} REJECTED & Recommendation → stock updated directly \\ \hline
 Lot & ACTIVE → QUARANTINED \textbar{} DEPLETED \textbar{} EXPIRED; QUARANTINED → ACTIVE by authorized review & EXPIRED → directly sellable without review \\ \hline
@@ -1145,12 +1144,12 @@ Review forecasts and recommendations & No & Yes, for the pharmacy in the authent
 
 \endlastfoot
 Unauthorized stock adjustment & The API access gate will verify the route permission and pharmacy scope before M05 is called; M05 will enforce the distinct manager approval transition; a negative test will use a Technician context. \\ \hline
-Double-counted POS event & Unique external event ID + transactional idempotency \\ \hline
+Double-counted checkout sale & Unique sale ID + transactional idempotency \\ \hline
 Expired stock sold & Enforce lot date inside same sale transaction, not only UI \\ \hline
 Race on last item & Serialize competing inventory writes, re-read calculated LotStock inside the transaction, and create the GIN only when the entire requested quantity remains available \\ \hline
 Controlled substance disclosure & Public response projection masks Schedule II before response \\ \hline
 Customer geolocation retention & Use in memory only; redact location from logs and analytics \\ \hline
-Forecast hallucination/drift & Label model version, missing data, accuracy; no autonomous writes \\ \hline
+Forecast drift or insufficient history & Label model version, missing data, accuracy; no autonomous writes \\ \hline
 Audit omission & Atomic audit write in same commit; fail closed if unavailable \\ \hline
 Network outage & Persist store transactions in a durable local queue during an internet outage; display pending/stale state; synchronize on reconnect using stable event IDs without duplicate stock effects; reconcile conflicts without corrupting committed inventory. \\ \hline
 Lost database & Daily backup and documented restoration exercise \\ \hline
@@ -1159,7 +1158,7 @@ Lost database & Daily backup and documented restoration exercise \\ \hline
 
 \subsection{9.3 Explicit quality goals from SRS}\label{explicit-quality-goals-from-srs}
 
-Customer searches shall complete within 2 seconds, and a committed inventory note shall appear in calculated stock throughout the system within 5 seconds. The design shall support the target of 100 pharmacies, 20,000 products per pharmacy and 1,000 concurrent customer sessions. Availability shall target 99.5\%, and recovery shall complete within 4 hours. The customer portal shall meet WCAG 2.1 AA. Automated tests shall cover at least 70\% of the code. Forecast MAPE shall be at most 20\% for products having at least six months of sales history. These values are acceptance targets, not measured results.
+Customer searches will complete within 2 seconds, and a committed inventory note will appear in calculated stock throughout the system within 5 seconds. The design will support the target of 100 pharmacies, 20,000 products per pharmacy and 1,000 concurrent customer sessions. Availability will target 99.5\%, and recovery will complete within 4 hours. The customer portal will meet WCAG 2.1 AA. Automated tests will cover at least 70\% of the code. Forecast MAPE will be at most 20\% for products having at least six months of sales history. These values are acceptance targets, not measured results.
 
 \clearpage
 \section{10. Prospective Test Cases}\label{prospective-test-cases}
@@ -1191,7 +1190,7 @@ D01 & M03 & Confirm 10 delivered units against purchase order & One immutable GR
 D02 & M03 & Repeat delivery check with same request key & No second GRN or stock increase \\ \hline
 D03 & M04 & Sell 1 when only expired lot exists & EXPIRED\_LOT; stock unchanged \\ \hline
 D04 & M04 & Two simultaneous sales of last unit & One success, one conflict \\ \hline
-D05 & M04 & Replay same POS external ID & Exactly-once effect \\ \hline
+D05 & M04 & Replay the same checkout sale ID & Exactly-once effect \\ \hline
 D06 & M05 & Technician approves own adjustment & FORBIDDEN \\ \hline
 D07 & M05 & Manager approves a count two units above calculated stock & One correction GRN for two units; LotStock increases by two \\ \hline
 D08 & M06 & Lot expires on store-local date & Classified and blocked per expiry policy \\ \hline
@@ -1250,21 +1249,21 @@ I6 & Functional and performance testing & All modules included in the release \\
 \hline
 \textbf{Module ID} & \textbf{Module name} & \textbf{Assigned to} \\ \hline
 \endhead
-M01 & Identity and Authorization & \\ \hline
-M02 & Product Catalog & \\ \hline
-M03 & Stock Receiving and Lot Registry & \\ \hline
-M04 & Inventory Documents and Sales & \\ \hline
-M05 & Adjustments and Cycle Counts & \\ \hline
-M06 & Expiration Management & \\ \hline
-M07 & Suppliers and Purchase Orders & \\ \hline
-M08 & Reorder Rules, Suggestions and Inventory Warnings & \\ \hline
-M09 & Sales History and Forecasting & \\ \hline
-M10 & Public Catalog and Availability & \\ \hline
-M11 & Pharmacy Proximity & \\ \hline
-M12 & Dashboard and Alerts & \\ \hline
-M13 & Reporting and Audit & \\ \hline
-M14 & Checkout and Offline Synchronization & \\ \hline
-M15 & Customer Accounts and Notices & \\ \hline
+M01 & Identity and Authorization & Marko Maksuti and Samuel Cordova \\ \hline
+M02 & Product Catalog & Marko Maksuti and Samuel Cordova \\ \hline
+M03 & Stock Receiving and Lot Registry & Marko Maksuti and Maria Molano \\ \hline
+M04 & Inventory Documents and Sales & Maria Molano and Samuel Cordova \\ \hline
+M05 & Adjustments and Cycle Counts & Marko Maksuti and Ryan Petillo \\ \hline
+M06 & Expiration Management & Marko Maksuti and Ryan Petillo \\ \hline
+M07 & Suppliers and Purchase Orders & Maria Molano and Ryan Petillo\\ \hline
+M08 & Reorder Rules, Suggestions and Inventory Warnings & Marko Maksuti\\ \hline
+M09 & Sales History and Forecasting & Samuel Cordova and Ryan Petillo\\ \hline
+M10 & Public Catalog and Availability & Marko Maksuti, Maria Molano, Ryan Petillo\\ \hline
+M11 & Pharmacy Proximity & Samuel Cordova\\ \hline
+M12 & Dashboard and Alerts & Marko Maksuti\\ \hline
+M13 & Reporting and Audit & Maria Molano\\ \hline
+M14 & Checkout and Offline Synchronization & Ryan Petillo\\ \hline
+M15 & Customer Accounts and Notices & Marko Maksuti\\ \hline
 \end{longtable}
 }
 
@@ -1347,7 +1346,7 @@ Privacy and regulation & The prototype will use synthetic data and will not clai
 \end{longtable}
 }
 
-Design changes shall record the change ID, rationale, affected requirement or module, interface and schema impact, approver and version. Scope changes shall update the SRS and detailed design together.
+Design changes will record the change ID, rationale, affected requirement or module, interface and schema impact, approver and version. Scope changes will update the SRS and detailed design together.
 
 \clearpage
 \section{Appendix A. API Payload Examples}\label{appendix-a.-api-payload-examples}
@@ -1396,13 +1395,13 @@ recordSale(store, saleLines, externalEventId):
 
 require saleLines is nonempty and every quantity \textgreater{} 0
 
-begin transaction
+begin serialized write transaction
 
 if seen(externalEventId): return previous\_result
 
 for saleLine in saleLines:
 
-lots = lock\_eligible\_lots(store, saleLine.product, expires\_after=today(store))
+lots = eligible\_lots(store, saleLine.product, expires\_after=today(store))
 
 sort lots by expiration ascending, then lot id
 
@@ -1476,7 +1475,7 @@ if decision in (ACCEPT, EDIT): create purchase\_order(DRAFT)
 \begin{quote}
 decideAdjustment(adjustmentId, decision, managerId, expectedVersion):
 
-begin transaction and lock AdjustmentRequest
+begin serialized write transaction and load AdjustmentRequest
 
 require manager has Pharmacist / Manager role and manager != requester
 
@@ -1502,11 +1501,11 @@ commit; return AdjustmentResult
 \textbf{B.5 Offline synchronization}
 
 \begin{quote}
-synchronize(eventId, payload, expectedVersion):
+synchronize(storeId, eventId, payload):
 
 if central result exists for eventId: return prior result
 
-begin transaction and lock referenced aggregate
+begin serialized write transaction
 
 apply the sale through M04 using current sellable stock
 

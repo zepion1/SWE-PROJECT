@@ -15,7 +15,7 @@ December 9, 2026
 
 \section{1. Functional Performance}
 
-\subsection{1.1. Delivery against the original specification}
+\subsection{1.1 Delivery against the original specification}
 
 RedHawk Pharmacy supports the main inventory workflow from purchasing and receiving through checkout, stock counts, adjustments, and expiration management. Receipts and issues explain the current balance by lot. Staff can review sales and stock movements, act on inventory warnings, and export reports. The public portal supports product search and location-based pharmacy lookup with cash prices and availability labels. It withholds Schedule II availability and supports email verification and back-in-stock subscriptions. These workflows cover the core staff and customer functions in the November 10 requirements [1].
 
@@ -26,7 +26,7 @@ RedHawk Pharmacy supports the main inventory workflow from purchasing and receiv
 \textbf{Demonstration boundaries.} Staff can record a dispatch and track the order, but the demo uses a simulated supplier acknowledgment. The demo uses the fixed staff sign-in code \texttt{123456} in place of emailing a one-time code. Customer verification and back-in-stock notices require a configured mail provider for inbox delivery. The demonstration uses sample pharmacy, account, and inventory records. Those limits leave live supplier delivery and operational email unverified for the demo deployment.
 
 \clearpage
-\subsection{1.2. Changes to the specification}
+\subsection{1.2 Changes to the specification}
 
 The references below correspond to the November specification [1] and the final requirements [4]. The changes include scope decisions and rules that make the original requirements more precise.
 
@@ -43,11 +43,11 @@ The references below correspond to the November specification [1] and the final 
 \textbf{Public availability and location (F19, F21--F22).} The revised specification counts unexpired units from active, non-quarantined lots when assigning availability. Zero sellable units means Out of Stock. Positive quantities at or below the pharmacy's threshold mean Low Stock. Quantities above it mean In Stock. Schedule II withholding takes precedence. The required lookup is a distance-sorted list, with the map deferred and directions optional.
 
 \clearpage
-\subsection{1.3. Improvements to the project description}
+\subsection{1.3 Improvements to the project description}
 
 Define each complete workflow, the external services it needs, and what counts as success. State who owns checkout and what counts as sending an order to a supplier. Specify the forecasting baseline, the data needed to validate it, and the fallback when history is insufficient. State which dependencies the demonstration may simulate.
 
-\subsection{1.4. Measured and originally expected performance}
+\subsection{1.4 Measured and originally expected performance}
 
 The November specification set a two-second search target, a five-second stock visibility target, and a scale goal of 100 pharmacies, 20,000 products per store, and 1,000 concurrent customer sessions [1]. The assessment uses the December 9 build at commit \texttt{7dbc297} [4].
 
