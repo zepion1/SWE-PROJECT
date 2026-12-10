@@ -41,7 +41,7 @@
 \projecttitle{AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System}
 \documentsubtitle{RedHawk Pharmacy User Manual}
 \begin{center}
-Iteration 5 prototype\\
+Iteration 6 prototype\\
 Team Seal-SIMD
 \end{center}
 
@@ -52,7 +52,7 @@ Team Seal-SIMD
 
 \subsection{1.1. What RedHawk Pharmacy does}
 
-RedHawk Pharmacy helps pharmacy staff order products, receive deliveries, track stock by lot and expiration date, and record sales. Technicians and managers work with records for their assigned pharmacy. A System Administrator manages staff accounts and can review the audit log. Customers can use the public medication search to check availability and cash prices without a staff account.
+RedHawk Pharmacy helps pharmacy staff order products, receive deliveries, track stock by lot and expiration date, and record sales. Technicians and managers work with records for their assigned pharmacy. A System Administrator manages staff accounts and can review the audit log. Customers can use the public medication search to check availability and cash prices without a staff account. They can also find nearby pharmacies that have a medication, and a customer account lets them request an email when an out-of-stock medication returns.
 
 \subsection{1.2. How inventory changes}
 
@@ -146,7 +146,7 @@ Use a purchase order to tell a supplier what the pharmacy wants to buy. Use the 
 \item Open \textbf{Purchase orders} and select \textbf{New purchase order} (Figure~\ref{fig:orders}, marker 1). Choose a supplier. Search for each product by name or NDC and enter the ordered quantity, unit price, and any estimated line tax. Review the total.
 \item Select \textbf{Save draft} if you intend to review the order later. Open the draft, choose \textbf{Approve}, then \textbf{Send to supplier}, or reject the draft with a reason. Select \textbf{Send now} when the order is ready to send immediately. In the demo, both sending actions record a simulated dispatch. See Section~2.1.
 \item When an approved order still has units eligible for billing, expand \textbf{Record purchase invoice}. Enter the supplier's invoice number and date, the billed quantities, unit prices, and tax. Review the comparison with the purchase order, then select \textbf{Link invoice}.
-\item Open the purchase order later to review its invoices and quantities received. If the supplier cancels the entire outstanding remainder, use \textbf{Cancel undelivered remainder} and enter the supplier reference.
+\item Open the purchase order later to review its invoices and quantities received. If the supplier cancels the entire outstanding remainder, expand \textbf{Cancel undelivered remainder}, enter the supplier reference, and select \textbf{Confirm cancellation}. The order then accepts no further deliveries.
 \end{enumerate}
 
 A supplier can invoice part of an order, and later invoices can cover the remainder. The app will reject an invoice for an unordered product or a cumulative billed quantity above the ordered quantity after cancellations. Recording a purchase invoice changes billing records. Receiving stock requires a GRN.
@@ -269,10 +269,10 @@ Reorder recommendations help managers decide when to buy more and how much to or
 In \textbf{Forecasts \& recommendations}, select \textbf{Stock thresholds}. Search for the product by name or NDC, select it, and enter its settings. Leave the target blank to use the app’s calculated target. Select \textbf{Save thresholds}.
 
 \screen{i5-thresholds.png}{12.1}{Set the selected product’s stock thresholds.}{fig:i5-thresholds}{
-  \pointto{1}{0.67}{0.31}{0.67}{0.43}
-  \pointto{2}{0.6}{0.8}{0.6}{0.66}
-  \pointto{3}{0.23}{0.86}{0.18}{0.83}
-}{\textbf{1} Select a product. \quad \textbf{2} Enter the thresholds and optional target. \quad \textbf{3} Save the settings.}
+  \pointto{1}{0.67}{0.29}{0.67}{0.40}
+  \pointto{2}{0.6}{0.86}{0.6}{0.76}
+  \pointto{3}{0.25}{0.84}{0.195}{0.84}
+}{\textbf{1} Search for and select a product. \quad \textbf{2} Enter the thresholds and optional target. \quad \textbf{3} Save the settings.}
 
 Return to the recommendation list and select \textbf{Refresh recommendations} to evaluate current stock. Select a product in the list to open that recommendation and read its explanation.
 
@@ -282,7 +282,9 @@ Return to the recommendation list and select \textbf{Refresh recommendations} to
 }{\textbf{1} Refresh the list. \quad \textbf{2} Select the product name.}
 
 \clearpage
-The recommendation shows the sellable stock, the point that triggered the recommendation, and the replenishment target. Keep the suggested quantity or enter the amount you want to order. Select \textbf{Send now} to approve the order and record its simulated dispatch, or \textbf{Save draft} to review it later. Select \textbf{View purchase order} to see its status. Select \textbf{Dismiss} to remove a recommendation from the pending list.
+The recommendation shows the sellable stock, the point that triggered the recommendation, and the replenishment target. Keep the suggested quantity or enter the amount you want to order. Select \textbf{Send now} to approve the order and record its simulated dispatch, or \textbf{Save draft} to review it later. Select \textbf{View purchase order} to see its status. Select \textbf{Dismiss} to close a reorder recommendation without ordering. The list then shows it as \textbf{Dismissed}, and it leaves the dashboard.
+
+The list also shows inventory warnings. An inventory warning opens the same page with its details and a single \textbf{Acknowledge} button. Acknowledging records that you reviewed the warning. The list then shows it as \textbf{Acknowledged}, and it leaves the dashboard. Acknowledging does not change stock or create an order.
 
 \screen{i5-reorder.png}{12.3}{Review and act on a reorder recommendation.}{fig:i5-reorder}{
   \pointto{1}{0.44}{0.62}{0.44}{0.75}
@@ -296,10 +298,10 @@ The recommendation shows the sellable stock, the point that triggered the recomm
 A demand forecast estimates how many units customers may buy over the period you choose. Managers can use it when planning replenishment. In \textbf{Forecasts \& recommendations}, open \textbf{Demand forecast}. Search by product name or NDC and select a result. Choose a 7-, 30-, or 90-day period, then select \textbf{View forecast}. The estimate uses recorded sales. When sales history is limited, use the result as a rough estimate. For a product with no recorded sales, the forecast shows zero and includes the limited-history note. Forecasts do not change stock or send purchase orders.
 
 \screen{i5-forecast.png}{13.1}{View estimated demand and the sales-history note.}{fig:i5-forecast}{
-  \pointto{1}{0.32}{0.36}{0.32}{0.53}
-  \pointto{2}{0.69}{0.36}{0.69}{0.53}
-  \pointto{3}{0.9}{0.3}{0.9}{0.45}
-}{\textbf{1} Select a product. \quad \textbf{2} Select the forecast period. \quad \textbf{3} Select View forecast to see the estimate.}
+  \pointto{1}{0.32}{0.40}{0.32}{0.53}
+  \pointto{2}{0.69}{0.40}{0.69}{0.53}
+  \pointto{3}{0.9}{0.37}{0.9}{0.48}
+}{\textbf{1} Search for and select a product. \quad \textbf{2} Select the forecast period. \quad \textbf{3} Select View forecast to see the estimate.}
 
 \clearpage
 \section{14. Public medication search}
@@ -316,7 +318,7 @@ Use the public search to check whether a medication is available and see its cas
 \clearpage
 \section{15. Staff dashboard}
 
-Select \textbf{Dashboard} to see low-stock products, expiring and expired lots, and pending orders for your pharmacy. Use the links across the top to switch between dashboard views. \textbf{Low stock} shows how many sellable units remain and the configured threshold for each product. Select the heading of the displayed panel to open its workflow. Managers can also open \textbf{Reorder recommendations} to review suggested purchases or \textbf{Inventory warnings} to investigate stock activity. A movement warning compares the day’s total units received and issued with the product’s average daily movement at that pharmacy over the preceding 30 days. A warning appears when the total exceeds both 5 units and three times that daily average. A normal bulk delivery can trigger one. Use \textbf{Inventory movements} to check which receipts or issues account for the total.
+Select \textbf{Dashboard} to see low-stock products, expiring and expired lots, and pending orders for your pharmacy. Use the links across the top to switch between dashboard views. \textbf{Low stock} shows how many sellable units remain and the configured threshold for each product. Select the heading of the displayed panel to open its workflow. Managers can also open \textbf{Reorder recommendations} to review suggested purchases or \textbf{Inventory warnings} to investigate stock activity. A movement warning compares the day’s total units received and issued with the product’s average daily movement at that pharmacy over the preceding 30 days. A warning appears when the total exceeds both 5 units and three times that daily average. A normal bulk delivery can trigger one. Use \textbf{Inventory movements} to check which receipts or issues account for the total. An expiration-risk warning lists lots that expire within 30 days and may not sell before they expire, based on the demand forecast. It appears only for products with enough sales history.
 
 \screen{i5-dashboard.png}{15.1}{Switch dashboard views and check low-stock quantities.}{fig:i5-dashboard}{
   \pointto{1}{0.86}{0.1}{0.86}{0.16}
