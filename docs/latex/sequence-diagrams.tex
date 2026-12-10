@@ -52,9 +52,9 @@
 \sdparticipants{UC-04 Maintain settings}{Pharmacist / Manager}{Settings Interface}{M02, M07 or M08 Service}{Configuration Repository}
 \sdflow{submit selected record values}{save selected record}{check required fields, numeric ranges and referenced IDs}{result of each stated check}{fields present, numbers in range and IDs found}{saved record and audit reference}{at least one stated check fails}{failed check and submitted field}
 
-\subsubsection*{UC-05. Record a point-of-sale sale}
+\subsubsection*{UC-05. Record a checkout sale}
 \sdparticipants{UC-05 Record sale}{Pharmacy Staff}{Checkout Interface / M14}{M04 Sales Service}{Stock and Document Repositories}
-\sdflow{send uniquely identified sale}{recordSale(event)}{lock lots and allocate FEFO quantities}{allocation and transaction result}{every line can be fulfilled}{GIN, invoice and acknowledgement}{any line cannot be fulfilled}{product, lot constraint and shortage}
+\sdflow{send uniquely identified sale}{recordSale(event)}{re-read stock and allocate FEFO quantities}{allocation and transaction result}{every line can be fulfilled}{GIN, invoice and acknowledgement}{any line cannot be fulfilled}{product, lot constraint and shortage}
 
 \subsubsection*{UC-06. Perform a physical count and correct stock}
 \sdparticipants{UC-06 Correct stock}{Pharmacy Technician / Manager}{Count Interface}{M05 Adjustment Service}{Stock View and Adjustment Repository}
@@ -68,7 +68,7 @@
 \sdparticipants{UC-08 Reorder stock}{Pharmacist / Manager}{Purchase Order Interface}{M07 Purchase Order Service}{M08 Reorder Service and Supplier Adapter}
 \sdflow{review suggestion and submit accept, change or reject}{decideRecommendation(id, decision, quantity)}{check decision value and positive changed quantity, then send approved order}{order identifier and supplier result}{decision is accept, or change with quantity above zero}{sent purchase order and status}{decision is reject, changed quantity is not positive, or supplier send fails}{recorded rejection, quantity error or send error}
 
-\subsubsection*{UC-09. Assess forecasts and recommendations}
+\subsubsection*{UC-09. Assess forecasts, warnings and reorder recommendations}
 \sdparticipants{UC-09 Assess forecast}{Pharmacist / Manager}{Forecast Interface}{M09 Forecast Service}{Sales History and M08 Recommendation Service}
 \sdflow{request product and horizon}{produceForecast(product, horizon)}{load sales history and prepare recommendation}{history sufficiency and result}{sufficient history exists}{model forecast, explanation and recommendation}{history is insufficient}{labeled rule-based estimate and explanation}
 
@@ -80,17 +80,17 @@
 \sdparticipants{UC-11 Find nearby pharmacy}{Customer}{Nearby Pharmacy Interface}{M11 Proximity Service}{Location Resolver and Availability Service}
 \sdflow{consent to location or enter ZIP code}{findNearby(originInput, product)}{resolve origin and rank participating pharmacies}{resolved origin and ranked matches}{origin resolves}{distance-sorted list}{origin cannot be resolved}{specific location error and no ranked list}
 
-\subsubsection*{UC-12. Register and request a notice}
+\subsubsection*{UC-12. Register and request a back-in-stock notice}
 \sdparticipants{UC-12 Request notice}{Registered Customer}{Notice Interface}{M15 Notice Service}{Account and Subscription Repositories}
 \sdflow{submit product and pharmacy notice request}{subscribe(customer, product, pharmacy)}{verify account and matching active subscription}{account and subscription result}{account is verified and no match exists}{created subscription}{account is unverified or match exists}{verification or duplicate-subscription result}
 
-\subsubsection*{UC-13. View dashboard and produce a report}
+\subsubsection*{UC-13. View the dashboard and produce a report}
 \sdparticipants{UC-13 Dashboard and reports}{Staff Member}{Dashboard / Report Interface}{M12 or M13 Service}{Pharmacy Data and Audit Repositories}
 \sdflow{open dashboard or submit report parameters}{load pharmacy-scoped result}{check pharmacy access, report type and date range}{access and parameter results}{access allowed, type supported and start date not after end date}{dashboard or exported report}{access or a stated parameter check fails}{failed check and accepted value}
 
 \subsubsection*{UC-14. Synchronize transactions after an outage}
 \sdparticipants{UC-14 Synchronize after outage}{Store Application}{Synchronization Endpoint}{Central Synchronization Service}{Transaction Repository}
-\sdflow{send queued event and stable identifier}{synchronize(event)}{check identifier and expected version}{existing result or version check}{new event has expected version}{applied result and acknowledgement}{identifier exists or version differs}{existing result or explicit version conflict}
+\sdflow{send queued sale and stable sale ID}{synchronize(sale)}{check sale ID, then post the sale through M04}{prior result or posting result}{sale ID already applied, or every line can be filled}{prior or new result and acknowledgement}{too little sellable stock, or product unavailable}{recorded synchronization conflict}
 
 \let\sdparticipants\relax
 \let\sdflow\relax

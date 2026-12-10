@@ -50,11 +50,11 @@ Team Seal-SIMD
 
 \section{1. Introduction}
 
-\subsection{1.1. What RedHawk Pharmacy does}
+\subsection{1.1 What RedHawk Pharmacy does}
 
 RedHawk Pharmacy helps pharmacy staff order products, receive deliveries, track stock by lot and expiration date, and record sales. Technicians and managers work with records for their assigned pharmacy. A System Administrator manages staff accounts and can review the audit log. Customers can use the public medication search to check availability and cash prices without a staff account. They can also find nearby pharmacies that have a medication, and a customer account lets them request an email when an out-of-stock medication returns.
 
-\subsection{1.2. How inventory changes}
+\subsection{1.2 How inventory changes}
 
 \begin{itemize}
 \item \textbf{Receiving.} When staff accept a delivery, the system creates a goods received note (GRN) for the quantities kept. Those quantities add to stock on hand. A purchase order or supplier invoice records what was ordered or billed. The receipt records what actually arrived and was accepted.
@@ -65,7 +65,7 @@ RedHawk Pharmacy helps pharmacy staff order products, receive deliveries, track 
 \textbf{Inventory} shows what is on hand and how much can be sold. \textbf{Inventory movements} lists goods received notes and goods issue notes. It supports reconciliation by showing how those receipts and issues account for the current stock balance. \textbf{Sales history} shows completed sales and their invoices. If a sale was entered while offline, Checkout shows it as pending until the server processes it.
 
 \clearpage
-\subsection{1.3. Glossary}\label{manual-glossary}
+\subsection{1.3 Glossary}\label{manual-glossary}
 
 {\def\LTcaptype{none}
 \begin{longtable}[]{|
@@ -98,7 +98,7 @@ Open the demo address in your web browser. The home page opens to the public med
 
 Appendix A contains optional instructions for self-hosting RedHawk Pharmacy (running the server on your own machine).
 
-\subsection{2.1. Demonstration data and simulated services}
+\subsection{2.1 Demonstration data and simulated services}
 
 \begin{itemize}
   \item \textbf{Supplier dispatch is simulated.} Selecting \textbf{Send to supplier} or \textbf{Send now} records a simulated acknowledgment and changes the purchase order status to \textbf{Sent}. No order reaches a supplier.
@@ -114,7 +114,7 @@ The sidebar shows the screens available to your role. To try the handoff between
 
 \clearpage
 \section{4. Inventory and movement documents}
-\subsection{4.1. Find products and lots}
+\subsection{4.1 Find products and lots}
 
 Use \textbf{Inventory} to check how much stock the pharmacy has and how much is eligible for sale. Search by brand name, generic name, or National Drug Code (NDC). Figure~\ref{fig:inventory} shows the search and lot controls. \textbf{On hand} includes physical units represented by posted stock movements. \textbf{Sellable} counts the units currently eligible for checkout. Expand a product row to see its lots, quantities, expiration dates, and statuses. Check \textbf{Show depleted lots} to see previously stocked lots with zero units.
 
@@ -127,7 +127,7 @@ Managers can select \textbf{Add product} to create a listing for their pharmacy.
 }{\textbf{1} Search by name or NDC. \quad \textbf{2} Expand the product row. \quad \textbf{3} Show depleted lots.}
 
 \clearpage
-\subsection{4.2. Review posted stock movements}
+\subsection{4.2 Review posted stock movements}
 Open \textbf{Inventory movements} to find posted documents by number or filter by document type (Figure~\ref{fig:movements}). A goods received note (GRN) adds stock. A goods issue note (GIN) subtracts stock. Open a document to see its source, time, and lot quantities. A sale GIN links back to its sales invoice.
 
 \screen{movements.png}{4.2.1}{Find and open posted stock movements.}{fig:movements}{
@@ -209,7 +209,7 @@ Select \textbf{Record removal} from \textbf{Expiring items} or \textbf{Remove st
 
 \clearpage
 \section{9. Checkout and sales history}
-\subsection{9.1. Ring up a sale}
+\subsection{9.1 Ring up a sale}
 
 Use Checkout to assemble a sale and verify what the customer will be charged. Completing an online sale checks availability and posts the sale and stock issue together.
 
@@ -227,7 +227,7 @@ Use Checkout to assemble a sale and verify what the customer will be charged. Co
   \pointto{4}{.67}{.79}{.67}{.74}
 }{\textbf{1} Find and add a product. \quad \textbf{2} Set the selected line's quantity. \quad \textbf{3} Check the total. \quad \textbf{4} Complete the sale.}
 \clearpage
-\subsection{9.2. Look up a completed sale}
+\subsection{9.2 Look up a completed sale}
 Open \textbf{Sales history} from the sidebar or the link at the top of Checkout. The invoice shows unit prices, quantities, tax and the total. Use the invoice's GIN link to confirm the lots and quantities issued.
 
 \screen{sales-history.png}{9.2.1}{Find a completed sale and open its invoice.}{fig:sales}{
@@ -235,7 +235,7 @@ Open \textbf{Sales history} from the sidebar or the link at the top of Checkout.
   \pointto{2}{.1750}{.7551}{.120}{.6780}
 }{\textbf{1} Search by invoice number. \quad \textbf{2} Open the invoice and follow its GIN link.}
 
-\subsection{9.3. Checkout during a connection outage}
+\subsection{9.3 Checkout during a connection outage}
 
 Offline checkout lets staff continue keeping a record of sales during an outage. Pending sales still need the server to check and post them after reconnection.
 
@@ -386,7 +386,7 @@ Medication search is available to everyone. A customer account lets you request 
 \appendix
 \section{Appendix A. Self-hosting (optional)}
 
-\subsection{A.1. Prerequisites and setup}
+\subsection{A.1 Prerequisites and setup}
 
 \textbf{Prerequisites.} Node.js 24, npm 10 or later, and a terminal. From the project folder, run the commands below. The seed command adds synthetic demonstration accounts and inventory. Run it on initial setup or when populating a fresh database.
 
@@ -399,7 +399,7 @@ npm run dev
 
 Keep the development terminal open and visit \url{http://localhost:5173}. Use the home page for public search, or select \textbf{Staff sign-in} for the staff screens. On an existing installation, stop the server before applying migrations, then start it again. If the local site does not connect, check that the development command is running and that you opened port 5173.
 
-\subsection{A.2. Local accounts and environment}
+\subsection{A.2 Local accounts and environment}
 
 \begin{center}
 \renewcommand{\thetable}{A.2.1}

@@ -27,13 +27,13 @@ Date: November 10, 2026
 \clearpage
 \section{1. Introduction}\label{introduction}
 
-\subsection{1.1. Purpose}\label{purpose}
+\subsection{1.1 Purpose}\label{purpose}
 
 This document will define the functional and non-functional requirements of the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System and the system's required behavior. It will provide one reference for design, implementation, and testing.
 
 The system will provide a Pharmacy Operations application for authenticated staff and a Customer Information Portal for customers. Pharmacy staff will receive and issue stock by documented product lots, calculate stock from immutable GRN and GIN lines, perform approved corrections, manage expiration and purchase orders, and review forecasts and recommendations. Customers will search medications, view safe availability and cash prices, locate participating pharmacies and optionally request back-in-stock notices.
 
-\subsection{1.2. Scope}\label{scope}
+\subsection{1.2 Scope}\label{scope}
 
 The system will cover inventory management operations for participating pharmacies, including product and supplier records, stock tracking, expiration management, purchase orders, and reporting. It will also include demand forecasting and inventory recommendations, as well as a customer-facing portal for accessing medication availability, pricing, and pharmacy locations.
 
@@ -47,7 +47,7 @@ Also out of scope for this version are prescription dispensing and e-prescribing
 
 The team will build and test the workflow from delivery inspection through sales first, then add alerts and reorder suggestions. Each purchase order will link to its invoice and any receiving notes from its deliveries. External directions links will be optional.
 
-\subsection{1.3. Glossary}\label{glossary}
+\subsection{1.3 Glossary}\label{glossary}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{|
@@ -80,7 +80,7 @@ MoSCoW & Must Have, Should Have, Could Have, Won\textquotesingle t Have \\ \hlin
 \clearpage
 \section{2. Overall Description}\label{overall-description}
 
-\subsection{2.1. System Overview}\label{system-overview}
+\subsection{2.1 System Overview}\label{system-overview}
 
 The system will operate as a centralized platform connecting multiple participating pharmacies through a shared application. Each pharmacy will maintain its own inventory records, while the platform will provide a unified way to access and manage information across locations.
 
@@ -140,19 +140,19 @@ Customers can search without an account and optionally register for extra featur
 Keep an audit log (who, when, what changed) for every inventory change. & Must \\ \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}m{(\linewidth - 2\tabcolsep) * \real{1.0000} + 2\tabcolsep}|}{%
 \textbf{Inventory Management}} \\ \hline
-Add, edit, and deactivate products with name, National Drug Code (NDC), strength, dosage form, category, and price. & Must \\ \hline
+Add, edit, and deactivate products with name, National Drug Code (NDC), strength, dosage form, and category, and set each pharmacy's cash price. & Must \\ \hline
 Receive stock by manual entry, capturing lot number, expiration date, quantity, and supplier. & Must \\ \hline
-Automatically reduce stock when staff record a sale in checkout; allow manual stock adjustments with a reason code, subject to Pharmacist/Manager approval. & Must \\ \hline
+Automatically reduce stock when staff record a sale in checkout; allow manual stock adjustments with a reason code, subject to Pharmacist / Manager approval. & Must \\ \hline
 Display real-time stock on hand for each product, broken down by lot, with search and filtering. & Must \\ \hline
 Support cycle counts that flag differences between counted and recorded quantities. & Should \\ \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}m{(\linewidth - 2\tabcolsep) * \real{1.0000} + 2\tabcolsep}|}{%
 \textbf{Expiration Management}} \\ \hline
 Track expiration dates by lot and display a dashboard of expired and soon-to-expire items, organized within ranges of 30, 60, or 90 days. & Must \\ \hline
-Send daily alerts to the Pharmacist/Manager/Technician for expired and soon-to-expire items and block the sale of expired stock. & Must \\ \hline
+Send daily alerts to the Pharmacist / Manager and Technician for expired and soon-to-expire items and block the sale of expired stock. & Must \\ \hline
 Recommend first-expired, first-out picking and record disposal or return of expired items with the dollar loss. & Should \\ \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}m{(\linewidth - 2\tabcolsep) * \real{1.0000} + 2\tabcolsep}|}{%
 \textbf{Reordering and Suppliers}} \\ \hline
-Maintain supplier records (contact, lead time, minimum order, prices) and reorder points per product. & Must \\ \hline
+Maintain supplier records (contact, lead time, minimum order, prices) and reorder points per product at each pharmacy. & Must \\ \hline
 Alert staff when stock reaches the reorder point and create draft purchase orders that require pharmacist approval. & Must \\ \hline
 Send approved orders to suppliers and track status from Draft to Received; flag shipment discrepancies. & Should \\ \hline
 Predict which lots may expire before selling, detect unusual inventory activity, and explain each recommendation. & Should \\ \hline
@@ -160,7 +160,7 @@ Predict which lots may expire before selling, detect unusual inventory activity,
 \textbf{Demand Forecasting and Reorder Recommendations}} \\ \hline
 Forecast demand for each product over the next 7, 30, and 90 days using sales history. & Must \\ \hline
 Recommend reorder points and quantities; the pharmacist may accept, edit, or reject each recommendation. & Must \\ \hline
-Require a Pharmacist/Manager to approve purchase orders created from recommendations. Recommendations will leave stock unchanged. & Must \\ \hline
+Require a Pharmacist / Manager to approve purchase orders created from recommendations. Recommendations will leave stock unchanged. & Must \\ \hline
 \multicolumn{2}{|>{\raggedright\arraybackslash}m{(\linewidth - 2\tabcolsep) * \real{1.0000} + 2\tabcolsep}|}{%
 \textbf{Customer Information Portal}} \\ \hline
 Search products by brand name, generic name, or NDC and show availability as In Stock/Low Stock/Out of Stock (no exact quantities). & Must \\ \hline
@@ -230,27 +230,27 @@ F2 & Customer access and accounts & Customers will be able to search and view re
 F3 & Record of changes (audit log) & The system will record who created each inventory document, when and why. GRNs will not be edited after creation. The system will retain the technician's physical entries, each named delivery discrepancy, the Pharmacist / Manager's confirmation and explanation, and the GRN generated from that decision. Purchase and sales invoices will record charges; they will not affect stock. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Inventory Management}} \\ \hline
-F4 & Product records & Staff members will be able to add a product, change its details, or deactivate it. Each product will have a name, National Drug Code (NDC), strength, dosage form, category, and price. \\ \hline
+F4 & Product records & Staff members will be able to add a product, change its details, or deactivate it. Each product will have a name, National Drug Code (NDC), strength, dosage form, and category. Each pharmacy will set its own cash price for the products it lists. \\ \hline
 F5 & Receiving stock & Technicians will only be able to inspect deliveries for their own pharmacy's purchase orders. They will enter each delivered package's NDC, lot number, expiration date and physical count. The system will compare the physical delivery with the outstanding purchase order and, when selected, the unmatched quantities on the shipment invoice. It will record the delivery as correct or record a named discrepancy for an extra product, missing product, expired product or quantity difference. After the check, the system will generate an immutable GRN containing the quantities the pharmacy keeps. Each delivery will have its own GRN linked to the purchase order. The system will allow receipt before the supplier invoice arrives. \\ \hline
-F6 & Sales and stock corrections & A Pharmacy Technician or Pharmacist/Manager will use the store application's checkout to find products by name or NDC, add and remove cart lines, enter quantities using a touchscreen number pad, and see the running total at the pharmacy's cash prices. The application will complete an online sale only when the server approves every line. The system will automatically reduce stock on hand for each posted sale and will show any rejection to the cashier. Pharmacy staff will be able to find completed sales by invoice number and open the invoice to see its line quantities, prices, tax, total, and linked GIN. Staff will also be able to correct a quantity by hand and in doing so must select a reason. Manual corrections will take effect only when a Pharmacist/Manager approves them (Section 2). \\ \hline
+F6 & Sales and stock corrections & A Pharmacy Technician or Pharmacist / Manager will use the store application's checkout to find products by name or NDC, add and remove cart lines, enter quantities using a touchscreen number pad, and see the running total at the pharmacy's cash prices. The application will complete an online sale only when the server approves every line. The system will automatically reduce stock on hand for each posted sale and will show any rejection to the cashier. Pharmacy staff will be able to find completed sales by invoice number and open the invoice to see its line quantities, prices, tax, total, and linked GIN. Staff will also be able to correct a quantity by hand and in doing so must select a reason. Manual corrections will take effect only when a Pharmacist / Manager approves them (Section 2). \\ \hline
 F7 & Stock on hand & For each pharmacy, product and lot, calculate on-hand units from the sum of GRN line quantities minus the sum of goods issue note (GIN) line quantities. Staff can search and filter lot balances. Changes appear within five seconds.  Pharmacy staff will be able to browse their pharmacy’s GRNs and GINs by document number or type and open each note to see its source, posting time, products, lots, and quantities. \\ \hline
-F8 & Physical counts & During a physical count (cycle count), staff members will enter the quantity they counted. The system will compare it with the recorded quantity and flag any difference for a Pharmacist/Manager to review. \\ \hline
+F8 & Physical counts & During a physical count (cycle count), staff members will enter the quantity they counted. The system will compare it with the recorded quantity and flag any difference for a Pharmacist / Manager to review. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Expiration Management}} \\ \hline
 F9 & Expiration tracking & The system will keep the expiration date of every lot and show a dashboard of items that have expired or will expire within 30, 60, or 90 days. \\ \hline
-F10 & Expiration alerts and sale block & Once a day, the system will alert the Pharmacist/Manager and the Technician about expired and soon-to-expire items. Expired stock won't be able to be sold: the system will block the sale. A lot will become unsellable at 00:00 on its expiration date in the pharmacy's local time zone. \\ \hline
+F10 & Expiration alerts and sale block & Once a day, the system will alert the Pharmacist / Manager and the Technician about expired and soon-to-expire items. Expired stock won't be able to be sold: the system will block the sale. A lot will become unsellable at 00:00 on its expiration date in the pharmacy's local time zone. \\ \hline
 F11 & Use-first advice and disposal records & When a product has more than one lot on hand, the system will recommend using the lot that expires first. When expired items are disposed of, or when products are returned to the supplier, staff members will record it and the system will calculate the lost value in dollars. The system will require a reason for every removal. When staff dispose of an expired lot, the system will prefill the reason with Expired and allow staff to edit or replace the text before submitting. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Reordering and Suppliers}} \\ \hline
-F12 & Supplier records and reorder points & Staff members will keep a record for each supplier (contact details, delivery lead time, minimum order, prices) and set a reorder point for each product: the stock level at which the system will recommend ordering more. \\ \hline
-F13 & Reorder alerts and draft orders & When a product's stock falls to its reorder point, the system will alert staff members and prepare a draft purchase order. A draft will go no further until a Pharmacist/Manager approves it. \\ \hline
-F14 & Sending and tracking orders & The system will send approved purchase orders to suppliers and show each order's status as Draft, Approved, Sent, Partially Received, Received, Closed for Receiving, or Rejected. For each product on an order, it will show the quantities ordered, received, and invoiced separately. A Pharmacist/Manager may record more than one supplier invoice for an approved order. Before saving a new invoice, the system will calculate the maximum quantity that can be billed for each product on it. Start with the quantity ordered for that product, subtract the quantity recorded as canceled, and subtract the total quantity for that product on all invoices already recorded against the same order. If the result is negative, the maximum is zero. The system will reject the entire invoice if it lists a product absent from the order or if any line bills more than the calculated maximum. The rejection will identify the affected product and the reason. For example, if the order lists 10 units and earlier invoices already billed 8 units, the next invoice may bill at most 2 units. If the remaining 2 units are recorded as canceled, the next invoice may bill zero units of that product. For an accepted invoice, the system will flag any unit price that differs from the order's unit price and show the billed units that have not yet been matched to accepted receipts. Recording an invoice will leave stock unchanged. \\ \hline
+F12 & Supplier records and reorder points & Staff members will keep a record for each supplier (contact details, delivery lead time, minimum order, prices) and set a reorder point for each product at their pharmacy: the stock level at which the system will recommend ordering more. \\ \hline
+F13 & Reorder alerts and draft orders & When a product's stock falls to its reorder point, the system will alert staff members and prepare a draft purchase order. A draft will go no further until a Pharmacist / Manager approves it. \\ \hline
+F14 & Sending and tracking orders & The system will send approved purchase orders to suppliers and show each order's status as Draft, Approved, Sent, Partially Received, Received, Closed for Receiving, or Rejected. For each product on an order, it will show the quantities ordered, received, and invoiced separately. A Pharmacist / Manager may record more than one supplier invoice for an approved order. Before saving a new invoice, the system will calculate the maximum quantity that can be billed for each product on it. Start with the quantity ordered for that product, subtract the quantity recorded as canceled, and subtract the total quantity for that product on all invoices already recorded against the same order. If the result is negative, the maximum is zero. The system will reject the entire invoice if it lists a product absent from the order or if any line bills more than the calculated maximum. The rejection will identify the affected product and the reason. For example, if the order lists 10 units and earlier invoices already billed 8 units, the next invoice may bill at most 2 units. If the remaining 2 units are recorded as canceled, the next invoice may bill zero units of that product. For an accepted invoice, the system will flag any unit price that differs from the order's unit price and show the billed units that have not yet been matched to accepted receipts. Recording an invoice will leave stock unchanged. \\ \hline
 F15 & Expiration-risk and unusual-activity warnings & The system will point out lots that are likely to expire before they are sold and inventory activity that looks unusual. Each warning or recommendation will come with an explanation of why it was raised. For each pharmacy and product, the system will add the units received and issued on a local calendar day. It will warn when that total exceeds both five units and three times the mean daily movement over the preceding 30 complete local days. Days with no movement will count as zero in the mean. A replayed event will contribute quantity only once. The warning will show the day, the movement total, and the historical daily mean. The system will warn of expiration risk when forecast demand through a lot's expiration date, after accounting for units from earlier-expiring lots, is lower than the lot's on-hand quantity. The expiration-risk warning will show the lot quantity, expiration date, forecast horizon, and forecast units used. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Demand Forecasting and Reorder Recommendations}} \\ \hline
 F16 & Demand forecasts & For each product, the system will estimate how much will be sold over the next 7, 30, and 90 days, based on past sales. \\ \hline
 F17 & Reorder recommendations & The system will recommend a reorder point and an order quantity for each product. The pharmacist will be able to accept, change, or reject each recommendation. \\ \hline
-F18 & Human approval of recommendations & An accepted or edited recommendation will create a draft purchase order. A Pharmacist/Manager will approve the draft before it can be sent. Recommendations will leave stock unchanged. \\ \hline
+F18 & Human approval of recommendations & An accepted or edited recommendation will create a draft purchase order. A Pharmacist / Manager will approve the draft before it can be sent. Recommendations will leave stock unchanged. \\ \hline
 \multicolumn{3}{|>{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep) * \real{1.0000} + 4\tabcolsep}|}{%
 \textbf{Customer Information Portal}} \\ \hline
 F19 & Product search and availability & A customer will be able to search by brand name, generic name, or NDC. Each result will show the status as In Stock, Low Stock, or Out of Stock. Exact quantities will never be shown to the public. Sellable stock will count only unexpired units from active, non-quarantined lots. A product will show Out of Stock at zero sellable units, Low Stock when sellable units are positive and at or below the pharmacy's low-stock threshold, and In Stock when sellable units exceed that threshold. F22 will take precedence for Schedule II products. \\ \hline
@@ -265,7 +265,7 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 \end{longtable}
 }
 
-\subsection{4.1. Use cases}\label{use-cases}
+\subsection{4.1 Use cases}\label{use-cases}
 
 \subsubsection*{Use-case diagram}
 \newcommand{\umlactor}[3]{%
@@ -439,11 +439,11 @@ F25 & Reports & Staff will be able to produce reports on inventory value, stock 
 
 \input{use-cases.tex}
 
-\subsection{4.2. Sample interaction}\label{sample-interaction}
+\subsection{4.2 Sample interaction}\label{sample-interaction}
 
 \textbf{Customer input:} The customer will search for \texttt{ExampleMed}, select the matching product, and enter ZIP code \texttt{07043} for the nearby-pharmacy search.
 
-\textbf{System output:} The system will list participating pharmacies with the product in stock, closest first. In this example, it will show Pharmacy A at 1.2 miles and Pharmacy B at 2.4 miles, with their addresses and cash prices. The results will state that insurance prices may differ.
+\textbf{System output:} The search result will show the product's availability and cash price, with a note that insurance prices may differ. The nearby-pharmacy search will list participating pharmacies with the product in stock, closest first. In this example, it will show Pharmacy A at 1.2 miles and Pharmacy B at 2.4 miles, with their addresses.
 
 \clearpage
 \section{5. Programmed Meetings}\label{programmed-meetings}

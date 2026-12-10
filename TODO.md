@@ -91,6 +91,7 @@ These come from the December 1 review of the SRS, Design v0.2 and Test Plan v1.0
 - [ ] **Forecast visibility.** Design Table 9.1.1 denies Technicians forecast and recommendation review. UC-13 shows advisory warnings on the Technician's dashboard.
 
 **Document consistency**
-- [ ] The SRS still reads "Draft: Version 0.3, November 10, 2026", although F3, F5 and F7 changed. SRS F4 still lists price as a product field, while Design §5 stores cash price per pharmacy (StoreProduct).
-- [ ] Design Table 4.1 "Concurrency: row lock for lot decrement" predates calculated stock. Design §9.2 already says to re-read LotStock inside the transaction.
-- [ ] "Commercial notes" in this file isn't defined in either glossary. Use GRN and GIN, or define the term.
+- [ ] The SRS still reads "Draft: Version 0.3, November 10, 2026", although F3, F5 and F7 changed. The Design (v0.2, November 28) and Test Plan (v1.0, November 26) also keep their November labels after the December 9–10 edits. Decide the final version label and date for each.
+- [x] SRS F4 listed price as a product field. F4 now gives each pharmacy its own cash price, as Design §5 does (StoreProduct).
+- [x] Design Table 4.1 "Concurrency: row lock for lot decrement" predated calculated stock. Table 4.1, the M04 algorithm, UC-05 and Appendix B now use serialized write transactions that re-read LotStock, as §9.2 does.
+- [x] "Commercial notes" no longer appears in any document.
