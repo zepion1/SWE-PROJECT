@@ -1023,6 +1023,7 @@ The following sequence diagrams will refine the use cases into ordered interacti
 \endlastfoot
 Adjustment & PENDING → APPROVED \textbar{} REJECTED & REJECTED → APPROVED; APPROVED → APPROVED \\ \hline
 Purchase order & DRAFT → APPROVED → SENT → PARTIALLY\_RECEIVED → RECEIVED; DRAFT → CANCELED & DRAFT → SENT; CANCELED → RECEIVED \\ \hline
+Purchase order remainder & SENT or PARTIALLY\_RECEIVED → CLOSED\_FOR\_RECEIVING on recorded supplier cancellation & CLOSED\_FOR\_RECEIVING → acceptance of further deliveries \\ \hline
 Recommendation & PROPOSED → ACCEPTED \textbar{} EDITED \textbar{} REJECTED & Recommendation → stock updated directly \\ \hline
 Lot & ACTIVE → QUARANTINED \textbar{} DEPLETED \textbar{} EXPIRED; QUARANTINED → ACTIVE by authorized review & EXPIRED → directly sellable without review \\ \hline
 \end{longtable}
