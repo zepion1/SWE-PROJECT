@@ -4,6 +4,7 @@ import type { DashboardSummary, ForecastHorizon, ForecastProduct, ForecastView, 
 import { api, describeError } from "../../api/client";
 import { useSignedInActor } from "../../auth/AuthContext";
 import { BackLink } from "../../components/BackLink";
+import { SearchPicker } from "../../components/SearchPicker";
 import { EXPIRY_LABELS, formatDate, ORDER_STATUS_LABELS } from "../../format";
 
 export function DashboardPage() {
@@ -161,6 +162,7 @@ export function ForecastsPage({ screen = "list" }: { screen?: ForecastScreen }) 
   const [products, setProducts] = useState<ForecastProduct[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationView[]>();
   const [product, setProduct] = useState("");
+  const [productQuery, setProductQuery] = useState<string | null>(null);
   const [days, setDays] = useState<ForecastHorizon>(30);
   const [forecast, setForecast] = useState<ForecastView>();
   const [error, setError] = useState<string>();
@@ -183,6 +185,7 @@ export function ForecastsPage({ screen = "list" }: { screen?: ForecastScreen }) 
 
   async function requestForecast(event: FormEvent) {
     event.preventDefault();
+    if (!product || busy) return;
     setBusy(true);
     setError(undefined);
     try { setForecast(await api.get<ForecastView>(`/forecast/${product}?days=${days}`)); }
@@ -247,14 +250,26 @@ export function ForecastsPage({ screen = "list" }: { screen?: ForecastScreen }) 
   const row = recommendations?.find((item) => item.id === recommendationId);
   const title = screen === "forecast" ? "Demand forecast" : screen === "settings" ? "Stock thresholds" :
     screen === "review" ? (row ? row.productName : "Recommendation") : "Forecasts & recommendations";
+  const productSearch = productQuery?.trim().toLowerCase() ?? "";
+  const productOptions = products
+    .filter((item) => item.name.toLowerCase().includes(productSearch) || item.ndc.includes(productSearch))
+    .map((item) => ({ id: item.id, title: item.name, detail: item.ndc }));
+  function selectProduct(id: string) {
+    setProduct(id);
+    setForecast(undefined);
+    setNotice(undefined);
+  }
   const productPicker = (
-    <div className="rh-field">
-      <label htmlFor="forecast-product">Product</label>
-      <select id="forecast-product" value={product} onChange={(event) => { setProduct(event.target.value); setForecast(undefined); setNotice(undefined); }} required>
-        <option value="">Select a product</option>
-        {products.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.ndc}</option>)}
-      </select>
-    </div>
+    <SearchPicker id="forecast-product" label="Product" listLabel="Products" placeholder="Search by name or NDC"
+      query={productQuery} options={productOptions}
+      selected={selected && { id: selected.id, title: selected.name, detail: selected.ndc }}
+      message={productSearch && !productOptions.length ? "No products match." : undefined}
+      onQuery={(query) => {
+        setProductQuery(query);
+        if (query === "") selectProduct("");
+      }}
+      onSelect={(option) => selectProduct(option.id)}
+    />
   );
 
   return <section className="rh-card">
