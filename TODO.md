@@ -4,7 +4,7 @@
 
 - [ ] Confirm section author and editor credits for each paper and identify any outside contributors. Agree on how to describe AI assistance.
 - [ ] Fill the Assigned to column in Design §11.2 (page 45) and sign the Test Plan approval page (page 30) after review.
-  - Note: Test Plan §2.6 already assigns module tests (M01–M04 Maria, M05–M08 Marko, M09–M12 Ryan, M13–M16 Samuel). The same split could fill Design §11.2 if the team agrees.
+  - Note: Test Plan §2.6 already assigns module tests (M01–M04 Maria, M05–M08 Marko, M09–M12 Ryan, M13–M15 Samuel). The same split could fill Design §11.2 if the team agrees.
 - [ ] Prepare the User Manual with a contents page and setup instructions. Collect the test suites, results, and individual test reports.
   - Note: Test Plan §2.4 dates individual test reports **December 2** and the User Manual draft **December 3**. The README's Getting started section can seed the setup instructions.
 - [ ] Prepare the final project evaluation and rehearse the working demonstration for December 10. Allow about ten minutes for the demo and five for questions.
@@ -42,7 +42,6 @@ Write requirements as observable system behavior. Name the actor, input, conditi
 
 ## Scope decisions
 
-- [ ] Confirm with the team whether to deliver the optional read-only chat. Keep forecasting and reorder suggestions separate from that decision.
 - [ ] Keep the nearby-pharmacy list in the demo. The embedded map is deferred, and external directions links are optional.
 
 ## Design questions to resolve
@@ -86,8 +85,8 @@ These come from the December 1 review of the SRS, Design v0.2 and Test Plan v1.0
   `ARCHITECTURE.md` › API surface marks them "proposed".
 
 **Before Iterations 5–6 (public and analytics)**
-- [ ] **Directions links.** This file and Design §2.1 make them optional, but T11 C1–C2 and T18 step 5 expect them. Make them required, or update T11 and T18.
-- [ ] **Forecast visibility.** Design Table 9.1.1 denies Technicians forecast and recommendation review. UC-13 shows AI warnings on the Technician's dashboard, and UC-15 lists Technicians as assistant users.
+- [ ] **Directions links.** This file and Design §2.1 make them optional, but T11 C1–C2 expect them. Make them required, or update T11.
+- [ ] **Forecast visibility.** Design Table 9.1.1 denies Technicians forecast and recommendation review. UC-13 shows advisory warnings on the Technician's dashboard.
 
 **Document consistency**
 - [ ] The SRS still reads "Draft: Version 0.3, November 10, 2026", although F3, F5 and F7 changed. SRS F4 still lists price as a product field, while Design §5 stores cash price per pharmacy (StoreProduct).

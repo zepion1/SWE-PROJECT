@@ -14,6 +14,7 @@ export interface AppConfig {
    * "dev":   always 123456, for local demos and tests. Refused in production.
    */
   mfaMode: "email" | "dev";
+  smtp?: { url: string; from: string };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -23,7 +24,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (nodeEnv === "production" && mfaMode === "dev") {
     throw new Error("MFA_MODE=dev is not allowed in production");
   }
+  const smtpUrl = env.SMTP_URL?.trim();
+  const smtpFrom = env.SMTP_FROM?.trim();
+  if (Boolean(smtpUrl) !== Boolean(smtpFrom)) throw new Error("Configure SMTP_URL and SMTP_FROM together");
+  if (smtpUrl && !/^smtps?:\/\//.test(smtpUrl)) throw new Error("SMTP_URL must use smtp:// or smtps://");
   return {
+    smtp: smtpUrl && smtpFrom ? { url: smtpUrl, from: smtpFrom } : undefined,
     port: Number(env.PORT ?? 3000),
     databasePath:
       nodeEnv === "test" || rawDbPath === ":memory:"

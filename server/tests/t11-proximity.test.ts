@@ -33,3 +33,11 @@ describe("T11 pharmacy proximity", () => {
     await expect(ctx.proximity.nearby("prod-oxy", { zip: "07043" })).resolves.toEqual([]);
   });
 });
+
+it("resolves real ZIP codes outside the four demo fixtures in the running server", async () => {
+  const { createAdapters } = await import("../src/adapters/stubs");
+  const geocoder = createAdapters({ mfaMode: "dev" }).geocoder;
+  await expect(geocoder.resolveZip("10001")).resolves.toMatchObject({ lat: expect.any(Number), lng: expect.any(Number) });
+  await expect(geocoder.resolveZip("02108")).resolves.toMatchObject({ lat: expect.any(Number), lng: expect.any(Number) });
+  await expect(geocoder.resolveZip("99999")).resolves.toBeNull();
+});

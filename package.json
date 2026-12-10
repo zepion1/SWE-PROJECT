@@ -22,7 +22,9 @@
     "db:migrate": "npm run db:migrate -w server",
     "db:seed": "npm run db:seed -w server",
     "drivers": "npm run drivers -w server",
-    "worker": "npm run worker -w server"
+    "worker": "npm run worker -w server",
+    "db:backup": "npm run db:backup -w server --",
+    "test:load": "npm run test:load -w server"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",

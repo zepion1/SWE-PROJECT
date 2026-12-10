@@ -235,6 +235,9 @@ a.rh-button {
   flex: 1 1 280px;
   margin: 0;
 }
+.rh-report-form .rh-field {
+  flex: 1 1 145px;
+}
 .rh-search .rh-order-filter {
   flex: 0 1 auto;
   flex-direction: row;
@@ -314,6 +317,17 @@ a.rh-button {
   border: 1px solid #8a8a8a;
   border-radius: var(--rh-radius);
   background: var(--rh-white);
+}
+.rh-field .rh-select {
+  appearance: none;
+  min-height: 44px;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 17px center, right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 .rh-check {
   display: inline-flex;

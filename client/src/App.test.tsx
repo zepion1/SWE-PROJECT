@@ -939,3 +939,90 @@ it("looks up pharmacies for the selected medication and returns to the same resu
   fireEvent.click(screen.getByRole("link", { name: "Back to medication search" }));
   expect(screen.getByRole("link", { name: "Find a pharmacy for Amoxicillin" })).toBeTruthy();
 });
+
+describe("customer notices", () => {
+  it("registers, verifies and signs into a separate customer session", async () => {
+    const email = "customer@example.test";
+    const password = "A long test password";
+    routes["POST /customers/register"] = body => {
+      expect(body).toEqual({ email, password });
+      return [201, { customerId: "customer" }];
+    };
+    routes["POST /customers/verify"] = body => {
+      expect(body).toEqual({ email, code: "654321" });
+      return [200, { verified: true }];
+    };
+    routes["POST /customers/login"] = [200, { token: "customer-token" }];
+    routes["GET /customers/me"] = [200, { email }];
+    routes["GET /subscriptions"] = [200, []];
+    routes["POST /customers/logout"] = [200, {}];
+    renderAt("/account");
+    fireEvent.click(screen.getByRole("button", { name: "Create a customer account" }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    fireEvent.change(await screen.findByLabelText("Verification code"), { target: { value: "654321" } });
+    fireEvent.submit(screen.getByLabelText("Verification code").closest("form")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("heading", { name: "Back-in-stock notices" })).toBeTruthy();
+    expect(sessionStorage.getItem("redhawk.customerSession")).toBe("customer-token");
+    expect(sessionStorage.getItem("redhawk.session")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Customer account" })).toBeTruthy();
+    expect(sessionStorage.getItem("redhawk.customerSession")).toBeNull();
+  });
+
+  it("opens a notice for the selected medication, requests it at one pharmacy, and cancels it", async () => {
+    const notice = { id: "notice", product: "Amoxicillin", pharmacy: "RedHawk Montclair", status: "ACTIVE" };
+    sessionStorage.setItem("redhawk.customerSession", "customer-token");
+    routes["GET /public/search"] = [200, [{
+      productId: amox.id, name: "Amoxicillin", genericName: "Amoxicillin", strength: "500 mg", dosageForm: "Capsule",
+      availability: "Out of Stock", cashPrice: "10.99", pricingNote: "Insurance pricing may differ", genericAlternatives: [],
+    }]];
+    routes["GET /customers/me"] = [200, { email: "customer@example.test" }];
+    routes["GET /subscriptions"] = [200, []];
+    routes["GET /public/products/prod-amox/notice-pharmacies"] = [200, [{ ...notice, storeProductId: "listing" }]];
+    routes["POST /subscriptions"] = body => {
+      expect(body).toEqual({ storeProductId: "listing" });
+      return [201, notice];
+    };
+    routes["DELETE /subscriptions/notice"] = [200, { ...notice, status: "UNSUBSCRIBED" }];
+    renderAt("/");
+    fireEvent.change(screen.getByLabelText("Medication"), { target: { value: "Amoxicillin" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Notify me when back in stock" }));
+    fireEvent.change(await screen.findByLabelText("Pharmacy for Amoxicillin"), { target: { value: "listing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Request notice" }));
+    expect(await screen.findByText("Waiting for stock")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel notice" }));
+    expect(await screen.findByText("Canceled")).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Back to medication search" }));
+    expect(screen.getByRole("link", { name: "Notify me when back in stock" })).toBeTruthy();
+  });
+});
+
+describe("staff reports", () => {
+  it("passes the pharmacy, dates, format and staff authorization when downloading a report", async () => {
+    signedInAs(manager);
+    const fetchMock = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      if (!url.includes("/reports?")) return fetchMock(url, init);
+      expect(init?.headers).toEqual({ Authorization: "Bearer token-123" });
+      expect(url).toContain("/stores/store-montclair/reports?type=STOCK_MOVEMENT&from=2026-11-01&to=2026-11-30&format=csv");
+      return Promise.resolve(new Response("Product,Received,Issued\r\nAmoxicillin,10,3\r\n", {
+        headers: { "Content-Type": "text/csv" },
+      }));
+    }));
+    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:csv");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    onTestFinished(() => { create.mockRestore(); click.mockRestore(); });
+    renderAt("/staff/reports");
+    await screen.findByRole("heading", { name: "Reports" });
+    fireEvent.change(screen.getByLabelText("Report"), { target: { value: "STOCK_MOVEMENT" } });
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-11-01" } });
+    fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2026-11-30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
+    expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe("stock-movement-2026-11-01-2026-11-30.csv");
+  });
+});

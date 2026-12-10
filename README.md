@@ -40,9 +40,9 @@ The LaTeX sources are in [`docs/latex/`](docs/latex/). The **Build project PDFs*
 
 | Document | Source | Version | What it defines |
 |---|---|---|---|
-| Software Requirements Specification (SRS) | `requirements.tex`, `use-cases.tex` | Draft v0.3 | Requirements **F1–F25**, non-functional requirements, roles, use cases **UC-01–UC-15** with activity diagrams |
-| Detailed Design Specification | `design.tex`, `sequence-diagrams.tex` | Draft v0.2, Nov 28 2026 | Modules **M01–M16**, data model, interfaces, sequence diagrams, permission matrix, prospective tests **D01–D20** |
-| Software Test Plan | `test-plan.tex` | Final v1.0, Nov 26 2026 | Objectives **O1–O9**, integration stages **I1–I6**, test documents **T01–T18** with cases C1…Cn, schedule, responsibilities |
+| Software Requirements Specification (SRS) | `requirements.tex`, `use-cases.tex` | Draft v0.3 | Requirements **F1–F25**, non-functional requirements, roles, use cases **UC-01–UC-14** with activity diagrams |
+| Detailed Design Specification | `design.tex`, `sequence-diagrams.tex` | Draft v0.2, Nov 28 2026 | Modules **M01–M15**, data model, interfaces, sequence diagrams, permission matrix, prospective tests **D01–D20** |
+| Software Test Plan | `test-plan.tex` | Final v1.0, Nov 26 2026 | Objectives **O1–O9**, integration stages **I1–I6**, test documents **T01–T17** with cases C1…Cn, schedule, responsibilities |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | this repo | living | Mermaid diagrams of the design, plus implementation status |
 | [`TODO.md`](TODO.md) | this repo | living | Team tasks, implementation tasks and open design questions |
 
@@ -60,9 +60,9 @@ Code, comments and tests use these IDs, for example `F7`, `M04`, `UC-05` or `T04
   - purchase orders and purchase invoices
   - reporting
 - Point-of-sale (POS) sales that reduce stock, including sales queued during an internet outage and synchronized afterwards.
-- Advisory ML demand forecasts (7 / 30 / 90 days), reorder recommendations, and expiration-risk and unusual-activity warnings. A person always decides.
+- Baseline demand forecasts (7 / 30 / 90 days), reorder recommendations, and expiration-risk and unusual-activity warnings. A person always decides.
 - A customer portal: medication search, coarse availability, cash price, a distance-sorted list of nearby pharmacies, and optional back-in-stock notices.
-- **Optional extensions:** a read-only inventory assistant (chat) and external directions links.
+- **Optional extensions:** external directions links.
 
 **Out of scope**
 - Barcode scanning (delivery counts are entered by hand).
@@ -105,13 +105,13 @@ Priorities follow MoSCoW (SRS Table 3.1). Owning modules follow Design §12, and
 | F15 | Expiration-risk and unusual-activity warnings with explanations | Should | M08, M12 | T08 |
 | F16 | Demand forecasts for 7 / 30 / 90 days | Must | M09 | T09 |
 | F17 | Reorder recommendations: accept / change / reject | Must | M08, M09 | T08, T09 |
-| F18 | AI output never places orders or changes stock | Must | M08, M16 | T08, T16 |
+| F18 | Recommendations require order approval and leave stock unchanged | Must | M08 | T08 |
 | F19 | Public search by brand / generic / NDC; In Stock / Low Stock / Out of Stock | Must | M10 | T10 |
 | F20 | Cash price with "insurance pricing may differ" note | Must | M10 | T10 |
 | F21 | Nearby pharmacies by consented location or ZIP; location never stored | Must | M11 | T11 |
 | F22 | Schedule II: "Contact pharmacy for availability" | Must | M02, M10 | T02, T10 |
 | F23 | Generic alternatives; back-in-stock notices | Should | M10, M15 | T10, T15 |
-| F24 | Pharmacist dashboard: low stock, expiring, pending orders, AI alerts | Must | M12 | T12 |
+| F24 | Pharmacist dashboard: low stock, expiring, pending orders, inventory warnings | Must | M12 | T12 |
 | F25 | Exportable reports: inventory value, movement, expiration loss, forecast accuracy | Should | M13 | T13 |
 | — | Reliability: queue sales during an outage; apply each once after reconnecting | NFR | M14 | T14, T17 |
 
@@ -123,20 +123,19 @@ Stage = Test Plan integration stage. Status: ✅ done · 🔄 built, needs chang
 |---|---|---|---|---|---|
 | M01 | Identity and Authorization | I2 | T01 | ✅ Username + password, then an emailed code; sessions; lockout; access gate and RequestContext; staff accounts | `server/src/modules/m01-identity` |
 | M02 | Product Catalog | I2 | T02 | ✅ Catalog. Pharmacy-level price and reorder settings ⬜ | `server/src/modules/m02-catalog` |
-| M03 | Stock Receiving and Lot Registry | I4 | T03 | ⬜ | `server/src/modules/m03-receiving` |
+| M03 | Stock Receiving and Lot Registry | I4 | T03 | ✅ | `server/src/modules/m03-receiving` |
 | M04 | Inventory Documents and Sales | I3 | T04 | ✅ Stock on hand; sales with first-expired-first-out allocation (sales invoice + GIN); correction GRN/GIN and disposal/return GIN for M05 and M06. POS transport arrives with M14 | `server/src/modules/m04-stock-ledger` |
 | M05 | Adjustments and Cycle Counts | I5 | T05 | ✅ | `server/src/modules/m05-adjustments` |
 | M06 | Expiration Management | I5 | T06 | ✅ Expiration windows, daily alerts, FEFO advice and stock removal | `server/src/modules/m06-expiration` |
 | M07 | Suppliers and Purchase Orders | I3 | T07 | ✅ Suppliers and prices; orders drafted, approved or rejected, and sent; purchase invoices; receipt status from GRNs | `server/src/modules/m07-ordering` |
-| M08 | Reorder Rules, Suggestions and Inventory Warnings | I5 | T08 | ⬜ | `server/src/modules/m08-reorder` |
-| M09 | Sales History and Forecasting | I5 | T09 | ⬜ | `server/src/modules/m09-forecasting` |
-| M10 | Public Catalog and Availability | I5 | T10 | ⬜ | `server/src/modules/m10-public-catalog` |
-| M11 | Pharmacy Proximity | I5 | T11 | ⬜ | `server/src/modules/m11-proximity` |
-| M12 | Dashboard and Alerts | I5 | T12 | ⬜ | `server/src/modules/m12-dashboard` |
-| M13 | Reporting and Audit | I1 | T13 | ✅ Audit Port implementation and audit log; reports ⬜ | `server/src/modules/m13-audit-reporting` |
+| M08 | Reorder Rules, Suggestions and Inventory Warnings | I5 | T08 | ✅ | `server/src/modules/m08-reorder` |
+| M09 | Sales History and Forecasting | I5 | T09 | ✅ Sales-history baseline | `server/src/modules/m09-forecasting` |
+| M10 | Public Catalog and Availability | I5 | T10 | ✅ | `server/src/modules/m10-public-catalog` |
+| M11 | Pharmacy Proximity | I5 | T11 | ✅ | `server/src/modules/m11-proximity` |
+| M12 | Dashboard and Alerts | I5 | T12 | ✅ | `server/src/modules/m12-dashboard` |
+| M13 | Reporting and Audit | I1 | T13 | ✅ Audit Port, audit log and CSV reports | `server/src/modules/m13-audit-reporting` |
 | M14 | Checkout and Offline Synchronization | I5 | T14 | ✅ | `server/src/modules/m14-pos-adapter` |
-| M15 | Customer Accounts and Notices | I5 | T15 | ⬜ | `server/src/modules/m15-customers` |
-| M16 | AI Chat Interface (optional) | I5 | T16 | ⬜ | `server/src/modules/m16-ai-chat` |
+| M15 | Customer Accounts and Notices | I5 | T15 | ✅ | `server/src/modules/m15-customers` |
 
 ## Non-functional targets
 
@@ -151,7 +150,7 @@ SRS Table 3.2. The N-numbers are shorthand used in code comments. The Test Plan 
 | N5 | Privacy & compliance | HIPAA-style safeguards; DSCSA lot traceability; customer location used only with consent, never stored |
 | N6 | Usability | Common staff tasks ≤ 3 clicks from the dashboard; customer portal meets WCAG 2.1 AA |
 | N7 | Reliability | Queue transactions during an outage; synchronize after reconnecting |
-| N8 | AI quality | MAPE ≤ 20% for products with ≥ 6 months of sales history |
+| N8 | Forecast accuracy | MAPE ≤ 20% for products with ≥ 6 months of sales history |
 | N9 | Maintainability | Modular design, documented APIs, ≥ 70% automated test coverage |
 
 ## Brand
@@ -177,7 +176,7 @@ Design §2.3 and Test Plan §2.5.
 | Testing | Vitest + Supertest (+ Testing Library on the client) | One runner for unit and integration tests, with built-in coverage for N9 |
 | CI | GitHub Actions | Typecheck, tests with coverage, client build and module drivers on every push to `main` |
 
-The deployment follows Design §3.4: one backend process, one SQLite database file, one background worker, and a simulated POS for checkout and offline sales.
+The deployment follows Design §3.4: one backend process, one SQLite database file, and the staff checkout for online and offline sales. Background jobs can also run from the worker command.
 
 ## Repository layout
 
@@ -196,7 +195,7 @@ The deployment follows Design §3.4: one backend process, one SQLite database fi
 │   │   ├── index.ts           #   Server entry point
 │   │   ├── core/              #   Errors, HTTP envelope, clock, ids, money, crypto
 │   │   ├── db/                #   Connection, migrations, seed data, CLI
-│   │   ├── modules/           #   M01–M16, one folder per design module
+│   │   ├── modules/           #   M01–M15, one folder per design module
 │   │   ├── adapters/          #   Supplier / location / mail / MFA / POS ports + stubs
 │   │   ├── jobs/              #   Background worker (daily alerts, forecasts, notices)
 │   │   └── drivers/           #   Module drivers
@@ -233,7 +232,7 @@ The Vite dev server forwards `/api` requests to the backend.
 | `npm run dev` | Start server and client together in watch mode |
 | `npm run typecheck` | Type-check every workspace (also the "drivers compile" gate) |
 | `npm test` | Run all unit and integration tests |
-| `npm run test:integration` | Run I1–I4 in order and rerun earlier cases at each stage. Append `-- I2` to stop at I2 or `-- I5` to include the count, expiration and POS cases. |
+| `npm run test:integration` | Run isolated service groups in dependency order through I4. Append `-- I5` for the remaining service groups or `-- I6` for the full backend suite after them. |
 | `npm run test:coverage` | Tests with coverage; fails below 70% lines or statements (N9) |
 | `npm run build` | Typecheck + production build of the client |
 | `npm run db:migrate` / `npm run db:seed` | Apply schema migrations / load synthetic data |
@@ -262,9 +261,9 @@ Staff sign in at **http://localhost:5173/staff/login** in two steps (UC-02):
 
 All seeded accounts share the dev-only password `ChangeMe!123`. All seed data is synthetic.
 
-**Emailed codes.** The prototype has no real email provider, so the server prints every email to its console. `MFA_MODE` decides the code:
+**Emailed codes.** Messages go through the configured mail adapter. A local demo without SMTP prints the messages to the server console. `MFA_MODE` controls the staff code:
 - `dev` (the default in development and tests): the code is always `123456`.
-- `email` (the default in production; `dev` is refused there): a random code, read from the printed email.
+- `email` (the default in production; `dev` is refused there): a random code.
 
 **Limits** (Iteration 2 defaults; see `TODO.md` › Design questions):
 - A code expires after **10 minutes**, works once, and starting a new sign-in cancels it.
@@ -281,6 +280,18 @@ All seeded accounts share the dev-only password `ChangeMe!123`. All seed data is
 | `DATABASE_PATH` | `./data/pharmacy.db` | SQLite file (relative to `server/`) |
 | `NODE_ENV` | `development` | `test` uses an in-memory database |
 | `MFA_MODE` | `dev` (`email` in production) | Emailed sign-in code: `dev` always `123456`; `email` random |
+
+### ZIP data and email delivery
+
+ZIP lookup uses bundled [GeoNames postal data](https://www.geonames.org/export/zip/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) through `zipcodes-us`. Distances use approximate ZIP coordinates.
+
+To deliver sign-in and customer messages to inboxes, set `SMTP_URL` to the provider's TLS-capable SMTP connection URL and `SMTP_FROM` to its verified sender address. When both are unset, the local demo prints messages to the server console.
+
+### Backup and release checks
+
+Schedule `npm run db:backup -- /absolute/path/to/new-snapshot.sqlite` daily with the same `DATABASE_PATH` as the running application. Use a new filename for each snapshot. To verify a restore, copy the snapshot to a fresh database path and run the application against that path.
+
+Run `npm run test:integration -- I6` for the staged integration checks, and `npm run test:load` for the five-minute synthetic search workload.
 
 ## API conventions
 
@@ -329,7 +340,7 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
    - approve count corrections and purchase orders, but never their own requests
    - decide recommendations
 
-   AI output only proposes, and the assistant refuses requests to change data.
+   A recommendation leaves stock unchanged.
 9. **Pharmacy isolation.** Staff never see or change another pharmacy's data.
 10. **Public privacy.** Customers never see exact quantities or Schedule II availability, and their location is never stored.
 
@@ -348,12 +359,12 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 
 | Stage | Modules | Status |
 |---|---|---|
-| I1 | M13, M09 | M13 audit writer ✅ (reports ⬜) · M09 ⬜ |
-| I2 | M01, M02, M12 | M01 ✅ · M02 ✅ · M12 ⬜ |
+| I1 | M13 audit writer | ✅ |
+| I2 | Identity, catalog, audit review | ✅ |
 | I3 | M04, M07 | ✅ |
-| I4 | M03, M05, M06, M08, M10, M14 | ⬜ |
-| I5 | M11, M15, M16 | ⬜ (M16 optional) |
-| I6 | Full system: T17 performance and recovery, T18 acceptance | ⬜ |
+| I4 | M06 expiration, then M03 receiving | ✅ |
+| I5 | Inventory, POS, analytics, public search, dashboard, proximity, notices, and reports | ✅ |
+| I6 | Functional testing and T17 performance and recovery | ⬜ |
 
 ### Iterations
 
@@ -364,12 +375,12 @@ These rules come from Design §4.1, §5 and §9.2. Each one gets at least one au
 | **2** | ✅ PR #13 | **Align with Design v0.2:** M01 username + emailed code (`/auth/login` → `/auth/verify`); API access gate, RequestContext and Audit Port; permissions per Design Table 9.1.1; migration `002` (GRN/GIN, invoices, delivery checks, count requests, `lot_stock` view); stub routes renamed to Design §8 paths; tests named after Test Plan v1.0 (T01, T02) and Design examples (D16, D18). Offline-sync tables move to Iteration 4 with M14. |
 | **3** | ✅ this PR | **I3:** M04 stock on hand, sales with first-expired-first-out allocation (sales invoice + GIN), correction and removal documents (T04, D03, D04, D16); M07 suppliers, purchase orders (draft, approve or reject, send), purchase invoices matched to the order, receipt status from GRNs (T07, D09, D19); Stock on hand, Purchase orders and Suppliers pages |
 | **4** | ✅ | **I4 receiving and I5 inventory:** M03 delivery inspection (T03); M05 count corrections (T05); M06 expiry alerts and disposals (T06); M14 POS and offline sync with checkout in the staff application (T14) |
-| **5** | Demo baseline | **I5:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12). The ML forecast model remains on hold. |
-| **6** | proposed | **I5 and I6:** M11 nearby pharmacies (T11); M15 notices (T15); M13 reports (T13); M16 if kept in scope (T16); T17 and the T18 acceptance run |
+| **5** | Demo baseline | **I5:** M10 public search (T10); M08 reorder and warnings (T08); M09 baseline forecast (T09); M12 dashboard (T12). |
+| **6** | Release verification | M11 ZIP lookup, M13 report exports, M15 customer accounts and notices, T17 performance and recovery, and preparation for the project demonstration. |
 
-This order builds the T18 acceptance path first. Each module is still integration-tested against its stage dependencies.
+This order builds the the project demonstration path first. Each module is still integration-tested against its stage dependencies.
 
-**Remaining course dates** (Test Plan §2.4):
+**Remaining project dates** (Test Plan §2.4):
 - Dec 2: individual test reports
 - Dec 3: User Manual draft
 - Dec 3–7: I6 system, volume, stress, performance, security and reliability tests, plus demo rehearsal
@@ -378,7 +389,7 @@ This order builds the T18 acceptance path first. Each module is still integratio
 
 ## Testing
 
-- **Test Plan v1.0** has one test document per module, **T01–T16**, plus **T17** (integrated performance and recovery) and **T18** (acceptance). Each has numbered cases (C1…Cn) with fixed fixtures: `tech.a` / `Tech!234`, pharmacies `PH-A` / `PH-B`, `PO-100` / `PI-100`, `EVT-100`, `ExampleMed`.
+- **Test Plan v1.0** has one test document per module, **T01–T15**, plus **T17** (integrated performance and recovery). Each has numbered cases (C1…Cn) with fixed fixtures: `tech.a` / `Tech!234`, pharmacies `PH-A` / `PH-B`, `PO-100` / `PI-100`, `EVT-100`, `ExampleMed`.
   - Name tests after the case they implement, e.g. `it("T04 C4: selling 8 with stock 7 returns INSUFFICIENT_STOCK", …)`.
 - **Design examples D01–D20** (Design §10) are extra module-level checks.
 - **Unit tests** exercise each module through its exports, with a controllable clock for expiration dates and code lifetimes.
@@ -401,7 +412,7 @@ This order builds the T18 acceptance path first. Each module is still integratio
 2. Keep pull requests focused: one module or one workflow per PR when possible.
 3. Reference requirement, use-case, module and test IDs in the PR description, e.g. "Implements F5 / UC-01 / M03; adds T03 C1–C6".
 4. **CI runs only after a merge** (on push to `main`). Before opening a PR, run `npm run typecheck && npm run test:coverage && npm run build -w client` locally and state the result in the PR description.
-5. **Every PR is reviewed manually before it merges to `main`.** A peer reviews another member's section, as the course requires.
+5. **Every PR is reviewed manually before it merges to `main`.** A teammate reviews each pull request.
 6. Never commit real patient or customer data, secrets or `.env` files.
 
 ## Design decisions
@@ -424,6 +435,5 @@ Decisions the documents settled, with the code that applies them. Open questions
 | Self-approval | A manager can't approve their own correction | Design M05 | ⬜ (M05; the `ALLOW_SELF_APPROVAL = false` default is set) |
 | Receiving | Manual entry; barcode scanning out of scope | SRS §1.2 | ⬜ (M03) |
 | Map | Distance-sorted list required; embedded map deferred; directions links optional | SRS §1.2; Design §2.1 | ⬜ (M11) |
-| Assistant | Optional; read-only; refuses data changes and medical advice | Design M16 | ⬜ (M16) |
 | Integration | Bottom-up, stages I1–I6 | Test Plan §2.3 | — |
 | CI | Runs on push to `main` only | Team decision, Nov 28 | ✅ |

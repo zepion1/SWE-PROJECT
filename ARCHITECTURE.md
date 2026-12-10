@@ -2,7 +2,7 @@
 
 This document turns the **Detailed Design Specification v0.2** (Nov 28, 2026; source `docs/latex/design.tex`) into Mermaid diagrams for the chosen stack: **TypeScript · React · Express · SQLite**. GitHub renders every diagram inline.
 
-M01–M16 identify modules, F1–F25 functional requirements, UC-01–UC-15 use cases, D01–D20 the design's prospective test cases, and T01–T18 the Test Plan v1.0 test documents (each with cases C1, C2, …).
+M01–M15 identify modules, F1–F25 functional requirements, UC-01–UC-14 use cases, D01–D20 the design's prospective test cases, and T01–T17 the Test Plan v1.0 test documents (each with cases C1, C2, …).
 
 > **Design vs. code.** This document describes the target design. Where the code on `main` still differs, a **Status** note says so. The README roadmap tracks progress.
 
@@ -11,7 +11,7 @@ M01–M16 identify modules, F1–F25 functional requirements, UC-01–UC-15 use 
 1. [System context](#1-system-context)
 2. [Containers and deployment](#2-containers-and-deployment)
 3. [Layered architecture and dependency rules](#3-layered-architecture-and-dependency-rules)
-4. [Module map (M01–M16)](#4-module-map-m01m16)
+4. [Module map (M01–M15)](#4-module-map-m01m15)
 5. [Data model](#5-data-model)
 6. [Key workflows](#6-key-workflows)
 7. [State machines](#7-state-machines)
@@ -54,7 +54,7 @@ flowchart TB
 
 ## 2. Containers and deployment
 
-The semester prototype runs one backend process, one SQLite database and one worker process (Design §3.4). The React app is a single bundle with two route trees, staff and public. The staff app will include checkout and a durable browser queue for pending sales (UC-14, T14).
+The prototype runs one backend process, one SQLite database and one worker process (Design §3.4). The React app is a single bundle with two route trees, staff and public. The staff app will include checkout and a durable browser queue for pending sales (UC-14, T14).
 
 ```mermaid
 flowchart TB
@@ -68,7 +68,7 @@ flowchart TB
     subgraph server["Node.js process: server/"]
         api["Express API<br/>/api/v1/*, Zod validation"]
         gate["API access gate<br/>session, route permission, pharmacy scope"]
-        mods["Application modules<br/>M01 to M16"]
+        mods["Application modules<br/>M01 to M15"]
         adapters["Adapter ports<br/>supplier, location, email"]
     end
 
@@ -132,20 +132,19 @@ Public routes skip the gate and carry no staff context. Jobs, the POS adapter an
 | Inventory changes | M03 for delivery GRNs; M04 for sale, disposal, return and correction documents | Store or update an on-hand balance; edit or delete a GRN or GIN |
 | Public search (M10, M11) | Public product projection, availability classifier, store lookup | Return quantities or Schedule II availability |
 | Forecasting (M09) | Read-only sales history | Write stock or purchase orders |
-| Assistant (M16) | Read-only M08 and M09 queries for the context pharmacy | Change data. A request to change data is refused, and no review request is created. |
 | Adapters | Published ports only | Write stock directly |
 | Jobs | Application-service commands under a service context, audited | Bypass audit |
 
 > **Status:** implemented in Iteration 2. The gate is in `server/src/modules/m01-identity/access-gate.ts`, the context in `server/src/core/request-context.ts`, and the port in `server/src/core/audit-port.ts`. M01's own admin operations also re-check `rbac.ts`.
 
-## 4. Module map (M01–M16)
+## 4. Module map (M01–M15)
 
-These are the module calls from Design §6 and the Test Plan's call graph (`docs/latex/assets/module-dependencies.dot`). Each arrow points from caller to callee. Arrows into M13 go through the Audit Port. Groups show the Test Plan's bottom-up integration stages.
+These are the module calls from Design §6 and the Test Plan's call graph (`docs/latex/assets/module-dependencies.dot`). Each arrow points from caller to callee. Calls to M13 go through the Audit Port. Groups show the Test Plan's bottom-up integration stages.
 
 ```mermaid
 flowchart LR
     subgraph I1["I1"]
-        M13["M13 Reporting<br/>and Audit"]
+        M13["M13 Reporting and Audit"]
     end
 
     subgraph I2["I2"]
@@ -159,6 +158,7 @@ flowchart LR
     end
 
     subgraph I4["I4"]
+        M06["M06 Expiration<br/>Management"]
         M03["M03 Stock Receiving<br/>and Lot Registry"]
     end
 
@@ -166,32 +166,26 @@ flowchart LR
         M09["M09 Sales History<br/>and Forecasting"]
         M12["M12 Dashboard<br/>and Alerts"]
         M05["M05 Adjustments and<br/>Cycle Counts"]
-        M06["M06 Expiration<br/>Management"]
         M08["M08 Reorder Rules, Suggestions<br/>and Inventory Warnings"]
         M10["M10 Public Catalog<br/>and Availability"]
         M14["M14 POS and Offline<br/>Synchronization Adapter"]
         M11["M11 Pharmacy<br/>Proximity"]
         M15["M15 Customer Accounts<br/>and Notices"]
-        M16["M16 AI Chat<br/>Interface"]
     end
 
-    M03 --> M02
+    M03 --> M06
     M03 --> M07
-    M04 --> M02
     M05 --> M04
     M06 --> M04
-    M07 --> M02
-    M08 --> M04
     M08 --> M07
     M08 --> M09
-    M10 --> M02
-    M10 -. "read-only" .-> M04
+    M10 --> M06
     M11 --> M10
+    M12 --> M06
+    M12 --> M07
     M14 --> M04
     M15 --> M10
-    M16 -. "read-only" .-> M08
-    M16 -. "read-only" .-> M09
-    M01 & M02 & M03 & M04 & M05 & M07 & M08 & M12 & M14 --> M13
+    M01 & M02 & M03 & M04 & M05 & M07 & M08 & M14 --> M13
 ```
 
 ### Module exports (Design §6)
@@ -213,7 +207,6 @@ flowchart LR
 | M13 | `AuditPort.record(event)`; `exportReport(context, type, period) → File` | Audit repository, read-only report repositories |
 | M14 | `postSale(context, sale)`; `synchronize(context, sale) → SyncResult` | M04, central event repository, Audit Port |
 | M15 | `subscribe(customer, product, store)`; `sendBackInStock()` | M10, mail adapter |
-| M16 | `answer(question, context) → Answer` | M08, M09 (read-only) |
 
 Each module lives in `server/src/modules/mNN-<name>/`. The folders keep their Iteration 0 names; for example, `m04-stock-ledger` holds M04 Inventory Documents and Sales, and `m14-pos-adapter` holds M14 POS and Offline Synchronization.
 
@@ -845,7 +838,7 @@ sequenceDiagram
     end
     M08->>M08: calculated stock at or below reorder point? suggest target minus stock (T08 C1 to C3)
     M08-->>Mgr: one active suggestion with its supporting values (T08 C4)
-    Note over M08: AI output never writes stock or sends orders (F18)
+    Note over M08: Recommendations leave stock unchanged and require approval before dispatch (F18)
 
     Mgr->>M08: reviewSuggestion(id, ACCEPT, EDIT or REJECT, qty)
     alt ACCEPT or EDIT
@@ -973,7 +966,7 @@ stateDiagram-v2
 
 Two UC-08 outcomes have no state in Design Table 7.2.1: a rejected draft, and a remainder the supplier cancels. See `TODO.md`.
 
-### Recommendation (AI advisory output)
+### Reorder recommendation
 
 ```mermaid
 stateDiagram-v2
@@ -1069,15 +1062,18 @@ All paths are prefixed with `/api/v1` and use the `{ data, requestId }` / `{ err
 | GET | `/stores/:id/recommendations` | M08 | manager | proposed | ⬜ |
 | POST | `/recommendations/:id/review` | M08 | manager | §8 | ⬜ accept / edit / reject |
 | GET | `/stores/:id/dashboard` | M12 | staff | §8 | ⬜ |
-| GET | `/stores/:id/reports?type=&from=&to=` | M13 | staff | §8 | ⬜ CSV, formula-like cells escaped |
+| GET | `/stores/:id/reports?type=&from=&to=` | M13 | staff | §8 | ✅ CSV, formula-like cells escaped |
 | GET | `/audit` | M13 | admin | proposed (SRS Table 2.1.1) | ✅ |
 | GET | `/public/search?q=` | M10 | public | §8 | ⬜ No quantities; Schedule II masked |
-| GET | `/public/nearby` | M11 | public | §8 | ⬜ Product + ZIP or consented coordinates; origin never stored |
-| POST | `/customers/register` | M15 | public | §8 | ⬜ |
-| POST | `/customers/verify` | M15 | public | proposed (UC-12, T15) | ⬜ Email verification code |
-| POST | `/subscriptions` | M15 | verified customer | §8 | ⬜ |
-| DELETE | `/subscriptions/:id` | M15 | verified customer | proposed (T15 C5, D20) | ⬜ |
-| POST | `/assistant/questions` | M16 | manager | §8 | ⬜ Optional (E2) |
+| GET | `/public/nearby` | M11 | public | §8 | ✅ Product + ZIP or consented coordinates; origin never stored |
+| POST | `/customers/register` | M15 | public | §8 | ✅ |
+| POST | `/customers/verify` | M15 | public | proposed (UC-12, T15) | ✅ Email verification code |
+| POST | `/customers/login` | M15 | public | UC-12 | ✅ Verified customer session |
+| GET / POST | `/customers/me` / `/customers/logout` | M15 | customer session | UC-12 | ✅ Separate from staff sessions |
+| GET | `/public/products/:id/notice-pharmacies` | M15 | public | UC-12 | ✅ Eligible out-of-stock pharmacies |
+| GET | `/subscriptions` | M15 | verified customer | UC-12 | ✅ Own subscriptions |
+| POST | `/subscriptions` | M15 | verified customer | §8 | ✅ |
+| DELETE | `/subscriptions/:id` | M15 | verified customer | proposed (T15 C5, D20) | ✅ |
 
 Iteration 2 renamed the old stub routes to these paths. It removed `/stores/:storeId/cycle-counts` and `/orders/:id/receipts`: counts go through `/adjustments`, and receipt status now comes from GRNs.
 
@@ -1122,7 +1118,7 @@ flowchart LR
 | Manage users and stores | ❌ | ❌ | ✅ | ❌ |
 | Review forecasts and recommendations | ❌ | ✅ own | ❌ | ❌ |
 
-> **Status:** `server/src/modules/m01-identity/rbac.ts` follows this matrix (Iteration 2). `server/tests/permissions.test.ts` checks it row by row. Both pharmacy roles also record counts and stock removals (UC-06, UC-07). They also read purchase orders (`VIEW_ORDERS`), because technicians inspect deliveries against them (UC-01). Assistant use follows the forecast row (manager only); UC-15 also lists Technicians, which is an open question.
+> **Status:** `server/src/modules/m01-identity/rbac.ts` follows this matrix (Iteration 2). `server/tests/permissions.test.ts` checks it row by row. Both pharmacy roles also record counts and stock removals (UC-06, UC-07). They also read purchase orders (`VIEW_ORDERS`), because technicians inspect deliveries against them (UC-01).
 
 **Implementation notes**
 - **Passwords:** hashed with `scrypt` (Node `crypto`) and a per-user salt.
@@ -1136,7 +1132,7 @@ flowchart LR
 
 ## 10. Integration stages
 
-The Test Plan (§2.3) uses bottom-up incremental integration. I1 will exercise the M13 audit writer directly. Later stages will verify callers after their dependencies. The team will run I1–I4 with `npm run test:integration`. I6 will contain T17 performance and recovery and T18 acceptance.
+The Test Plan (§2.3) uses bottom-up incremental integration. I1 will exercise the M13 audit writer directly. Later stages will verify callers after their dependencies. The team will run I1–I4 with `npm run test:integration`. Passing each stage will enable the next group of service checks. I6 will run the full backend suite after those groups. The load command runs separately from the staged suite. The client will evaluate the working application at the project demonstration.
 
 ```mermaid
 flowchart TB
@@ -1144,7 +1140,7 @@ flowchart TB
     I2["I2<br/>M01, M02"]
     I3["I3<br/>M04, M07"]
     I4["I4<br/>M03"]
-    I5["I5<br/>M05, M06, M09, M08, M10, M11, M12, M13 reports, M14, M15, M16"]
+    I5["I5<br/>M05, M06, M09, M08, M10, M11, M12, M13 reports, M14, M15"]
     I6["I6<br/>Full-system testing"]
 
     I1 --> I2 --> I3 --> I4 --> I5 --> I6

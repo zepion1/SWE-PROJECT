@@ -1,23 +1,20 @@
 digraph ModuleCalls {
-  graph [rankdir=TB, nodesep=0.35, ranksep=0.68, pad=0.15, splines=polyline];
-  node [shape=box, style=rounded, fontname="Times-Roman", fontsize=18];
-  edge [arrowsize=0.75];
+  graph [rankdir=TB, nodesep=0.30, ranksep=0.63, pad=0.15, splines=polyline];
+  node [shape=box, style=rounded, fontname="Times-Roman", fontsize=14];
+  edge [arrowsize=0.66];
+  M13 [label="M13"];
   { rank=sink; M13; M09; }
-  M03 -> M02;
+  M03 -> M06;
   M03 -> M07;
-  M04 -> M02;
   M05 -> M04;
   M06 -> M04;
-  M07 -> M02;
-  M08 -> M04;
   M08 -> M07;
   M08 -> M09;
-  M10 -> M02;
-  M10 -> M04;
+  M10 -> M06;
   M11 -> M10;
+  M12 -> M06;
+  M12 -> M07;
   M14 -> M04;
   M15 -> M10;
-  M16 -> M08;
-  M16 -> M09;
-  { M01 M02 M03 M04 M05 M07 M08 M12 M14 } -> M13;
+  { M01 M02 M03 M04 M05 M07 M08 M14 } -> M13;
 }

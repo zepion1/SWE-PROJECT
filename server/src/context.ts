@@ -17,7 +17,6 @@ import { DashboardService } from "./modules/m12-dashboard/service";
 import { AuditService } from "./modules/m13-audit-reporting/service";
 import { PosAdapterService } from "./modules/m14-pos-adapter/service";
 import { CustomerService } from "./modules/m15-customers/service";
-import { ChatService } from "./modules/m16-ai-chat/service";
 
 /** Infrastructure every module receives. */
 export interface Infra {
@@ -43,7 +42,6 @@ export interface AppContext extends Infra {
   audit: AuditService;
   pos: PosAdapterService;
   customers: CustomerService;
-  chat: ChatService;
 }
 
 export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapters }): AppContext {
@@ -69,8 +67,7 @@ export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapter
   const proximity = new ProximityService(infra, publicCatalog);
   const dashboard = new DashboardService(infra, expiration, ordering);
   const pos = new PosAdapterService(infra, ledger, audit);
-  const customers = new CustomerService(infra);
-  const chat = new ChatService(infra, forecasting, reorder);
+  const customers = new CustomerService(infra, publicCatalog);
 
   return {
     ...infra,
@@ -89,6 +86,5 @@ export function createContext(input: { db: Db; clock?: Clock; adapters?: Adapter
     audit,
     pos,
     customers,
-    chat,
   };
 }

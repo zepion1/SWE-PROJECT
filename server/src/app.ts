@@ -19,7 +19,6 @@ import { dashboardRouter } from "./modules/m12-dashboard/routes";
 import { auditRouter } from "./modules/m13-audit-reporting/routes";
 import { posRouter } from "./modules/m14-pos-adapter/routes";
 import { customersRouter } from "./modules/m15-customers/routes";
-import { chatRouter } from "./modules/m16-ai-chat/routes";
 
 export const APP_VERSION = "0.1.0";
 
@@ -74,6 +73,5 @@ function apiRouter(ctx: AppContext): Router {
   api.use(auditRouter(ctx)); // M13
   api.use(posRouter(ctx)); // M14
   api.use(customersRouter(ctx)); // M15
-  api.use(chatRouter(ctx)); // M16
   return api;
 }

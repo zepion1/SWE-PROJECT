@@ -92,11 +92,19 @@ Sale sync conflict & An offline sale the server could not post when it was sent 
 
 \section{2. Open RedHawk Pharmacy}
 
-\textbf{Demo address (placeholder)} \url{https://redhawk-demo.example.invalid}
+\textbf{Demo address} \url{https://redhawk-demo.bonto.page/}
 
 Open the demo address in your web browser. The home page opens to the public medication search. Staff use \textbf{Staff sign-in} to reach their pharmacy’s work area.
 
 Appendix A contains optional instructions for self-hosting RedHawk Pharmacy (running the server on your own machine).
+
+\subsection{2.1. Demonstration data and simulated services}
+
+\begin{itemize}
+  \item \textbf{Supplier dispatch is simulated.} Selecting \textbf{Send to supplier} or \textbf{Send now} records a simulated acknowledgment and changes the purchase order status to \textbf{Sent}. No order reaches a supplier.
+  \item \textbf{Email delivery depends on the host.} Without a configured mail provider, staff sign-in messages, customer verification codes, and back-in-stock notices appear in the server console. Inboxes receive messages only when email delivery is configured. In the default local demo, staff can use \texttt{123456} to sign in.
+  \item \textbf{Sample records are synthetic.} The demo starts with sample pharmacies, accounts, medications, and inventory. Checkout, stock movements, and reports operate on those records. ZIP lookup uses real U.S. ZIP coordinates and lists the participating demo pharmacies.
+\end{itemize}
 
 \section{3. Sign in as staff}
 
@@ -136,7 +144,7 @@ Use a purchase order to tell a supplier what the pharmacy wants to buy. Use the 
 \begin{enumerate}
 \item As a manager, open \textbf{Suppliers} to add a supplier or review its contacts and available prices.
 \item Open \textbf{Purchase orders} and select \textbf{New purchase order} (Figure~\ref{fig:orders}, marker 1). Choose a supplier. Search for each product by name or NDC and enter the ordered quantity, unit price, and any estimated line tax. Review the total.
-\item Select \textbf{Save draft} if you intend to review the order later. Open the draft, choose \textbf{Approve}, then \textbf{Send to supplier}, or reject the draft with a reason. Select \textbf{Send now} when the order is ready to send immediately. The local demonstration records dispatch through the demo supplier adapter.
+\item Select \textbf{Save draft} if you intend to review the order later. Open the draft, choose \textbf{Approve}, then \textbf{Send to supplier}, or reject the draft with a reason. Select \textbf{Send now} when the order is ready to send immediately. In the demo, both sending actions record a simulated dispatch. See Section~2.1.
 \item When an approved order still has units eligible for billing, expand \textbf{Record purchase invoice}. Enter the supplier's invoice number and date, the billed quantities, unit prices, and tax. Review the comparison with the purchase order, then select \textbf{Link invoice}.
 \item Open the purchase order later to review its invoices and quantities received. If the supplier cancels the entire outstanding remainder, use \textbf{Cancel undelivered remainder} and enter the supplier reference.
 \end{enumerate}
@@ -274,7 +282,7 @@ Return to the recommendation list and select \textbf{Refresh recommendations} to
 }{\textbf{1} Refresh the list. \quad \textbf{2} Select the product name.}
 
 \clearpage
-The recommendation shows the sellable stock, the point that triggered the recommendation, and the replenishment target. Keep the suggested quantity or enter the amount you want to order. Select \textbf{Send now} to approve the purchase order and send it to the supplier, or \textbf{Save draft} to review it later. Select \textbf{View purchase order} to see its status. Select \textbf{Dismiss} to remove a recommendation from the pending list.
+The recommendation shows the sellable stock, the point that triggered the recommendation, and the replenishment target. Keep the suggested quantity or enter the amount you want to order. Select \textbf{Send now} to approve the order and record its simulated dispatch, or \textbf{Save draft} to review it later. Select \textbf{View purchase order} to see its status. Select \textbf{Dismiss} to remove a recommendation from the pending list.
 
 \screen{i5-reorder.png}{12.3}{Review and act on a reorder recommendation.}{fig:i5-reorder}{
   \pointto{1}{0.44}{0.62}{0.44}{0.75}
@@ -318,7 +326,7 @@ Select \textbf{Dashboard} to see low-stock products, expiring and expired lots, 
 \clearpage
 \section{16. Find nearby pharmacies}
 
-Use this feature to see where you can get a medication you found in public search. On the result for that medication, select \textbf{Find a pharmacy}. Enter a five-digit ZIP code and select \textbf{Find pharmacies}, or select \textbf{Use my location} and allow your browser to provide it. If you decline location access, use the ZIP code option. For the demo, try \texttt{07043} with Amoxicillin.
+Use this feature to see where you can get a medication you found in public search. On the result for that medication, select \textbf{Find a pharmacy}. Enter a five-digit U.S. ZIP code and select \textbf{Find pharmacies}, or select \textbf{Use my location} and allow your browser to provide it. If you decline location access, use the ZIP code option. For the demo, try \texttt{07043} with Amoxicillin.
 
 The results list pharmacies with the selected medication in stock, closest first, with their addresses and distances. Select \textbf{Directions} to open a map to that pharmacy. Use \textbf{Back to medication search} to choose another medication.
 
@@ -329,11 +337,48 @@ The results list pharmacies with the selected medication in stock, closest first
   \pointto{4}{0.96}{0.81}{0.89}{0.80}
 }{\textbf{1} Enter your ZIP code. \quad \textbf{2} Find pharmacies. \quad \textbf{3} Search using your device location. \quad \textbf{4} Open directions.}
 
+\clearpage
 \section{17. Reports}
 
+Reports let pharmacy staff download a CSV for their own pharmacy. Select \textbf{Reports} from the staff menu, choose a report, enter a start and end date, and select \textbf{Download CSV}. The dates are inclusive and use the pharmacy's local time.
+
+\begin{itemize}
+  \item \textbf{Inventory value} shows opening and closing quantities and values the closing stock at the current cash price.
+  \item \textbf{Stock movement} shows opening units, units received, units issued, and closing units per product.
+  \item \textbf{Expiration loss} lists disposals and supplier returns of expired stock with the value recorded when it was removed.
+  \item \textbf{Forecast accuracy} compares predictions with completed sales periods. A forecast needs enough sales history and a completed forecast period to appear in the report.
+\end{itemize}
+
+\screen{i6-reports.png}{17.1}{Choose a report and download the selected date range.}{fig:i6-reports}{
+  \pointto{1}{0.15}{0.36}{0.15}{0.71}
+  \pointto{2}{0.56}{0.32}{0.56}{0.66}
+  \pointto{3}{0.90}{0.30}{0.90}{0.73}
+}{\textbf{1} Choose a report. \quad \textbf{2} Enter the start and end dates. \quad \textbf{3} Download the CSV.}
+
+\clearpage
 \section{18. Customer accounts and notifications}
 
-\section{19. Inventory assistant (optional)}
+Medication search is available to everyone. A customer account lets you request a one-time email when a medication is available again at the pharmacy you choose.
+
+\begin{enumerate}
+  \item Open \textbf{My account} and select \textbf{Create a customer account}. Enter your email address and a password with at least 12 characters, then select \textbf{Create account}.
+  \item Enter the code from the verification email and select \textbf{Verify email}. Then sign in with the email address and password you used to register.
+  \item Search for the medication. On an \textbf{Out of Stock} result, select \textbf{Notify me when back in stock}. Choose a pharmacy and select \textbf{Request notice}.
+  \item Open \textbf{My account} to check the notice status. To stop waiting for a notice, select \textbf{Cancel notice} next to it.
+\end{enumerate}
+
+\screen{i6-account.png}{18.1}{Sign in or create a customer account.}{fig:i6-account}{
+  \pointto{1}{0.14}{0.62}{0.14}{0.78}
+  \pointto{2}{0.34}{0.68}{0.29}{0.80}
+  \pointto{3}{0.93}{0.42}{0.94}{0.58}
+}{\textbf{1} Open registration. \quad \textbf{2} Return to email verification. \quad \textbf{3} Sign in.}
+
+\screen{i6-notices.png}{18.2}{Request a notice at a pharmacy or cancel an existing notice.}{fig:i6-notices}{
+  \pointto{1}{0.36}{0.10}{0.36}{0.31}
+  \pointto{2}{0.89}{0.10}{0.89}{0.32}
+  \pointto{3}{0.93}{0.78}{0.86}{0.78}
+}{\textbf{1} Choose a pharmacy. \quad \textbf{2} Request a notice. \quad \textbf{3} Cancel a notice.}
+
 
 \clearpage
 \appendix
@@ -369,6 +414,6 @@ Demo username & Role & Pharmacy \\
 \end{tabular}
 \end{center}
 
-The seeded accounts use the local demo password \verb|ChangeMe!123|. The default local setup needs no environment file. With the default development settings, the sign-in code is \texttt{123456}. If you set \texttt{MFA\_MODE=email} for local testing, read the random code from the message printed in the server terminal.
+The seeded accounts use the local demo password \verb|ChangeMe!123|. The default local setup needs no environment file. With the default development settings, the sign-in code is \texttt{123456}. If you set \texttt{MFA\_MODE=email} for local testing, read the random code from the message printed in the server terminal. Customer verification and stock notices also appear in that terminal when the host has no mail provider configured.
 
 \end{document}

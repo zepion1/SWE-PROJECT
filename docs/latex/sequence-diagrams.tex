@@ -1,4 +1,4 @@
-% Sequence-diagram realizations for UC-01 through UC-15.
+% Sequence-diagram realizations for UC-01 through UC-14.
 \newcounter{sequencediagramcounter}
 \newcommand{\sdparticipants}[5]{%
 \stepcounter{sequencediagramcounter}\gdef\sdcaption{#1}%
@@ -91,10 +91,6 @@
 \subsubsection*{UC-14. Synchronize transactions after an outage}
 \sdparticipants{UC-14 Synchronize after outage}{Store Application}{Synchronization Endpoint}{Central Synchronization Service}{Transaction Repository}
 \sdflow{send queued event and stable identifier}{synchronize(event)}{check identifier and expected version}{existing result or version check}{new event has expected version}{applied result and acknowledgement}{identifier exists or version differs}{existing result or explicit version conflict}
-
-\subsubsection*{UC-15. Ask the inventory assistant}
-\sdparticipants{UC-15 Inventory assistant}{Staff Member}{Assistant Interface}{M16 Assistant Service}{Pharmacy-Scoped Inventory Services}
-\sdflow{submit inventory question}{answer(question, sessionScope)}{retrieve supporting inventory values}{scoped values or unsupported result}{question is supported by available data}{answer, explanation and supporting values}{question is unsupported or data absent}{specific limitation and no system change}
 
 \let\sdparticipants\relax
 \let\sdflow\relax

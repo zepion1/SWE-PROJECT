@@ -29,7 +29,7 @@ export const staffScreens: ScreenSpec[] = [
     module: "M12",
     requirements: ["F24", "F9", "F10", "F13"],
     iteration: 5,
-    summary: "Low-stock items, expiring lots, pending orders and AI alerts for your pharmacy.",
+    summary: "Low-stock items, expiring lots, pending orders and inventory warnings for your pharmacy.",
     roles: PHARMACY_STAFF,
   },
   {
@@ -148,16 +148,5 @@ export const staffScreens: ScreenSpec[] = [
     iteration: 1,
     summary: "Staff accounts, role assignments, stores and the audit log (System Administrator).",
     roles: ["SYSTEM_ADMIN"],
-  },
-];
-
-export const publicScreens: ScreenSpec[] = [
-  {
-    path: "/account",
-    title: "My account",
-    module: "M15",
-    requirements: ["F2", "F23"],
-    iteration: 5,
-    summary: "Optional registration for back-in-stock notifications. Searching never requires an account.",
   },
 ];
