@@ -7,6 +7,7 @@
   - Note: Test Plan §2.6 already assigns module tests (M01–M04 Maria, M05–M08 Marko, M09–M12 Ryan, M13–M16 Samuel). The same split could fill Design §11.2 if the team agrees.
 - [ ] Prepare the User Manual with a contents page and setup instructions. Collect the test suites, results, and individual test reports.
   - Note: Test Plan §2.4 dates individual test reports **December 2** and the User Manual draft **December 3**. The README's Getting started section can seed the setup instructions.
+  - Status (Dec 9): a User Manual draft with screenshots is in `docs/latex/user-manual.tex` (PRs #15–#20); CI builds it with the other PDFs. `npm run test:integration -- I5` reruns the automated stage suites for the test evidence.
 - [ ] Prepare the final project evaluation and rehearse the working demonstration for December 10. Allow about ten minutes for the demo and five for questions.
 - [ ] Assemble the printed and electronic submission copies specified in the course due-dates document.
 
@@ -43,7 +44,8 @@ Write requirements as observable system behavior. Name the actor, input, conditi
 ## Scope decisions
 
 - [ ] Confirm with the team whether to deliver the optional read-only chat. Keep forecasting and reorder suggestions separate from that decision.
-- [ ] Keep the nearby-pharmacy list in the demo. The embedded map is deferred, and external directions links are optional.
+- [x] Keep the nearby-pharmacy list in the demo. The embedded map is deferred, and external directions links are optional.
+  - Done in Iteration 5 (M11, PRs #19–#21): the list works by ZIP or consented location. See "Directions links" below for the open test question.
 
 ## Design questions to resolve
 
@@ -60,13 +62,15 @@ These come from the December 1 review of the SRS, Design v0.2 and Test Plan v1.0
 **Before Iterations 3–4 (documents and orders)**
 - [x] **Adjustment input.** The API will accept a lot, counted quantity, reason code and written explanation.
 - [x] **Expiration pseudocode.** A lot will become unsellable at 00:00 pharmacy-local time on its expiration date.
-- [ ] **Purchase-order states.** UC-08 records a rejected draft and lets the supplier cancel an undelivered remainder. Design Table 7.2.1 has no state for either.
-  - Iteration 3 default: `POST /orders/:id/reject` moves a DRAFT to CANCELED and stores the reason in the audit event. Supplier cancellation of a remainder is still open; it will come with M03 receiving in Iteration 4.
-  - Iteration 3 default: PARTIALLY_RECEIVED and RECEIVED are computed on read from the order's DELIVERY GRNs. The stored status stops at SENT.
+- [ ] **Purchase-order states.** UC-08 records a rejected draft and lets the supplier cancel an undelivered remainder. Design Table 7.2.1 lists DRAFT → CANCELED, but has no state for a closed remainder.
+  - In code: `POST /orders/:id/reject` moves a DRAFT to CANCELED and stores the reason in the audit event (Iteration 3).
+  - In code: `POST /orders/:id/cancel-remainder` records the canceled quantities and supplier reference. The order then shows **CLOSED_FOR_RECEIVING** (Iteration 4, migration `003`).
+  - PARTIALLY_RECEIVED, RECEIVED and CLOSED_FOR_RECEIVING are computed on read from the order's GRNs and cancellations; the stored status stops at SENT.
+  - To decide: add CLOSED_FOR_RECEIVING (SENT or PARTIALLY_RECEIVED → CLOSED_FOR_RECEIVING) to Design Table 7.2.1, or rename it in the code.
 - [x] **Purchase-invoice matching.** Accept multiple invoices for ordered products. Reject cumulative invoice quantities above the ordered quantities less cancellations. Keep unit-price differences and unmatched billed quantities visible. Match to accepted GRN quantities in either arrival order without changing stock when the invoice is recorded.
 - [ ] **Sales-invoice prices.** State whether line prices come from the POS event or from the pharmacy's cash price.
   - Iteration 3 default: from the POS event lines (unit price and tax). The invoice date is the pharmacy-local date of the sale.
-- [ ] **Rejected sales.** A sale rejected for stock (INSUFFICIENT_STOCK or EXPIRED_LOT) currently stores nothing, so a retry with the same event ID re-checks stock. T14's conflict handling may need rejected sales kept as visible conflicts (see "Synchronization conflicts").
+- [x] **Rejected sales.** An online sale rejected for stock is refused at once and stores nothing (T14 C6). An offline sale that can't be posted is kept as a SynchronizationConflict and shown to its pharmacy's staff (T14 C5; Design §5).
 - [ ] **Document numbers.** State the number format for GRNs, GINs, sales invoices and purchase invoices.
   - Iteration 3 default: `GRN-000001`, `GIN-000001`, `SI-000001` and `PO-000001`, with one sequence per type shared by all pharmacies (`server/src/db/document-numbers.ts`). A purchase invoice keeps the supplier's own number, unique per supplier.
 - [ ] **Disposal loss (F11).** Value lost stock at supplier unit cost or at cash price?
@@ -82,14 +86,17 @@ These come from the December 1 review of the SRS, Design v0.2 and Test Plan v1.0
   - purchase-order listing, rejection, dispatch and remainder cancellation (UC-01, UC-08, T07)
   - customer email verification and unsubscribe (UC-12, T15)
   - audit-log review (SRS Table 2.1.1)
+  - routes added in Iterations 4–5: delivery-check preview and pending confirmations (UC-01); sales history and inventory movements (T04 C7–C9); expiration alerts (UC-07); recommendation refresh and reorder settings (UC-09); forecastable products; checkout products and sync conflicts (T14)
 
-  `ARCHITECTURE.md` › API surface marks them "proposed".
+  `ARCHITECTURE.md` › API surface marks the earlier ones "proposed". The routes added in Iterations 4–5 aren't in that table yet.
+  - Status (Dec 9): Design Table 8.1 was revised (delivery checks, checkout, sync), but none of these endpoints were added.
 
 **Before Iterations 5–6 (public and analytics)**
 - [ ] **Directions links.** This file and Design §2.1 make them optional, but T11 C1–C2 and T18 step 5 expect them. Make them required, or update T11 and T18.
+  - In code: M11 returns a directions link when the location provider is available, and `null` otherwise.
 - [ ] **Forecast visibility.** Design Table 9.1.1 denies Technicians forecast and recommendation review. UC-13 shows AI warnings on the Technician's dashboard, and UC-15 lists Technicians as assistant users.
 
 **Document consistency**
-- [ ] The SRS still reads "Draft: Version 0.3, November 10, 2026", although F3, F5 and F7 changed. SRS F4 still lists price as a product field, while Design §5 stores cash price per pharmacy (StoreProduct).
-- [ ] Design Table 4.1 "Concurrency: row lock for lot decrement" predates calculated stock. Design §9.2 already says to re-read LotStock inside the transaction.
-- [ ] "Commercial notes" in this file isn't defined in either glossary. Use GRN and GIN, or define the term.
+- [ ] The SRS still reads "Draft: Version 0.3", although F3, F5 and F7 changed. SRS F4 still lists price as a product field, while Design §5 stores cash price per pharmacy (StoreProduct). *(Still true on Dec 9.)*
+- [ ] Design Table 4.1 still reads "Atomic compare-and-update or row lock for lot decrement", which predates calculated stock. Design §9.2 already says to re-read LotStock inside the transaction. *(Still true on Dec 9.)*
+- [x] "Commercial notes" in this file isn't defined in either glossary. Use GRN and GIN, or define the term. *(The term no longer appears; the receiving tasks now say GRN.)*
