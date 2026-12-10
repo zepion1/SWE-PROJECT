@@ -211,7 +211,7 @@ The deployment follows Design §3.4: one backend process, one SQLite database fi
 ## Getting started
 
 ### Prerequisites
-- **Node.js 24** (see `.nvmrc`; run `nvm use`) and npm 10+. The Test Plan requires Node.js 20 or later.
+- **Node.js 24** (see `.nvmrc`; run `nvm use`) and npm 10+.
 - No database server is needed: SQLite runs from a local file.
 
 ### Install and run
@@ -238,6 +238,10 @@ The Vite dev server forwards `/api` requests to the backend.
 | `npm run db:migrate` / `npm run db:seed` | Apply schema migrations / load synthetic data |
 | `npm run drivers` | Run the module drivers |
 | `npm run worker` | Run the daily background jobs once (expiry alerts, forecasts, notices) |
+
+### Update the Bonto demo
+
+Pull the latest changes in Bonto and select **Restart**. The app's **Start Script** is `start:bonto`, which builds the frontend before starting the server. Keep `client/dist,client/dist/**` in the file watcher's **Ignore Paths** so the build output does not trigger another restart.
 
 ### Use checkout
 

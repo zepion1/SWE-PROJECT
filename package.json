@@ -9,7 +9,7 @@
     "client"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "scripts": {
     "start": "npm run start -w server -- --serve-client",
@@ -24,10 +24,16 @@
     "drivers": "npm run drivers -w server",
     "worker": "npm run worker -w server",
     "db:backup": "npm run db:backup -w server --",
-    "test:load": "npm run test:load -w server"
+    "test:load": "npm run test:load -w server",
+    "start:bonto": "npm run build -w client && npm start"
   },
   "devDependencies": {
     "concurrently": "^10.0.7",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "6.3.0",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
   }
 }
