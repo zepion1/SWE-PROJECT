@@ -239,6 +239,10 @@ The Vite dev server forwards `/api` requests to the backend.
 | `npm run drivers` | Run the module drivers |
 | `npm run worker` | Run the daily background jobs once (expiry alerts, forecasts, notices) |
 
+### Update the Bonto demo
+
+Pull the latest changes in Bonto and select **Restart**. The app's **Start Script** is `start:bonto`, which builds the frontend before starting the server. Keep `client/dist,client/dist/**` in the file watcher's **Ignore Paths** so the build output does not trigger another restart.
+
 ### Use checkout
 
 Sign in as a pharmacy technician or manager and open **Checkout**. Search by product name or NDC, tap a product to add it, and use the quantity keypad to adjust the selected line. Select **Complete sale** to request server approval.
