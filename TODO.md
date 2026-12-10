@@ -59,13 +59,11 @@ These come from the December 1 review of the SRS, Design v0.2 and Test Plan v1.0
 **Before Iterations 3–4 (documents and orders)**
 - [x] **Adjustment input.** The API will accept a lot, counted quantity, reason code and written explanation.
 - [x] **Expiration pseudocode.** A lot will become unsellable at 00:00 pharmacy-local time on its expiration date.
-- [ ] **Purchase-order states.** UC-08 records a rejected draft and lets the supplier cancel an undelivered remainder. Design Table 7.2.1 has no state for either.
-  - Iteration 3 default: `POST /orders/:id/reject` moves a DRAFT to CANCELED and stores the reason in the audit event. Supplier cancellation of a remainder is still open; it will come with M03 receiving in Iteration 4.
-  - Iteration 3 default: PARTIALLY_RECEIVED and RECEIVED are computed on read from the order's DELIVERY GRNs. The stored status stops at SENT.
+- [x] **Purchase-order states.** Design Table 7.2.1 now has DRAFT → CANCELED for a rejected draft, and SENT or PARTIALLY_RECEIVED → CLOSED_FOR_RECEIVING for a remainder the supplier cancels. The code matches: `POST /orders/:id/reject` and `POST /orders/:id/cancel-remainder`. PARTIALLY_RECEIVED, RECEIVED and CLOSED_FOR_RECEIVING are computed on read.
 - [x] **Purchase-invoice matching.** Accept multiple invoices for ordered products. Reject cumulative invoice quantities above the ordered quantities less cancellations. Keep unit-price differences and unmatched billed quantities visible. Match to accepted GRN quantities in either arrival order without changing stock when the invoice is recorded.
 - [ ] **Sales-invoice prices.** State whether line prices come from the POS event or from the pharmacy's cash price.
   - Iteration 3 default: from the POS event lines (unit price and tax). The invoice date is the pharmacy-local date of the sale.
-- [ ] **Rejected sales.** A sale rejected for stock (INSUFFICIENT_STOCK or EXPIRED_LOT) currently stores nothing, so a retry with the same event ID re-checks stock. T14's conflict handling may need rejected sales kept as visible conflicts (see "Synchronization conflicts").
+- [x] **Rejected sales.** A queued offline sale that can't be posted is kept as a synchronization conflict that staff can list (T14 C5). An online sale rejected for stock still stores nothing, so a retry with the same sale ID re-checks stock.
 - [ ] **Document numbers.** State the number format for GRNs, GINs, sales invoices and purchase invoices.
   - Iteration 3 default: `GRN-000001`, `GIN-000001`, `SI-000001` and `PO-000001`, with one sequence per type shared by all pharmacies (`server/src/db/document-numbers.ts`). A purchase invoice keeps the supplier's own number, unique per supplier.
 - [ ] **Disposal loss (F11).** Value lost stock at supplier unit cost or at cash price?
@@ -77,12 +75,16 @@ These come from the December 1 review of the SRS, Design v0.2 and Test Plan v1.0
   - pharmacy price, reorder point and low-stock threshold (UC-04)
   - suppliers (UC-04)
   - staff-account creation (UC-03)
-  - confirming kept quantities (UC-01)
+  - delivery preview, pending checks and confirming kept quantities (UC-01)
   - purchase-order listing, rejection, dispatch and remainder cancellation (UC-01, UC-08, T07)
-  - customer email verification and unsubscribe (UC-12, T15)
+  - sales and inventory-movement history (UC-05, F3)
+  - count requests and expiration alerts (UC-06, UC-07)
+  - checkout products and sync conflicts (T14)
+  - recommendations, refresh, reorder settings and forecast products (UC-04, UC-09)
+  - customer session and notice-pharmacy lookup (UC-12)
   - audit-log review (SRS Table 2.1.1)
 
-  `ARCHITECTURE.md` › API surface marks them "proposed".
+  `ARCHITECTURE.md` › API surface marks them "proposed". Customer email verification, sign-in, listing and unsubscribe are now in Table 8.1.
 
 **Before Iterations 5–6 (public and analytics)**
 - [ ] **Directions links.** This file and Design §2.1 make them optional, but T11 C1–C2 expect them. Make them required, or update T11.
