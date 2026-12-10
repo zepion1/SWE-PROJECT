@@ -162,6 +162,8 @@ SRS Table 3.2. The N-numbers are shorthand used in code comments. The Test Plan 
 
 Red on white has a contrast ratio of about 5.4:1, which meets WCAG 2.1 AA for normal text (N6). The tokens live in `client/src/styles.css`.
 
+The RedHawk logo is `client/src/assets/redhawk-logo.png`. The header shows it on a white tile next to the name, because the hawk is red. The favicon (`client/public/favicon-32.png`) and the home-screen icon (`client/public/apple-touch-icon.png`) are made from the same image.
+
 ## Tech stack
 
 Design §2.3 and Test Plan §2.5.

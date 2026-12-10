@@ -72,6 +72,20 @@ a {
   font-size: 1.25rem;
   letter-spacing: 0.01em;
 }
+/* The logo is red, so it sits on a white tile to stand out from the red header. */
+.rh-brand__mark {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--rh-radius);
+  background: var(--rh-white);
+}
+.rh-brand__mark img {
+  width: auto;
+  height: 34px;
+}
 .rh-header nav {
   display: flex;
   gap: 16px;
