@@ -102,7 +102,7 @@ Appendix A contains optional instructions for self-hosting RedHawk Pharmacy (run
 
 \begin{itemize}
   \item \textbf{Supplier dispatch is simulated.} Selecting \textbf{Send to supplier} or \textbf{Send now} records a simulated acknowledgment and changes the purchase order status to \textbf{Sent}. No order reaches a supplier.
-  \item \textbf{Email delivery depends on the host.} Without a configured mail provider, staff sign-in messages, customer verification codes, and back-in-stock notices appear in the server console. Inboxes receive messages only when email delivery is configured. In the default local demo, staff can use \texttt{123456} to sign in.
+  \item \textbf{Email delivery depends on the host.} Without a configured mail provider, staff sign-in messages, customer verification codes, and back-in-stock notices appear in the server console. Inboxes receive messages only when email delivery is configured. In demo mode, use \texttt{123456} for staff sign-in and customer email verification.
   \item \textbf{Sample records are synthetic.} The demo starts with sample pharmacies, accounts, medications, and inventory. Checkout, stock movements, and reports operate on those records. ZIP lookup uses real U.S. ZIP coordinates and lists the participating demo pharmacies.
 \end{itemize}
 
@@ -364,7 +364,7 @@ Medication search is available to everyone. A customer account lets you request 
 
 \begin{enumerate}
   \item Open \textbf{My account} and select \textbf{Create a customer account}. Enter your email address and a password with at least 12 characters, then select \textbf{Create account}.
-  \item Enter the code from the verification email and select \textbf{Verify email}. Then sign in with the email address and password you used to register.
+  \item In demo mode, enter \texttt{123456}. Otherwise, enter the code from the verification email. Select \textbf{Verify email}. Then sign in with the email address and password you used to register.
   \item Search for the medication. On an \textbf{Out of Stock} result, select \textbf{Notify me when back in stock}. Choose a pharmacy and select \textbf{Request notice}.
   \item Open \textbf{My account} to check the notice status. To stop waiting for a notice, select \textbf{Cancel notice} next to it.
 \end{enumerate}
@@ -416,6 +416,6 @@ Demo username & Role & Pharmacy \\
 \end{tabular}
 \end{center}
 
-The seeded accounts use the local demo password \verb|ChangeMe!123|. The default local setup needs no environment file. With the default development settings, the sign-in code is \texttt{123456}. If you set \texttt{MFA\_MODE=email} for local testing, read the random code from the message printed in the server terminal. Customer verification and stock notices also appear in that terminal when the host has no mail provider configured.
+The seeded accounts use the local demo password \verb|ChangeMe!123|. The default local setup needs no environment file. With the default development settings, the staff sign-in and customer email verification code is \texttt{123456}. If you set \texttt{MFA\_MODE=email} for local testing, read the random code from the message printed in the server terminal. Customer verification and stock notices also appear in that terminal when the host has no mail provider configured.
 
 \end{document}
