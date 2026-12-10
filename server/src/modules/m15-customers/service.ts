@@ -73,7 +73,11 @@ export class CustomerService {
   }
 
   verify(email: string, code: string): { verified: true } {
-    const { db, clock } = this.infra;
+    const { db, clock, adapters } = this.infra;
+    // Fixed six-digit codes become invalid when the app switches out of demo mode.
+    if (!adapters.customerVerificationCode && /^\d{6}$/.test(code)) {
+      throw errors.validation("The verification code is invalid or expired");
+    }
     const now = clock.now().toISOString();
     return db.transaction(() => {
       const row = db.prepare(`

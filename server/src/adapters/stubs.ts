@@ -130,5 +130,6 @@ export function createAdapters(config: Pick<AppConfig, "mfaMode" | "smtp">): Ada
     geocoder: new PostalGeocoder(),
     mail,
     oneTimeCodes: config.mfaMode === "dev" ? new FixedOneTimeCodes() : new RandomOneTimeCodes(),
+    customerVerificationCode: config.mfaMode === "dev" ? () => DEV_SIGN_IN_CODE : undefined,
   };
 }
