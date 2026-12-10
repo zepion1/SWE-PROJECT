@@ -61,15 +61,24 @@ async function request<T>(method: string, path: string, body?: unknown, extraHea
   if (!json) throw new ApiClientError("INTERNAL_ERROR", `Unexpected response (${res.status})`, null);
   if ("error" in json) {
     const { error, requestId } = json as ApiFailure;
-    if (error.code === "UNAUTHENTICATED" && headers.Authorization) onSessionRejected?.();
+    if (error.code === "UNAUTHENTICATED" && headers.Authorization && !headers["X-Customer-Session"] && !path.startsWith("/customers/")) onSessionRejected?.();
     throw new ApiClientError(error.code, error.message, requestId, error.details);
   }
   return json.data;
 }
 
+export async function downloadCsv(path: string): Promise<Blob> {
+  const headers = sessionToken ? { Authorization: `Bearer ${sessionToken}` } : undefined;
+  const res = await fetch(`${API_PREFIX}${path}`, { headers });
+  if (res.ok && res.headers.get("content-type")?.includes("text/csv")) return res.blob();
+  const json = await res.json().catch(() => null) as ApiFailure | null;
+  if (res.status === 401) onSessionRejected?.();
+  throw new Error(json?.error?.message ?? "Report download failed");
+}
+
 export const api = {
-  get: <T>(path: string) => request<T>("GET", path),
+  get: <T>(path: string, headers?: Record<string, string>) => request<T>("GET", path, undefined, headers),
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>, signal?: AbortSignal) => request<T>("POST", path, body ?? {}, headers, signal),
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
-  delete: <T>(path: string) => request<T>("DELETE", path),
+  delete: <T>(path: string, headers?: Record<string, string>) => request<T>("DELETE", path, undefined, headers),
 };

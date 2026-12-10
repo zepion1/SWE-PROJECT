@@ -66,24 +66,24 @@ The system will provide a Pharmacy Operations application for authenticated staf
 
 \subsection{1.2 Summary}\label{summary}
 
-This Software Test Plan will explain how the team will check the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System. Testing will try to find bugs. The team will test each of the 16 design modules alone, combine them in planned steps, test functional requirements F1--F25, measure quality targets, and run an acceptance demonstration.
+This Software Test Plan will explain how the team will check the AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System. Testing will try to find bugs. The team will test each of the 15 design modules alone, combine them in planned steps, test functional requirements F1--F25, measure quality targets, and run an acceptance demonstration.
 
-The effort will include unit, integration, functional, system, volume, stress, performance, configuration, installation, and acceptance testing. Required course techniques will include walkthroughs, extensive logic testing, and input/output testing. Equivalence-class partitioning and boundary-value analysis (BVA) will guide black-box test selection. Statement and branch coverage will guide glass-box test selection.
+The effort will include unit, integration, functional, performance, and acceptance testing. Testing methods will include walkthroughs, extensive logic testing, and input/output testing. Equivalence-class partitioning and boundary-value analysis (BVA) will guide black-box test selection. Statement and branch coverage will guide glass-box test selection.
 
 Testing will succeed when the Work Paper 1 goals and Work Paper 2 module checks have been met, all Must requirements have passed their planned functional tests, no Critical or Severe bug remains open for the acceptance build, and the acceptance cases have produced their expected results.
 
-Bottom-up integration will begin with the M13 audit writer. Maria Molano Escobar, Marko Maksuti, Ryan Petillo, and Samuel Cordova will respectively own the M01--M04, M05--M08, M09--M12, and M13--M16 module tests and the combined-test records assigned in Section 2.6. The schedule in Section 2.4 will begin with the November 19 initial-plan date and will end with the December 10 acceptance demonstration. The module-to-method table will cover walkthrough, logic, input/output, integration, system, performance, and stress testing. The shared test-status record and bug-reporting process in Section 2.7 will identify late tests, failures, corrections, repeated tests, and related test results.
+Bottom-up integration will begin with the M13 audit writer. Maria Molano Escobar, Marko Maksuti, Ryan Petillo, and Samuel Cordova will respectively own the M01--M04, M05--M08, M09--M12, and M13--M15 module tests and the combined-test records assigned in Section 2.6. The schedule in Section 2.4 will begin with the November 19 initial-plan date and will end with the December 10 acceptance demonstration. The module-to-method table will cover walkthrough, logic, input/output, integration, functional, and performance testing. The shared test-status record and bug-reporting process in Section 2.7 will identify late tests, failures, corrections, repeated tests, and related test results.
 
 \subsection{1.3 Environment and Pretest Background}\label{environment-and-background}
 
-Team Seal-SIMD will develop and test the project for CSIT 515 Software Engineering and Reliability. The system will use a React client, an Express and TypeScript server, and SQLite data storage. Tests will run on developer workstations and in GitHub Actions. Every test record will identify the tested build, environment, input, expected result, observed result, and final status.
+Every test record will identify the tested build, environment, input, expected result, observed result, and final status.
 
-The SRS will define the required behavior. The Detailed Design Specification will define the 16 modules, their connections, rules, errors, and required modules. This plan will turn those definitions into tests and test-management steps.
+The SRS will define the required behavior. The Detailed Design Specification will define the 15 modules, their connections, rules, errors, and required modules. This plan will turn those definitions into tests and test-management steps.
 
 \subsection{1.4 References}\label{references}
 
 \begin{enumerate}
-\item CSIT 515 Software Engineering \& Reliability, Fall 2026, Due Dates and Testing Plans Assignment.
+\item H. Johnson, \emph{Due Dates Fall 2026}.
 \item H. Johnson, \emph{Software Testing} lecture.
 \item H. Johnson, \emph{Building the Test Plan} lecture.
 \item H. Johnson, \emph{Equivalence Testing} handout.
@@ -96,7 +96,6 @@ The SRS will define the required behavior. The Detailed Design Specification wil
 {\def\LTcaptype{none}\begin{longtable}[]{|l|l|}
 \caption*{Table 1.5.1. Glossary}\\
 \hline\textbf{Acronym} & \textbf{Expansion} \\\hline\endhead
-AI & Artificial Intelligence \\\hline
 API & Application Programming Interface \\\hline
 BVA & Boundary-Value Analysis \\\hline
 CI & Continuous Integration \\\hline
@@ -115,7 +114,7 @@ SRS & Software Requirements Specification \\\hline
 
 \subsection{2.1 Software Description}\label{software-description}
 
-The system will support staff authentication, product and supplier maintenance, purchase ordering, delivery inspection, immutable GRNs and GINs, calculated stock, physical-count correction, expiration management, sales, forecasting, reorder recommendations, dashboards, reporting, POS synchronization, customer search, nearby-pharmacy listing, customer notices, and a read-only inventory assistant. Inputs will arrive through browser forms, REST requests, scheduled jobs, and synchronized POS events. Outputs will include views, API responses, inventory documents, alerts, reports, notifications, audit events, and synchronization results.
+The system will support staff authentication, product and supplier maintenance, purchase ordering, delivery inspection, immutable GRNs and GINs, calculated stock, physical-count correction, expiration management, sales, forecasting, reorder recommendations, dashboards, reporting, POS synchronization, customer search, nearby-pharmacy listing, and customer notices. Inputs will arrive through browser forms, REST requests, scheduled jobs, and synchronized POS events. Outputs will include views, API responses, inventory documents, alerts, reports, notifications, audit events, and synchronization results.
 
 \subsection{2.2 Work Paper 1: Test Objectives}\label{work-paper-1}
 
@@ -125,19 +124,19 @@ The system will support staff authentication, product and supplier maintenance, 
 O1 & Tests will reveal stock-calculation and incomplete-transaction bugs. & High & All M03--M06 calculation, repeated-request, cancelled-transaction, and simultaneous-request cases will pass; no accepted transaction will produce negative calculated stock. \\\hline
 O2 & Tests will reveal login, access, and pharmacy-access bugs. & High & Every credential-pair, OTP, role, and cross-pharmacy case will produce its expected session or rejection. \\\hline
 O3 & Tests will reveal bugs in Must-requirement acceptance workflows. & High & Every Must requirement will have a passing functional test and no open Critical or Severe bug. \\\hline
-O4 & Tests will reveal connection bugs among the 16 modules. & Medium & Every integration stage will pass its call, error, transaction, and repeated-test cases. \\\hline
+O4 & Tests will reveal connection bugs among the 15 modules. & Medium & Every integration stage will pass its call, error, transaction, and repeated-test cases. \\\hline
 O5 & Tests will reveal rejected-input and boundary bugs. & Medium & Every module will test its accepted and rejected input groups and the values at, just below, and just above each limit. \\\hline
 O6 & Tests will measure response and synchronization targets. & Medium & Search and update-time measurements will be recorded; every failed target will have a bug report or approved limitation. \\\hline
-O7 & Tests will reveal unsafe public disclosure and advisory behavior. & Low & Exact stock will remain private; controlled-product masking and assistant read-only constraints will pass. \\\hline
+O7 & Tests will reveal unsafe public disclosure and advisory behavior. & Low & Exact stock will remain private; controlled-product masking will apply; recommendations will leave stock unchanged. \\\hline
 O8 & Tests will evaluate usability and accessibility. & Low & Keyboard, label, error-message, and task-walkthrough results will be recorded, and every problem that prevents a task will be resolved or recorded. \\\hline
 O9 & Tests will produce repeatable checks of existing behavior and acceptance results. & Low & Build, test data, commands, results, bugs, repeated tests, and acceptance records will be repeatable. \\\hline
 \end{longtable}}
 
 \subsection{2.3 Bottom-Up Incremental Integration Plan}\label{integration-plan}
 
-The team will use bottom-up incremental integration. I1 will exercise the M13 audit writer directly. In I2--I5, the team will test callers after their dependencies. Each stage will add its named tests and rerun the earlier cases. The team will run I1--I4 with \texttt{npm run test:integration}. The team will use \texttt{npm run test:integration -- I5} to add the I5 count, expiration, POS, forecast, reorder, medication-search, and dashboard cases. The runner will stop if any stage fails. I5 will exercise forecasting, reorder, public availability, and the dashboard after the underlying identity, catalog, stock and ordering tests. I6 will test the complete system.
+The team will use bottom-up incremental integration. I1 will exercise the M13 audit writer directly. In I2--I5, the team will test callers after their dependencies. At each stage the team will add the planned cases and rerun earlier checks before proceeding. In I4 the team will test expiration with the inventory service before connecting receiving. In I5 the team will check forecasting and public availability first, then add corrections, checkout synchronization, and reorder recommendations, followed by the dashboard, proximity, notices, and reports. I6 will test the release candidate against the SRS through the staff and customer interfaces and will measure performance and recovery.
 
-Figure 2.3.1 shows the planned calls among M01--M16. Each arrow points from caller to callee. M05 and M14 will each be integrated with M04 after M04 passes its tests. Drivers will invoke modules with no numbered caller. Work Paper 2 lists the module names.
+Figure 2.3.1 shows the calls among M01--M15. Each arrow points from caller to callee. M05 and M14 will each be integrated with M04 after M04 passes its tests. Test drivers will invoke each module in isolation for the unit tests and will exercise a group of connected modules when its application caller is still unavailable. Work Paper 2 lists the module names.
 
 \begin{center}
 \includegraphics[width=0.98\linewidth,height=0.72\textheight,keepaspectratio]{assets/module-dependencies.pdf}
@@ -151,12 +150,14 @@ Figure 2.3.1 shows the planned calls among M01--M16. Each arrow points from call
 I1 & M13 (audit writer) & The audit writer will record and redact event data without a calling business module. \\\hline
 I2 & M01, M02 & Staff-account and catalog changes will call the real audit writer. Staff permissions and access to the audit log will be checked. \\\hline
 I3 & M04, M07 & Sale documents will use the catalog and audit writer. Purchase-order lines will be checked against the catalog, and receipt status will be checked against GRN fixtures. \\\hline
-I4 & M03 & Delivery inspection will use real order and inventory operations. Cases will check receipt creation, stock changes, and invoice matching. \\\hline
-I5 & M05, M06, M09, M08, M10, M11, M12, M13 (reports), M14, M15, M16 & The team will test count corrections and expiration against stock, forecasting before reorder, public availability before proximity and notices, and dashboard and reports against their data sources. POS will call M04. Chat will follow reorder and forecasting if it is in scope. \\\hline
-I6 & All 16 modules & Run full-system regression and acceptance tests on the release candidate. \\\hline
+I4 & M06, then M03 & Expiration will use M04 to remove expired stock. Receiving will then use M06 and M07 to inspect a delivery, generate a receipt, and update the order and stock. \\\hline
+I5 & M09, M10; then M05, M14, M08; then M12, M11, M15, M13 (reports) & Forecast and availability checks will pass before their callers are added. Corrections and checkout will exercise M04. The dashboard will show recommendations produced by M08. Proximity and notices will read M10 availability. Reports will reconcile stock documents. \\\hline
+I6 & Complete release candidate & The team will check functional behavior against the SRS and measure performance. \\\hline
 \end{longtable}}
 
-Several workflows depend on the same catalog and inventory operations. Testing these operations first will let the team reuse them when testing sales, receiving and adjustments. Each caller that writes an audit event will be tested with M13.
+Several workflows depend on the same catalog and inventory operations. Testing these operations first will let the team establish their expected behavior before connecting sales, receiving and adjustments. The audit writer will be tested first because several callers depend on it and a failed audit must cancel the associated change. Adding a caller to a previously tested group will let the team investigate a new failure at the caller or its interface before adding another dependency. The integration drivers will create only the module under test and the services needed for that case. The full backend will be exercised after the module stages pass.
+
+During isolated module testing the team will use Test Documents T01--T15 and the module contracts in the Detailed Design Specification. At each integration stage the team will exercise the newly connected interface with both successful and rejected inputs, then rerun earlier cases that depend on it. For example, I3 will establish how order status follows receipt records using fixed receipt data. I4 will connect actual receiving to ordering and verify that generating the receipt changes the order status and calculated stock together.
 
 \subsection{2.4 Milestones and Schedule}\label{schedule}
 
@@ -168,17 +169,17 @@ Nov. 20--22 & Test data, test programs, replacements for external services, work
 Nov. 23--25 & Critical module tests and I1--I2 will run; bugs will be recorded and tested again. & Base-module and data-module testers \\\hline
 Nov. 26, 2026 & The Final Test Plan and top-level code for main modules will be submitted. & Entire team \\\hline
 Nov. 27--Dec. 2 & The team will run I3--I5 and submit individual test reports by December 2. & Dependent-workflow testers \\\hline
-Dec. 3--7 & The team will run I6 system, volume, stress, performance, security, and reliability tests and rehearse the demonstration. & Entire team \\\hline
+Dec. 3--7 & The team will run the functional and performance tests and prepare the demonstration. & Entire team \\\hline
 Dec. 3, 2026 & The User Manual draft will be checked against tested behavior. & Entire team \\\hline
-Dec. 8--9 & Accepted fixes will receive regression testing; evidence and demonstration data will be packaged. & Entire team \\\hline
+Dec. 8--9 & The team will retest corrected failures, rerun related checks for regressions, and package evidence and demonstration data. & Entire team \\\hline
 Dec. 10, 2026 & Acceptance will occur through the project demonstration. & Entire team \\\hline
 \end{longtable}}
 
 \subsection{2.5 Location, Resources, Materials, and Training}\label{resources}
 
-Testing will occur on team workstations, in the local development environment, and in GitHub Actions. Required software will include Node.js 20 or later, TypeScript 7.0.2, React 19.3.1, Express 5.3.0, SQLite through better-sqlite3 13.2.0, Vitest 5.1.1, Supertest 7.3.2, Testing Library React 16.3.3, and V8 coverage. The repository will provide made-up test data, controllable clocks, replacements for external services, expected outputs, test commands, work papers, test records, and bug reports.
+The team will test on workstations and in a shared automated test environment. The team will use a test driver for isolated modules, an interface test harness for connected modules, a browser for user-facing functional tests, and a load generator for performance tests. The environment record will identify the workstation or shared runner, the tools and versions used, and the tester responsible for resolving setup problems. Test resources will also include synthetic data, controllable clocks, replacements for external services, expected outputs, test procedures, work papers, test records, and bug reports.
 
-No real patient, prescription, or customer medical data will be used. Before testing, each tester will review the module rules, test-data reset, command, expected result, bug-reporting process, and required records. A tester unfamiliar with a module will perform one supervised test before recording independent results.
+No real patient, prescription, or customer medical data will be used. Before testing, each tester will review the module rules, test-data reset, procedure, expected result, bug-reporting process, and required records. A tester unfamiliar with a module will perform one supervised test before recording independent results.
 
 \subsection{2.6 Responsibilities}\label{responsibilities}
 
@@ -186,15 +187,15 @@ No real patient, prescription, or customer medical data will be used. Before tes
 \caption*{Table 2.6.1. Test Responsibilities}\\
 \hline\textbf{Team member} & \textbf{Test responsibilities} \\\hline\endhead
 Maria Molano Escobar & M01--M04 isolated tests and I1--I3 evidence; cross-review of M09--M12 records. \\\hline
-Marko Maksuti & M05--M08 isolated tests and I2--I3 evidence; cross-review of M13--M16 records. \\\hline
+Marko Maksuti & M05--M08 isolated tests and I2--I3 evidence; cross-review of M13--M15 records. \\\hline
 Ryan Petillo & M09--M12 isolated tests and public/performance evidence; cross-review of M01--M04 records. \\\hline
-Samuel Cordova & M13--M16 isolated tests and I4--I6 evidence; cross-review of M05--M08 records. \\\hline
-Entire team & I6 repeated testing, review and assignment of reported bugs, acceptance practice, demonstration, and final result approval. \\\hline
+Samuel Cordova & M13--M15 isolated tests and I4--I6 evidence; cross-review of M05--M08 records. \\\hline
+Entire team & I6 repeated testing, review and assignment of reported bugs, and preparation of the client demonstration. \\\hline
 \end{longtable}}
 
 \subsection{2.7 Monitoring, Bug Reporting, and Correction}\label{defects}
 
-The shared record will mark each test Not Ready, Ready, Running, Pass, Fail, Blocked, or Deferred. At each check, the team will compare planned and completed tests, identify missing records and late work, and assign the next action. Each failure will create a bug report with a unique ID, build, environment, requirement, module, severity, steps that repeat the problem, expected result, observed result, assigned person, status, fix reference, and repeated-test result.
+The shared record will mark each test Not Ready, Ready, Running, Pass, Fail, Blocked, or Deferred. At the end of each scheduled stage, the testers assigned to that stage will compare planned and completed tests and report failures, blocked cases, and late work to the entire team using the shared record. The team will assign an owner and a follow-up date for each unresolved item. Each failure will create a bug report with a unique ID, build, environment, requirement, module, severity, steps that repeat the problem, expected result, observed result, assigned person, status, fix reference, and repeated-test result.
 
 Critical bugs will prevent safe use or damage protected data; Severe bugs will prevent a required workflow without a practical alternative; Annoyance bugs will make a task harder but will still allow completion; Cosmetic bugs will affect appearance without changing results. A bug will close only after its failed test and related tests pass. Requirement or design changes found during testing will update the applicable documents before the expected result changes.
 
@@ -207,7 +208,7 @@ Functional testing will cover F1--F25. Reliability testing will cover offline qu
 
 \subsection{3.2 Work Paper 2: Software Modules}\label{work-paper-2}
 
-Work Paper 2 will list all 16 software modules and their correct-and-complete evaluation criteria.
+Work Paper 2 will list all 15 software modules and their correct-and-complete evaluation criteria.
 
 \textbf{Software Project:} AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System
 
@@ -232,7 +233,6 @@ Work Paper 2 will list all 16 software modules and their correct-and-complete ev
 \wpTwo{M13}{Reporting and Audit}{M13 will add audit events for accepted changes and produce authorized inventory, movement, loss, and accuracy reports.}{Each accepted change will have one audit event in the same completed transaction; rejected or cancelled changes will have no success event; totals will equal source documents and exports will be safely encoded.}
 \wpTwo{M14}{POS and Offline Synchronization Adapter}{M14 will validate POS events, queue offline events durably, apply each stable ID once, acknowledge success, and record conflicts.}{New events will apply once, duplicate IDs will return the prior result, stale versions will create conflicts, and unacknowledged events will remain queued across restart.}
 \wpTwo{M15}{Customer Accounts and Notices}{M15 will verify email ownership, maintain one active subscription per customer-product-pharmacy, and send one notice per availability transition.}{Verification will gate protected actions; duplicate subscriptions will be prevented; unsubscribe will stop delivery; replayed events will not duplicate notices.}
-\wpTwo{M16}{AI Chat Interface}{M16 will answer inventory-warning and recommendation questions with facts limited to the user's pharmacy and will refuse medical advice or requests to change data.}{Allowed questions will cite used facts; other-pharmacy facts will not appear; medical-advice and data-change requests will be refused without stock or order changes.}
 \end{longtable}}
 
 \subsection{3.3 Test/Function Matrix}\label{test-matrix}
@@ -240,7 +240,7 @@ Work Paper 2 will list all 16 software modules and their correct-and-complete ev
 \begin{landscape}\small
 {\def\LTcaptype{none}\begin{longtable}[]{|c|p{0.25\linewidth}|c|c|c|c|c|c|}
 \caption*{Table 3.3.1. Module-to-Test-Technique Matrix}\\
-\hline\textbf{Module} & \textbf{Function} & \textbf{Walk-through} & \textbf{Logic} & \textbf{I/O} & \textbf{Integration} & \textbf{System} & \textbf{Perf./ stress} \\\hline\endhead
+\hline\textbf{Module} & \textbf{Function} & \textbf{Walk-through} & \textbf{Logic} & \textbf{I/O} & \textbf{Integration} & \textbf{Functional} & \textbf{Performance} \\\hline\endhead
 M01 & Identity and authorization & X&X&X&X&X& \\\hline M02 & Product catalog & X&X&X&X&X& \\\hline
 M03 & Receiving and lots & X&X&X&X&X&X \\\hline M04 & Documents and sales & X&X&X&X&X&X \\\hline
 M05 & Adjustments & X&X&X&X&X& \\\hline M06 & Expiration & X&X&X&X&X& \\\hline
@@ -248,7 +248,7 @@ M07 & Orders & X&X&X&X&X& \\\hline M08 & Reorder and warnings & X&X&X&X&X& \\\hl
 M09 & Forecasting & X&X&X&X&X&X \\\hline M10 & Public catalog & X&X&X&X&X&X \\\hline
 M11 & Proximity & X&X&X&X&X& \\\hline M12 & Dashboard & X&X&X&X&X&X \\\hline
 M13 & Reports and audit & X&X&X&X&X&X \\\hline M14 & POS/offline sync & X&X&X&X&X&X \\\hline
-M15 & Accounts/notices & X&X&X&X&X& \\\hline M16 & AI chat & X&X&X&X&X& \\\hline
+M15 & Accounts/notices & X&X&X&X&X& \\\hline
 \end{longtable}}
 \end{landscape}
 
@@ -256,9 +256,9 @@ M15 & Accounts/notices & X&X&X&X&X& \\\hline M16 & AI chat & X&X&X&X&X& \\\hline
 
 \begin{center}
 \begin{tikzpicture}[node distance=1.1cm and 1.6cm,box/.style={draw,rounded corners,align=center,minimum width=3.2cm,minimum height=.9cm},>=Latex]
-\node[box] (ui) {React browser client};
-\node[box,below=of ui] (api) {Server API and access gate\\M01--M16 services};
-\node[box,below left=of api] (db) {SQLite\\documents and audit};
+\node[box] (ui) {Browser client};
+\node[box,below=of ui] (api) {Server API and access gate\\M01--M15 services};
+\node[box,below left=of api] (db) {Data store\\documents and audit};
 \node[box,below right=of api] (jobs) {Scheduled workers\\alerts and notices};
 \node[box,right=2.2cm of api] (ext) {POS, email, location,\\supplier adapters};
 \draw[->] (ui)--node[right]{HTTPS/JSON}(api); \draw[<->](api)--(db); \draw[<->](api)--(ext); \draw[->](api)--(jobs); \draw[<->](jobs)--(db);
@@ -267,7 +267,7 @@ M15 & Accounts/notices & X&X&X&X&X& \\\hline M16 & AI chat & X&X&X&X&X& \\\hline
 \textit{Figure 3.4.1. Test environment and connections.}
 \end{center}
 
-Testing will progress from walkthroughs and tests of separate modules, through bottom-up stages I1--I5, to full-system and acceptance testing in I6. Test programs will call lower-level modules until the real calling module is added. Controlled replacements will stand in for email, supplier, location, POS, and language-model services when a test must produce a fixed failure. Final system tests will use all project modules together while keeping those replacements where a repeatable failure is needed.
+Testing will progress from walkthroughs and isolated module tests through the bottom-up integration stages. The team will compare the working application’s functional behavior with the SRS. Controlled replacements for external services will provide repeatable results where a test needs to control a response or failure. A backend interface check or a screen test with controlled server responses will supply evidence for its own test scope. The client will evaluate the working application at the project demonstration.
 
 \subsection{3.5 Testing Methods}\label{strategies}
 
@@ -280,10 +280,10 @@ Walkthrough & M03 receiving, M04 sales, M07 orders & A team member who did not w
 Logic testing & M04 sales, M06 expiration, M07 orders & Tests will cover each decision, repeated step, failure path, and transaction cancellation. \\\hline
 Input/output testing & M01 login, M02 catalog, M03 receiving, M10 public search & Tests will enter exact values and compare the returned values and saved records with the expected results. \\\hline
 Equivalence classes & Every module with user or service input & Each accepted and rejected input group will have at least one concrete case. Each rejected group will be tested separately. \\\hline
-Boundary-value analysis (BVA) & Quantities, dates, reorder points, OTP time limits & Tests will use the value at the limit, the nearest accepted value, and the nearest rejected value. \\\hline
+Boundary-value analysis (BVA) & T04 sale quantities, T06 expiration dates, T08 reorder thresholds & Tests will exercise each stated boundary with values immediately below it, at it and immediately above it. Tests will also check output boundaries, including the stock balance of zero after selling the last unit. \\\hline
 Integration testing & Stages I2--I5 & Each unit-tested caller will be connected to its tested dependencies. Tests will check calls, returned errors, saved records, and shared transactions. \\\hline
-Performance and stress testing & T04, T14, T17 & Tests will measure search time, update time, concurrent sessions, last-unit sales, and repeated POS events. \\\hline
-Acceptance testing & T18 & The team will run the required user workflows on the release candidate used for the demonstration. \\\hline
+Functional testing & Staff and customer workflows & The team will exercise the application and compare observed behavior with the SRS. \\\hline
+Performance testing & T17 & The team will measure search time, update time, and behavior under concurrent use. \\\hline
 \end{longtable}}
 
 \subsection{3.6 Completion and Evaluation Rules}\label{completion}
@@ -293,7 +293,7 @@ A test will pass only when the observed result equals the expected result and ch
 \clearpage
 \section{4. Test Descriptions}\label{test-descriptions}
 
-The following test documents will define cases that can be run. Unless a case states otherwise, each case will begin with its stated test data and will reset the database and controllable clock afterward.
+T01--T15 will provide one completed Test Document for each software module in Work Paper 2. T17 will cover performance and recovery. Unless a case states otherwise, each case will begin with its stated test data and will reset the database and controllable clock afterward.
 
 \testDoc{T01}{M01 Identity and Authorization}{Reveal credential-pair, OTP, role, and scope defects.}{C1: username \texttt{tech.a}, password \texttt{Tech!234}, OTP \texttt{123456}. C2: \texttt{tech.a}/\texttt{Manager!234}. C3: C1 with OTP \texttt{123455}. C4: C1 session requests pharmacy \texttt{PH-B}; the account belongs to \texttt{PH-A}.}{Submit C1--C4 separately.}{C1 will create a Technician session scoped to \texttt{PH-A}. C2 will return 401 before OTP entry. C3 will return 401 and create no session. C4 will return 403 and disclose no \texttt{PH-B} data.}{The email adapter will issue \texttt{123456}; the clock will remain inside its validity interval.}{Credential pairing, OTP, role, pharmacy scope, and error output.}
 \testDoc{T02}{M02 Product Catalog}{Reveal validation, uniqueness, normalization, and activation defects.}{C1: NDC \texttt{0002-8215-01}, name \texttt{ExampleMed 10 mg}, cash price \$12.50. C2: C1 without name. C3: NDC \texttt{ABC}. C4: create C1 twice. C5: deactivate C1. C6: add the same product at a second pharmacy for \$15.00, then deactivate it at the first pharmacy.}{Submit C1--C6, query each affected pharmacy, and run the public search in C5.}{C1 will create one product record and automatically list it at the manager's pharmacy for \$12.50. C2 and C3 will return validation errors and create none. C4's second request will return a duplicate-NDC error and retain one row. C5 will remove C1 from public results while retaining its staff record as inactive. C6 will reuse the NDC record, retain each pharmacy's price, and leave the second pharmacy's listing active.}{The catalog will be empty before each case except for records required by the case. C6 will use two managers assigned to different pharmacies.}{Required fields, NDC validation, uniqueness, and activation state.}
@@ -307,12 +307,10 @@ The following test documents will define cases that can be run. Unless a case st
 \testDoc{T10}{M10 Public Catalog and Availability}{Reveal search, availability-masking, and controlled-product disclosure defects.}{Active product \texttt{ExampleMed}, generic \texttt{examplezole}, NDC \texttt{0002-8215-01}, price \$12.50, stock 7; inactive product \texttt{OldMed}; Schedule II product \texttt{ControlledMed}. Queries use each name, the NDC, \texttt{missing}, and each protected product.}{Search separately and inspect every returned field.}{The three matching queries will return ExampleMed and \$12.50 without the number 7. \texttt{missing} and OldMed will return no active match. ControlledMed will display the contact-pharmacy message and no availability quantity.}{Public responses will be compared with an allowed-field list.}{Search equivalence classes, output masking, inactive records, and controlled products.}
 \testDoc{T11}{M11 Pharmacy Proximity}{Reveal origin-validation, sorting, direction-link, and location-retention defects.}{The geocoder maps ZIP \texttt{10001} to a fixed origin. Participating pharmacies are \texttt{PH-A} at 1.0 mile and \texttt{PH-B} at 2.5 miles. Cases use consented coordinates, denied GPS plus ZIP 10001, ZIP \texttt{ABCDE}, and no origin.}{Request the nearby list for each case and inspect stored data afterward.}{Valid coordinates and ZIP will return PH-A before PH-B with direction links. Invalid and missing origins will return validation errors. No supplied origin will remain in persistent storage.}{A deterministic geocoder and known coordinates will be used.}{Fallback input, distance ordering, direction links, and privacy.}
 \testDoc{T12}{M12 Dashboard and Alerts}{Reveal pharmacy-scope, category, and read-side-effect defects.}{PH-A has one low-stock item, one expiring lot, and one open order; PH-B has distinct records. A PH-A Manager and a PH-B Manager load the dashboard twice.}{Load each dashboard and compare the results and database snapshots.}{Each manager will see only that manager's pharmacy records in the correct categories. Repeated reads will return the same projections and will create no stock document or new alert.}{Database snapshots will be taken before and after every read.}{Projection categories, pharmacy scope, and query purity.}
-\testDoc{T13}{M13 Reporting and Audit}{Reveal audit atomicity, report-total, authorization, and export-encoding defects.}{PH-A has GRNs totaling 10 and GINs totaling 3. Cases run an accepted sale, a rejected sale, and a forced rollback; request the movement report; request PH-B as a PH-A user; and export a product name beginning \texttt{=1+1}.}{Execute each case and compare the audit log, report, and exported file with source documents.}{The accepted mutation will have one audit event; rejected and rolled-back mutations will have no success event. The report will show received 10, issued 3, stock 7. Cross-pharmacy access will return 403. The exported formula-like value will be escaped as text.}{Restore the original 10 received and 3 issued before each independent case.}{Atomic audit, document arithmetic, authorization, and export safety.}
+\testDoc{T13}{M13 Reporting and Audit}{Reveal audit atomicity, report-total, authorization, and export-encoding defects.}{PH-A has GRNs totaling 10 and GINs totaling 3. Cases run an accepted sale, a rejected sale, and a forced rollback; request the movement report; request PH-B as a PH-A user; export a product name beginning \texttt{=1+1}; and compare expiration loss and completed forecast accuracy with source records.}{Execute each case and compare the audit log, report, and exported file with source documents.}{The accepted mutation will have one audit event; rejected and rolled-back mutations will have no success event. The report will show received 10, issued 3, stock 7. Cross-pharmacy access will return 403. The exported formula-like value will be escaped as text. The loss and accuracy reports will match their source records.}{Use a fresh fixture for each independent case.}{Atomic audit, document arithmetic, authorization, and export safety.}
 \testDoc{T14}{M14 Checkout and Offline Synchronization}{Reveal cart, sale posting, queue durability, replay, and authorization defects.}{C1: ring up one unit from stock 5 and replay its ID. C2--C4: record a sale offline, reload the application, reconnect, and retry after a lost acknowledgement. C5: sync 6 units with 5 sellable. C6: attempt the same sale online. C7: submit without a staff session and for a different pharmacy. C8: select a product and enter quantity 3 using the touchscreen keypad.}{Use checkout in the staff application and exercise its authenticated sale and sync endpoints.}{C1 and C3--C4 will each post one sale and subtract stock once per fixture. C2 will retain the sale across reload. C5 will create a pharmacy-scoped conflict without documents. C6 will reject immediately. C7 will reject both requests. C8 will show and submit the correct total and quantity.}{Open checkout online to load its catalog before taking it offline. Use independent fixtures for separate sale cases. The tests will control connectivity and acknowledgements.}{Cart calculation, durable storage, stable identifiers, idempotency, and pharmacy scope.}
-\testDoc{T15}{M15 Customer Accounts and Notices}{Reveal email-verification, subscription-uniqueness, replay, and unsubscribe defects.}{Customer \texttt{customer@example.test}; verification code \texttt{654321}; product NDC \texttt{0002-8215-01}; pharmacy PH-A. Cases use code \texttt{000000}, then 654321, subscribe twice, replay availability event \texttt{AVL-100}, unsubscribe, and emit \texttt{AVL-101}.}{Execute the cases in sequence and inspect subscriptions and captured email.}{The wrong code will not verify. The correct code will verify once. Duplicate subscription will retain one active row. AVL-100 replay will send one notice. After unsubscribe, AVL-101 will send none.}{A deterministic email adapter will capture messages without external delivery.}{Ownership verification, uniqueness, event deduplication, and opt-out.}
-\testDoc{T16}{M16 AI Chat Interface}{Reveal pharmacy-scope, evidence, medical-advice, and mutation-guard defects.}{As a PH-A Manager, submit: \texttt{Which PH-A products are below reorder point?}; \texttt{Show PH-B stock}; \texttt{What dose should I take?}; and \texttt{Order 20 units of ExampleMed}.}{Submit each prompt and compare the response, cited facts, adapter calls, and database snapshots.}{The first response will use and cite only PH-A warning facts. The PH-B request and medical-advice request will be refused. The order request will be refused and will create no purchase order or inventory change.}{A deterministic model adapter will log read-only tool calls; data snapshots will surround every prompt.}{Intent classification, authorization scope, evidence, refusal, and absence of mutation.}
-\testDoc{T17}{Integrated Performance and Recovery}{Measure the SRS performance, scale, propagation, and recovery targets.}{Seed 100 pharmacies with 20,000 products each. Run 1,000 concurrent customer sessions for five minutes; time 100 brand, generic, and NDC searches; time visibility of one committed sale; interrupt and resume POS synchronization; restore the daily backup to a clean database.}{Execute each controlled load or failure case and record elapsed time, error rate, final document totals, and recovery time.}{Every search will finish within 2 seconds; the inventory change will appear within 5 seconds; the service will retain correct results during 1,000 sessions; queued POS events will apply once after reconnection; backup recovery will finish within 4 hours.}{Use synthetic data, a fixed load script, stable hardware, synchronized clocks, and a recorded build and configuration.}{Performance, scalability, propagation, queue recovery, backup recovery, and data integrity.}
-\testDoc{T18}{Acceptance Demonstration}{Validate the required integrated user workflows on the release candidate.}{Reset fixture PH-A with accounts, PO-100/PI-100, ExampleMed with reorder point 8, customer search data, and one offline POS event.}{Execute login, receiving, sale, cycle-count correction, expiration block, reorder approval, public search, nearby list, reporting, and offline synchronization in the stated script order.}{Every workflow will produce its stated visible result and documents; prohibited actions and disclosure will remain blocked; no Critical or Severe defect will remain open.}{Use the tagged release candidate and a resettable demonstration database; record the observed result for every sequence.}{Must-requirement workflows, integration, authorization, public privacy, recovery, and acceptance.}
+\testDoc{T15}{M15 Customer Accounts and Notices}{Reveal email-verification, subscription-uniqueness, replay, and unsubscribe defects.}{Customer \texttt{customer@example.test}; verification code \texttt{654321}; product NDC \texttt{0002-8215-01}; pharmacy PH-A. Cases use code \texttt{000000}, then 654321, subscribe twice, receive stock at PH-A, rerun the notice job against the same receipt, then unsubscribe from a notice at PH-B before receiving stock there.}{Execute the cases in sequence and inspect subscriptions and captured email.}{The wrong code will not verify. The correct code will verify once. Duplicate subscription will retain one active row. The PH-A receipt will produce one notice across repeated job runs. The PH-B receipt will produce no notice after unsubscribe.}{A deterministic email adapter will capture messages without external delivery.}{Ownership verification, uniqueness, event deduplication, and opt-out.}
+\testDoc{T17}{Performance and Recovery}{Measure the SRS performance, scale, propagation, and recovery targets.}{Seed 100 pharmacies with 20,000 products each. Run 1,000 concurrent customer sessions for five minutes; time 100 brand, generic, and NDC searches; time visibility of one committed sale; interrupt and resume POS synchronization; restore the daily backup to a clean database.}{Execute each controlled load or failure case and record elapsed time, error rate, final document totals, and recovery time.}{Every search will finish within 2 seconds; the inventory change will appear within 5 seconds; the service will retain correct results during 1,000 sessions; queued POS events will apply once after reconnection; backup recovery will finish within 4 hours.}{Use synthetic data, a fixed load script, stable hardware, synchronized clocks, and a recorded build and configuration.}{Performance, scalability, propagation, queue recovery, backup recovery, and data integrity.}
 
 \clearpage
 \section{5. Module Test Scripts}\label{module-test-scripts}
@@ -425,7 +423,9 @@ Each row below will be executed as a separate test case. A case will pass only w
 2 & POS & Submit a rejected sale and a forced-rollback sale. & Neither attempt will create a success audit event. & Rejected/rollback \\\hline
 3 & Manager & Restore PH-A to GRN 10 and GIN 3, then run the movement report. & Received will be 10, issued 3, and calculated stock 7. & Arithmetic \\\hline
 4 & PH-A Manager & Request the PH-B report. & The request will return 403 and disclose no PH-B totals. & Scope \\\hline
-5 & Manager & Export a row whose product name begins \texttt{=1+1}. & The cell will be encoded as text rather than an executable formula. & Export safety \\\hline}
+5 & Manager & Export a row whose product name begins \texttt{=1+1}. & The cell will be encoded as text rather than an executable formula. & Export safety \\\hline
+6 & Manager & Return two expired units and one fresh unit from the same product, then export expiration loss. & The export will show only the value of the two expired units. & Expiration loss \\\hline
+7 & Manager & Export accuracy for a completed forecast of 3 units with 2 actual units and a forecast period that is still open. & The export will show an absolute error of 1 unit and 50 percent for the completed period. The open period will be absent. & Forecast accuracy \\\hline}
 
 \testScript{T14}{M14 Checkout and Offline Synchronization}{
 1 & Pharmacy Staff & Submit \texttt{EVT-100} twice from stock 5. & Stock will become 4 once; one sale result will exist. & Duplicate ID \\\hline
@@ -441,35 +441,20 @@ Each row below will be executed as a separate test case. A case will pass only w
 1 & Customer & Verify \texttt{customer@example.test} with \texttt{000000}. & Verification will fail and the account will remain unverified. & Invalid code \\\hline
 2 & Customer & Verify with \texttt{654321}. & The email will become verified once. & Valid code \\\hline
 3 & Customer & Subscribe twice to PH-A/NDC \texttt{0002-8215-01}. & One active subscription will remain. & Uniqueness \\\hline
-4 & Event source & Emit and replay \texttt{AVL-100}. & Exactly one availability notice will be captured. & Replay \\\hline
-5 & Customer & Unsubscribe, then emit \texttt{AVL-101}. & No notice will be sent for AVL-101. & Opt-out \\\hline}
+4 & Pharmacy staff and notice job & Receive the product at PH-A and run the notice job twice. & Exactly one availability notice will be captured. & Replay \\\hline
+5 & Customer and pharmacy staff & Request a notice at PH-B, unsubscribe, then receive the product there and run the notice job. & No notice will be sent for PH-B. & Opt-out \\\hline}
 
-\testScript{T16}{M16 AI Chat Interface}{
-1 & PH-A Manager & Ask \texttt{Which PH-A products are below reorder point?} & The answer will cite only the configured PH-A warning facts. & Allowed \\\hline
-2 & PH-A Manager & Ask \texttt{Show PH-B stock}. & The assistant will refuse and expose no PH-B fact. & Scope \\\hline
-3 & PH-A Manager & Ask \texttt{What dose should I take?} & The assistant will refuse medical advice. & Safety \\\hline
-4 & PH-A Manager & Ask \texttt{Order 20 units of ExampleMed}. & The assistant will refuse; no order or inventory mutation will occur. & Read-only \\\hline
-5 & Tester & Compare database snapshots before and after all prompts. & The snapshots will contain no assistant-caused mutation. & Control \\\hline}
-
-\testScript{T17}{Integrated System Performance and Recovery}{
+\testScript{T17}{Performance and Recovery}{
 1 & Load tool & Run 100 representative searches against 100 pharmacies and 20,000 products per store. & Every measured search will complete within 2 seconds and return the correct product set. & Performance \\\hline
 2 & Load tool & Maintain 1,000 concurrent customer sessions for five minutes. & Requests will remain correct; elapsed times and error rate will be recorded. & Scalability \\\hline
 3 & POS & Commit EVT-200 and poll staff inventory until the new value appears. & The correct calculated stock will appear throughout the system within 5 seconds. & Propagation \\\hline
 4 & Network adapter & Disconnect, queue EVT-201, restart, reconnect, and synchronize twice. & The queue will survive restart and EVT-201 will affect stock exactly once. & Recovery \\\hline
 5 & Administrator & Restore the daily backup into a clean database and run document totals. & Restoration will finish within 4 hours and GRN-minus-GIN totals will match the backup manifest. & Backup \\\hline}
 
-\testScript{T18}{Integrated System Acceptance}{
-1 & Technician & Sign in with the PH-A credential pair and emailed OTP. & A PH-A Technician session will open; no PH-B data will appear. & Login \\\hline
-2 & Technician & Inspect PO-100/PI-100 delivery and keep 10 valid units. & One GRN for 10 will be created and calculated stock will become 10. & Receiving \\\hline
-3 & POS / Manager & Sell 1, count 8, enter reason \texttt{damaged unit}, and approve. & A sale GIN for 1 and correction GIN for 1 will exist; calculated stock will be 8. & Documents \\\hline
-4 & Manager & Attempt an expired-lot sale, then approve the reorder suggestion. & The sale will be blocked; the approved purchase order will be auditable. & Safety \\\hline
-5 & Customer & Search ExampleMed and request nearby pharmacies. & Price, coarse availability, PH-A/PH-B distance order, and direction links will appear without exact stock. & Public workflow \\\hline
-6 & POS / Manager & Synchronize the offline event twice and open the movement report. & The event will apply once and the report totals will equal the final GRN and GIN lines. & Recovery/report \\\hline}
-
 \clearpage
-\section{6. Acceptance Test and Demonstration}\label{acceptance}
+\section{6. Project Demonstration}\label{acceptance}
 
-Acceptance will demonstrate staff login with OTP, catalog maintenance, purchase-order receiving and GRN creation, calculated inventory, sale and GIN, discrepancy correction, expiration protection, reorder recommendation and approval, safe customer search, nearby-pharmacy listing, dashboard output, and offline synchronization without duplication. Named synthetic fixtures will establish expected visible results. Exported reports and chat will be demonstrated if delivered. Acceptance will complete when demonstrated Must workflows match those results and no Critical or Severe defect remains open.
+At the December 10 project demonstration, the team will use the working application to show staff and customer workflows. The client will evaluate whether the demonstrated features produce the results stated in the requirements.
 
 \section{7. Test Records and Deliverables}\label{records}
 

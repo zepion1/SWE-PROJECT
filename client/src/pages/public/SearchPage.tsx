@@ -75,6 +75,10 @@ export function SearchPage() {
                   Find a pharmacy
                 </Link>
               )}
+              {r.availability === PUBLIC_AVAILABILITY.OUT_OF_STOCK && (
+                <div><Link to={`/account?productId=${encodeURIComponent(r.productId)}`}
+                  state={{ search: { query, results } }}>Notify me when back in stock</Link></div>
+              )}
               {r.genericAlternatives.length > 0 && (
                 <div>Generic alternatives: {r.genericAlternatives.map((item) => item.name).join(", ")}</div>
               )}

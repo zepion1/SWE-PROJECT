@@ -4,8 +4,7 @@ import { createTestApp } from "./helpers";
 
 /**
  * Route contract: every Design §8 route is mounted, staff routes fail closed
- * without a session, and unbuilt modules answer 501 NOT_IMPLEMENTED.
- * Replace these with real behaviour tests as each module is implemented.
+ * without a session.
  */
 describe("skeleton routing", () => {
   const { app } = createTestApp({ seed: true });
@@ -37,7 +36,6 @@ describe("skeleton routing", () => {
     ["get", "/api/v1/audit"],
     ["get", "/api/v1/admin/users"],
     ["post", "/api/v1/admin/users"],
-    ["post", "/api/v1/assistant/questions"],
   ] as const)("%s %s requires a staff session (401)", async (method, path) => {
     const res = await request(app)[method](path).send({});
     expect(res.status).toBe(401);

@@ -25,9 +25,8 @@ export const PERMISSIONS = [
   "APPROVE_ORDER",
   "SEND_ORDER",
   "RECORD_PURCHASE_INVOICE",
-  // Forecasts, recommendations and the assistant (UC-09, UC-15)
+  // Forecasts and recommendations (UC-09)
   "REVIEW_FORECASTS",
-  "USE_ASSISTANT",
   // Dashboard and reports (UC-13)
   "VIEW_DASHBOARD",
   "EXPORT_REPORTS",
@@ -57,8 +56,7 @@ const PHARMACY_STAFF: readonly Permission[] = [
  * Design Table 9.1.1:
  * - Technicians inspect deliveries. Pharmacist / Managers confirm kept quantities, but don't inspect.
  * - Only Pharmacist / Managers approve adjustments and orders, and review forecasts and
- *   recommendations. That includes the assistant, which answers about them; UC-15 also
- *   lists Technicians (open question in TODO.md).
+ *   recommendations.
  * - System Administrators manage users and pharmacies and review the audit log. They
  *   perform no pharmacy operation.
  */
@@ -75,7 +73,6 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "SEND_ORDER",
     "RECORD_PURCHASE_INVOICE",
     "REVIEW_FORECASTS",
-    "USE_ASSISTANT",
   ],
   SYSTEM_ADMIN: ["MANAGE_USERS", "MANAGE_STORES", "VIEW_AUDIT"],
 };

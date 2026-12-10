@@ -36,4 +36,5 @@ export interface Adapters {
   geocoder: GeocoderPort;
   mail: MailPort;
   oneTimeCodes: OneTimeCodePort;
+  customerVerificationCode?: () => string;
 }

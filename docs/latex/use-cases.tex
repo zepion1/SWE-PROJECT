@@ -245,7 +245,7 @@
 \textbf{Basic course of events}
 \begin{enumerate}
 \item Staff open the pharmacy dashboard.
-\item The system will display current low-stock items, expiring items, pending purchase orders and AI warnings for that pharmacy.
+\item The system will display current low-stock items, expiring items, pending purchase orders and inventory warnings for that pharmacy.
 \item Staff select a report type, date range and export format.
 \item The system will generate and export the inventory-value, stock-movement, expiration-loss or forecast-accuracy report.
 \end{enumerate}
@@ -273,21 +273,3 @@
 \textbf{Conflicting event.} If sellable stock is insufficient or the product is unavailable at the pharmacy, the server will record a synchronization conflict. The system will show the rejected sale to pharmacy staff in the Sale sync conflicts list. The server will leave stock unchanged and will create neither a sales invoice nor a GIN.
 
 \compactactivity{UC-14}{Checkout will send a queued sale with its stable event identifier.}{The server will check the identifier and current sellable stock.}{Can the server post the sale?}{The server will post and acknowledge it; checkout will clear it from the pending queue.}{The server will return the prior result for a retry or record a conflict that pharmacy staff will be able to view.}
-
-\clearpage
-\subsubsection*{UC-15. Ask the inventory assistant}
-\textbf{Actors:} Pharmacy Technician, Pharmacist / Manager.
-
-\textbf{Requirements:} F15, F18.
-
-\textbf{Basic course of events}
-\begin{enumerate}
-\item Staff ask a question about a displayed inventory warning or recommendation.
-\item The system will retrieve the pharmacy-scoped inventory data and explanation supporting that warning or recommendation.
-\item The assistant will answer using those values and identify the data used.
-\item The system will make no inventory change and create no purchase order from the answer.
-\end{enumerate}
-
-\textbf{Unsupported or medical question.} The assistant will state that it cannot provide the requested answer and make no change.
-
-\compactactivity{UC-15}{Staff ask about an inventory warning or recommendation.}{System will check the question's scope and retrieve pharmacy-scoped supporting data.}{Is the question an inventory question supported by available data?}{Assistant will answer with the supporting values and make no change.}{Assistant will decline the unsupported question and make no change.}

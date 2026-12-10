@@ -39,8 +39,7 @@ Date: November 28, 2026
 \endlastfoot
 Team & Seal-SIMD \\ \hline
 Contributors (SRS team) & Maria Molano Escobar; Marko Maksuti; Ryan Petillo; Samuel Cordova \\ \hline
-Course/instructor & CSIT 515 Software Engineering \& Reliability / Dr. Hubert Johnson \\ \hline
-Due date & October 29, 2026 (Week 8) \\ \hline
+Due date & October 29, 2026 \\ \hline
 Version & 0.2 --- revised detailed design draft \\ \hline
 Baseline & Software Requirements Specification v0.3, November 10, 2026 \\ \hline
 \end{longtable}
@@ -67,7 +66,6 @@ The first implementation will prioritize the working, auditable inventory kernel
 {\def\LTcaptype{none}\begin{longtable}[]{|l|l|}
 \caption*{Table 1.3.1. Glossary}\\
 \hline\textbf{Acronym} & \textbf{Expansion} \\\hline\endhead
-AI & Artificial Intelligence \\\hline
 API & Application Programming Interface \\\hline
 FEFO & First-Expired, First-Out \\\hline
 GIN & Goods Issue Note \\\hline
@@ -105,7 +103,7 @@ Kernel K0 & Products, stores, lots, atomic stock movements, authentication/roles
 Operational K1 & Supplier and reorder thresholds, draft orders and manager approval, dashboard, POS adapter & Next \\ \hline
 Analytics K2 & Sales history, forecast interface, 7/30/90 day baseline model, suggestions requiring approval & Next; degrade to rules when model unavailable \\ \hline
 Extensions E1 & Cycle counts, supplier transmission, disposal/FEFO, export reports, back-in-stock and generic alternatives & Only after kernel works \\ \hline
-Extensions E2 & Read-only chat and external directions links & Optional. Embedded map deferred. \\ \hline
+Extensions E2 & External directions links & Optional. Embedded map deferred. \\ \hline
 \end{longtable}
 }
 
@@ -116,7 +114,7 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \subsection{2.3 Cross-cutting design decisions}\label{cross-cutting-decisions-requiring-team-approval}
 
 \begin{quote}
-· The database will be the source of truth for inventory; the ML/chat layer will not write inventory or authorize purchase orders.
+· The database will be the source of truth for inventory; the forecasting service will not write inventory or authorize purchase orders.
 
 · Every stock-changing command will use a server-side database transaction, and every external event will carry a stable idempotency key.
 
@@ -139,7 +137,7 @@ The prototype will use manual receiving and one inventory per pharmacy, broken d
 \node[component] (api) at (0,2.9) {HTTP API\\request validation};
 \node[component] (queue) at (5.0,2.7) {Checkout on the staff device\\durable local queue};
 \node[component] (gate) at (0,1.7) {Access gate\\session, permission and pharmacy scope};
-\node[component] (services) at (0,.3) {M01--M16 application services\\business rules and transactions};
+\node[component] (services) at (0,.3) {M01--M15 application services\\business rules and transactions};
 \node[component] (db) at (-3.6,-.8) {Central relational database\\documents and audit};
 \node[component] (worker) at (3.6,-.8) {Background worker\\alerts, forecasts, notices};
 \node[component] (external) at (0,-2.6) {External adapters\\supplier, mail, directions};
@@ -201,7 +199,7 @@ Jobs & Application-service commands with service identity and audited outcomes \
 
 \subsection{3.4 Deployment and failure boundaries}\label{deployment-and-failure-boundaries}
 
-For a semester prototype, one backend instance, one relational database, and a worker process will be sufficient. The UI will show an explicit last-updated timestamp. A temporary failed POS connection will be queued and retried with the same event ID and will not be counted twice. When the ML service is unavailable, manual reorder thresholds and the inventory kernel will remain usable. A future deployment may separate workers and add redundancy without changing public contracts.
+For the prototype, one backend instance, one relational database, and a worker process will be sufficient. The UI will show an explicit last-updated timestamp. A temporary failed POS connection will be queued and retried with the same event ID and will not be counted twice. If a forecast is unavailable, the reorder rules will use the configured thresholds. A future deployment may separate workers and add redundancy without changing public contracts.
 
 
 
@@ -436,7 +434,7 @@ Store 1:N StoreProduct; Product 1:N StoreProduct; StoreProduct 1:N Lot; Lot 1:N 
 \clearpage
 \section{6. Detailed Module Specifications}\label{detailed-module-specifications}
 
-The design defines 16 software modules, numbered M01 through M16 in the order listed below. Each module will have one Work Paper 2 in the test plan. The paper will use the module number and name from this section, identify the software project, describe the processing performed by the module, and give the criteria for judging whether its test results are correct and complete.
+The design defines 15 software modules, numbered M01 through M15 in the order listed below. Work Paper 2 in the test plan will list an entry for each module. Each entry will use the module number and name from this section, identify the software project, describe the processing performed by the module, and give the criteria for judging whether its test results are correct and complete.
 
 Each module lists its abstract, subparts, imports/exports, inputs and outputs, pre/postconditions, error handling, side effects, and prospective tests. Interfaces are design contracts, not claims of implemented code.
 
@@ -684,7 +682,7 @@ Preconditions & Input snapshot version known; final choice validated. \\ \hline
 Postconditions and invariants & Accept/edit/reject recorded; no stock mutation on mere suggestion. \\ \hline
 Error handling & A missing forecast will use the threshold fallback; an invalid edited quantity will be rejected. \\ \hline
 Side effects & Recommendation state and audit only. \\ \hline
-Representative test cases & Zero history; sudden issue quantity above configured rule; repeated event excluded from warning count; AI recommends restricted action. \\ \hline
+Representative test cases & Zero history; sudden issue quantity above configured rule; repeated event excluded from warning count; A recommendation will leave stock unchanged. \\ \hline
 \end{longtable}
 }
 
@@ -711,11 +709,11 @@ Imports & SalesEvent and Product read repositories \\ \hline
 Exports/signatures & forecast(storeProductId,horizon)-\textgreater ForecastResult \\ \hline
 Inputs & time-series aggregates, horizon \\ \hline
 Outputs & predicted nonnegative units and model metadata \\ \hline
-Preconditions & horizon allowed; sufficient history for trained model or fallback. \\ \hline
+Preconditions & The horizon will be 7, 30, or 90 days. \\ \hline
 Postconditions and invariants & The forecast will be stored as advisory data with its run timestamp. \\ \hline
 Error handling & Missing history will return a labeled insufficient-data or baseline result. \\ \hline
 Side effects & Forecast cache/write only; no purchase or inventory changes. \\ \hline
-Representative test cases & Intermittent sales; 0-demand series; missing model. \\ \hline
+Representative test cases & Intermittent sales, zero demand, and insufficient history. \\ \hline
 \end{longtable}
 }
 
@@ -905,39 +903,8 @@ Representative test cases & Guest user subscribes; repeated notice; opt-out. \\ 
 \end{longtable}
 }
 
-\subsection{M16 AI Chat Interface (F18)}\label{m16-ai-chat-interface-f15-f18}
-\designtabletitle{Table 6.16.1. M16 AI Chat Interface Design}
-
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4668}}|
-  >{\raggedright\arraybackslash}m{(\linewidth - 4\tabcolsep - 3\arrayrulewidth) * \real{0.4845}}|}
-\hline
-\begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Design item}
-\end{minipage} & \begin{minipage}[c]{\linewidth}\raggedright
-\textbf{Specification}
-\end{minipage} \\
-\hline
-\endhead
-
-\endlastfoot
-Abstract & Offer explanations of forecast/reorder data without privileged state mutation. \\ \hline
-Subparts & IntentRouter, ReadOnlyToolGateway, Guardrail \\ \hline
-Imports & M08 Reorder Rules and Suggestions, M09 Sales History and Forecasting \\ \hline
-Exports/signatures & answer(question,context)-\textgreater Answer \\ \hline
-Inputs & verified request context and inventory question \\ \hline
-Outputs & text answer with cited internal facts and warning \\ \hline
-Preconditions & User authenticated for staff-sensitive answers. \\ \hline
-Postconditions and invariants & Every assistant tool call will be read-only; a request to change stock or place an order will be refused and will create no review request or system change. \\ \hline
-Error handling & Unsupported questions, unsafe medical-advice requests and answers without supporting data will be refused. \\ \hline
-Side effects & Optional read-only telemetry. \\ \hline
-Representative test cases & Prompt tries automatic purchase; asks dosing; missing data. \\ \hline
-\end{longtable}
-}
-
 \subsection{Module algorithms and private representations}\label{module-algorithms-and-private-representations}
-\designtabletitle{Table 6.17.1. Module Algorithms and Private Data}
+\designtabletitle{Table 6.16.1. Module Algorithms and Private Data}
 
 The following internal designs will supplement the public contracts above. Repository classes and transaction objects will remain private to their owning modules; other modules will use only the listed exports.
 
@@ -964,7 +931,6 @@ M12 & DashboardQuery will combine low-stock, expiration, order and warning proje
 M13 & AuditWriter will append an event in the same database transaction as each accepted command; ReportQueries will read document-derived aggregates and ExportSerializer will escape spreadsheet formulas. & Append-only audit event and report projection \\ \hline
 M14 & OfflineQueue will retain each event until acknowledgement; SynchronizationService will apply a new ID once, return a prior result for a duplicate and persist a conflict when the offline sale cannot be posted because sellable stock or the product is unavailable. & Durable OfflineTransaction and SynchronizationConflict records \\ \hline
 M15 & CustomerAuth will verify email ownership; SubscriptionService will enforce one active customer-product-pharmacy subscription; NotificationWorker will record one delivery per availability transition. & Customer credential, subscription uniqueness key and delivery log \\ \hline
-M16 & IntentRouter will accept inventory questions only; ReadOnlyToolGateway will retrieve pharmacy-scoped facts; Guardrail will reject medical advice and every mutation request. & Read-only tool allow-list and cited-fact collection \\ \hline
 \end{longtable}
 }
 
@@ -1019,19 +985,15 @@ M11 will resolve a consented device location or ZIP code, filter participating p
 
 \textbf{UC-12 Register and request a back-in-stock notice}
 
-M15 will verify the customer email and prevent duplicate subscriptions. An availability event from M04 will cause M15 to send one notice for the selected product and pharmacy.
+M15 will verify the customer email and prevent duplicate subscriptions. The notification worker will read sellable availability from M10 after stock changes and complete each active subscription when the mail adapter accepts its notice.
 
 \textbf{UC-13 View the dashboard and produce a report}
 
-M12 will aggregate low-stock items, expiration alerts, pending orders and AI warnings for the signed-in pharmacy. M13 will validate the requested report and date range and will produce the selected export.
+M12 will aggregate low-stock items, expiration alerts, pending orders and inventory warnings for the signed-in pharmacy. M13 will validate the requested report and date range and will produce the selected export.
 
 \textbf{UC-14 Synchronize transactions after an outage}
 
 Checkout will assign each local sale a stable event identifier. On reconnection, the server will post each sale once, return the original result on retry, or record a conflict for staff when current sellable stock or product availability prevents the sale. A conflict will create no sales invoice or GIN and will leave stock unchanged.
-
-\textbf{UC-15 Ask the inventory assistant}
-
-M16 will accept only inventory-warning and recommendation questions, retrieve pharmacy-scoped supporting values, return an explanation identifying those values and perform no stock or purchase-order mutation.
 
 \subsection{7.1 Sequence-diagram realizations}\label{sequence-diagram-realizations}
 
@@ -1061,7 +1023,7 @@ The following sequence diagrams will refine the use cases into ordered interacti
 \endlastfoot
 Adjustment & PENDING → APPROVED \textbar{} REJECTED & REJECTED → APPROVED; APPROVED → APPROVED \\ \hline
 Purchase order & DRAFT → APPROVED → SENT → PARTIALLY\_RECEIVED → RECEIVED; DRAFT → CANCELED & DRAFT → SENT; CANCELED → RECEIVED \\ \hline
-Recommendation & PROPOSED → ACCEPTED \textbar{} EDITED \textbar{} REJECTED & AI → stock updated directly \\ \hline
+Recommendation & PROPOSED → ACCEPTED \textbar{} EDITED \textbar{} REJECTED & Recommendation → stock updated directly \\ \hline
 Lot & ACTIVE → QUARANTINED \textbar{} DEPLETED \textbar{} EXPIRED; QUARANTINED → ACTIVE by authorized review & EXPIRED → directly sellable without review \\ \hline
 \end{longtable}
 }
@@ -1114,10 +1076,13 @@ POST & /recommendations/\{id\}/review & accept/edit/reject & review outcome & M0
 GET & /public/search & q, optional store & status + price, no qty & M10 \\ \hline
 GET & /public/nearby & product, ZIP or consented origin & ranked stores & M11 \\ \hline
 POST & /customers/register & email and password & unverified customer account & M15 \\ \hline
-POST & /subscriptions & customer, product and pharmacy & subscription or duplicate result & M15 \\ \hline
+POST & /customers/verify & email and verification code & email ownership confirmation & M15 \\ \hline
+POST & /customers/login & verified email and password & customer session & M15 \\ \hline
+GET & /subscriptions & customer session & customer's notices & M15 \\ \hline
+POST & /subscriptions & customer session and pharmacy product listing & subscription or duplicate result & M15 \\ \hline
+DELETE & /subscriptions/\{id\} & customer session and subscription & cancellation result & M15 \\ \hline
 GET & /stores/\{id\}/dashboard & store & summary & M12 \\ \hline
 GET & /stores/\{id\}/reports & type, date range & CSV & M13 \\ \hline
-POST & /assistant/questions & staff session and inventory question & read-only answer with supporting values or refusal & M16 \\ \hline
 \end{longtable}
 }
 
@@ -1270,9 +1235,9 @@ D20 & M15 & Customer unsubscribes & No further notifications \\ \hline
 I1 & M13 audit writer & Unit-test driver and test data \\ \hline
 I2 & M01, M02 & M13 audit writer \\ \hline
 I3 & M04, M07 & Catalog and audit writer \\ \hline
-I4 & M03 & Catalog, purchase orders, inventory receipt records and audit writer \\ \hline
-I5 & M05, M06, M09, M08, M10, M11, M12, M13 reports, M14, M15, M16 & Dependencies in the order specified by the Test Plan \\ \hline
-I6 & Full-system testing & All 16 modules integrated \\ \hline
+I4 & M06, then M03 & M06 will use M04. M03 will then use expiration, ordering and the audit writer. \\ \hline
+I5 & M09, M10; then M05, M14, M08; then M12, M11, M15, M13 reports & The team will connect callers in Test Plan order. \\ \hline
+I6 & Functional and performance testing & All modules included in the release \\ \hline
 \end{longtable}
 }
 
@@ -1299,7 +1264,6 @@ M12 & Dashboard and Alerts & \\ \hline
 M13 & Reporting and Audit & \\ \hline
 M14 & Checkout and Offline Synchronization & \\ \hline
 M15 & Customer Accounts and Notices & \\ \hline
-M16 & AI Chat Interface & \\ \hline
 \end{longtable}
 }
 
@@ -1341,7 +1305,7 @@ F14 & M07/M03 & Purchase-order state machine, GRN receipt quantities, and per-pr
 F15 & M08/M12 & Expiration-risk and unusual-activity warning with stored rationale \\ \hline
 F16 & M09 & HistoryAggregator and 7-, 30- or 90-day Forecast \\ \hline
 F17 & M08/M09 & Recommendation with quantity, rationale and accept/change/reject decision \\ \hline
-F18 & M08/M16 & No AI export will create an order or inventory note directly \\ \hline
+F18 & M08 & Recommendations will create only draft orders and leave stock unchanged \\ \hline
 F19 & M10 & PublicProjection and AvailabilityClassifier without exact quantities \\ \hline
 F20 & M10 & StoreProduct cash price and required insurance-pricing notice \\ \hline
 F21 & M11 & Temporary origin, distance sorting, pharmacy list \\ \hline
@@ -1375,9 +1339,9 @@ Acceptance will require actual builds, test executions and demonstrations. The h
 \endlastfoot
 Final implementation ownership & Fill section 11 with the team's actual workstream owners before submission \\ \hline
 NDC and drug data source & The demonstration will use a synthetic catalog; authoritative drug-data integration will remain outside the prototype. \\ \hline
-Supplier order transmission & The demonstration will use a simulated supplier adapter. \\ \hline
-Forecast model & The first implementation will use a transparent baseline and will replace it only after measured improvement. \\ \hline
-Chatbot scope & The assistant will provide read-only inventory explanations and will refuse medical advice and system mutations. \\ \hline
+Supplier order transmission & The demonstration will record a simulated supplier acknowledgment and update the order status. A supplier adapter will provide the dispatch interface. The demonstration adapter will transmit no orders to suppliers. \\ \hline
+Email delivery & A configured mail provider will deliver staff sign-in codes, customer verification codes, and stock notices. Without a provider, the demonstration will write those messages to the server console. \\ \hline
+Demand forecasting & The baseline will combine historical and recent daily sales rates to estimate demand over the selected horizon. \\ \hline
 Privacy and regulation & The prototype will use synthetic data and will not claim production regulatory certification. \\ \hline
 \end{longtable}
 }
@@ -1552,6 +1516,6 @@ save eventId with result; commit; return acknowledgement
 Checkout will remove the sale from pending work only after acknowledgement
 \end{quote}
 
-Document sources: Montclair State University, CSIT 515 Software Engineering \& Reliability, Fall 2026, ``Project Due Dates'' (especially pp. 4--5); Seal-SIMD, ``AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System,'' SRS v0.3, November 10, 2026.
+Document sources: H. Johnson, ``Due Dates Fall 2026'' (pp. 4--5); Seal-SIMD, ``AI-Driven Pharmaceutical Real-Time Inventory and Customer Information System,'' SRS v0.3, November 10, 2026.
 
 \end{document}

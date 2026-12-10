@@ -8,9 +8,10 @@
  */
 import type { AuditEventView } from "@pharma/shared";
 import type { AuditEntry, AuditPort } from "../../core/audit-port";
-import { notImplemented } from "../../core/errors";
+import { errors } from "../../core/errors";
 import { newId } from "../../core/ids";
-import type { RequestContext } from "../../core/request-context";
+import { contextPharmacy, type RequestContext } from "../../core/request-context";
+import { reportRows } from "./reports";
 import type { Infra } from "../../context";
 
 export const REPORT_TYPES = ["INVENTORY_VALUE", "STOCK_MOVEMENT", "EXPIRATION_LOSS", "FORECAST_ACCURACY"] as const;
@@ -134,7 +135,9 @@ export class AuditService implements AuditPort {
 
   /** Design M13: exportReport(context, type, period) -> File. CSV for the context's pharmacy (T13). */
   exportReport(context: RequestContext, input: { type: ReportType; from: string; to: string }): string {
-    throw notImplemented("M13 report export");
+    if (input.from > input.to) throw errors.validation("The start date must not be after the end date");
+    const rows = reportRows(this.infra, contextPharmacy(context), input.type, input.from, input.to);
+    return rows.map(row => row.map(escapeCsvCell).join(",")).join("\r\n") + "\r\n";
   }
 }
 
@@ -143,5 +146,7 @@ export class AuditService implements AuditPort {
  * = + - @ (or tab / carriage return) with a single quote, and quote as needed (T13 C5).
  */
 export function escapeCsvCell(value: unknown): string {
-  throw notImplemented("M13 CSV escaping");
+  let cell = String(value ?? "");
+  if (typeof value === "string" && /^(?:[\t\r\n]|\s*[=+@-])/.test(cell)) cell = "'" + cell;
+  return /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 }

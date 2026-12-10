@@ -45,6 +45,15 @@ function publishDailyAlerts() {
 publishDailyAlerts();
 const alertTimer = setInterval(publishDailyAlerts, 60_000);
 alertTimer.unref();
+let noticeRun: Promise<unknown> | undefined;
+function sendStockNotices() {
+  noticeRun ??= context.customers.sendBackInStock()
+    .catch(error => console.error("Stock notice job failed", error))
+    .finally(() => { noticeRun = undefined; });
+}
+sendStockNotices();
+const noticeTimer = setInterval(sendStockNotices, 30_000);
+noticeTimer.unref();
 const server = app.listen(config.port, () => {
   console.log(`API listening on http://localhost:${config.port}${API_PREFIX} (${config.nodeEnv}, MFA: ${config.mfaMode})`);
   console.log(`Database: ${config.databasePath}`);
@@ -52,7 +61,9 @@ const server = app.listen(config.port, () => {
 
 function shutdown() {
   clearInterval(alertTimer);
-  server.close(() => {
+  clearInterval(noticeTimer);
+  server.close(async () => {
+    await noticeRun;
     db.close();
     process.exit(0);
   });

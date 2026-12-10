@@ -1,3 +1,6 @@
+import { findCoordinates } from "zipcodes-us";
+import nodemailer from "nodemailer";
+import type { AppConfig } from "../config";
 import { randomInt } from "node:crypto";
 import type { Adapters, GeocoderPort, MailPort, OneTimeCodePort, SupplierPort } from "./ports";
 
@@ -39,6 +42,14 @@ export class StubGeocoder implements GeocoderPort {
 
   directionsUrl(to: { lat: number; lng: number }) {
     return this.available ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${to.lat},${to.lng}`)}` : null;
+  }
+}
+
+/** Resolve U.S. postal codes locally using GeoNames coordinates (CC BY 4.0). */
+class PostalGeocoder extends StubGeocoder {
+  override async resolveZip(zip: string) {
+    const { latitude, longitude, isValid } = findCoordinates(zip);
+    return isValid ? { lat: latitude, lng: longitude } : null;
   }
 }
 
@@ -92,6 +103,7 @@ export function createStubAdapters(): Adapters {
     geocoder: new StubGeocoder(),
     mail: new StubMail(),
     oneTimeCodes: new FixedOneTimeCodes(),
+    customerVerificationCode: () => "654321",
   };
 }
 
@@ -99,10 +111,24 @@ export function createStubAdapters(): Adapters {
  * Adapters for a running server. Email is printed to the console. MFA_MODE=dev
  * issues the fixed code 123456; MFA_MODE=email issues random codes.
  */
-export function createAdapters(config: { mfaMode: "email" | "dev" }): Adapters {
+export function createAdapters(config: Pick<AppConfig, "mfaMode" | "smtp">): Adapters {
+  const smtp = config.smtp;
+  const transport = smtp && nodemailer.createTransport({
+    url: smtp.url,
+    requireTLS: smtp.url.startsWith("smtp:"),
+    connectionTimeout: 10_000,
+    socketTimeout: 30_000,
+  }, { from: smtp.from });
+  const mail: MailPort = transport ? {
+    async send(message) {
+      const result = await transport.sendMail(message);
+      if (result.accepted.length !== 1) throw new Error("Email was not accepted");
+    },
+  } : new ConsoleMail();
   return {
-    ...createStubAdapters(),
-    mail: new ConsoleMail(),
+    supplier: new StubSupplier(),
+    geocoder: new PostalGeocoder(),
+    mail,
     oneTimeCodes: config.mfaMode === "dev" ? new FixedOneTimeCodes() : new RandomOneTimeCodes(),
   };
 }

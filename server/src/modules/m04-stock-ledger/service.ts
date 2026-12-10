@@ -317,13 +317,14 @@ export class StockLedgerService {
       const perLot = new Map<string, number>();
       for (const line of input.lines) perLot.set(line.lotId, (perLot.get(line.lotId) ?? 0) + line.quantity);
 
-      const lines: { productId: string; lotId: string; quantity: number }[] = [];
+      const lines: { productId: string; lotId: string; quantity: number; lostValueCents: number }[] = [];
       let lostValueCents = 0;
       for (const [lotId, quantity] of perLot) {
         const lot = this.getLot(storeId, lotId);
         if (lot.on_hand < quantity) throw errors.insufficientStock({ lotId, requested: quantity, available: lot.on_hand }); // UC-07
-        lines.push({ productId: lot.product_id, lotId, quantity });
-        lostValueCents += quantity * this.unitValueCents(lot);
+        const lineLossCents = quantity * this.unitValueCents(lot);
+        lines.push({ productId: lot.product_id, lotId, quantity, lostValueCents: lineLossCents });
+        lostValueCents += lineLossCents;
       }
 
       const ginId = newId();
