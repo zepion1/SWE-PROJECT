@@ -235,6 +235,14 @@ a.rh-button {
   flex: 1 1 280px;
   margin: 0;
 }
+.rh-search:has(> .rh-field) > .rh-button,
+.rh-search > .rh-field > :is(input, select),
+.rh-line > .rh-field > :is(input, select),
+.rh-line > .rh-button {
+  height: 44px;
+  padding-block: 6px;
+}
+
 .rh-report-form .rh-field {
   flex: 1 1 145px;
 }
