@@ -211,7 +211,7 @@ The deployment follows Design §3.4: one backend process, one SQLite database fi
 ## Getting started
 
 ### Prerequisites
-- **Node.js 24** (see `.nvmrc`; run `nvm use`) and npm 10+. The Test Plan requires Node.js 20 or later.
+- **Node.js 24** (see `.nvmrc`; run `nvm use`) and npm 10+.
 - No database server is needed: SQLite runs from a local file.
 
 ### Install and run

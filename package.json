@@ -9,7 +9,7 @@
     "client"
   ],
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "scripts": {
     "start": "npm run start -w server -- --serve-client",
